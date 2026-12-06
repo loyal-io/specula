@@ -12,6 +12,7 @@ import {
 // Lista explícita: código novo sem caso aqui faz o `satisfies` falhar no type-check.
 const ALL_CODES = [
   'invalid_request',
+  'host_not_allowed',
   'path_outside_root',
   'not_found',
   'not_a_file',

@@ -1,2 +1,2 @@
-// Ponto de entrada do server. Exporta o tipo do app Hono para o client (passo 4).
-export {}
+// O que o client pode usar do server: só o tipo das rotas (`import type`).
+export type { AppType } from '#http/app.ts'

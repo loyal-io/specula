@@ -19,6 +19,20 @@ export function resolveInsideRoot(root: string, relativePath: string): string {
   return absolute
 }
 
+/** Caminho pedido maior que isso nem é olhado. */
+export const MAX_PATH_LENGTH = 1024
+
+/**
+ * Primeira barreira, antes de saber qual é a pasta: o caminho pedido precisa ter cara de
+ * caminho relativo comum. Sem `..` em nenhum pedaço, sem começo absoluto, sem caractere nulo.
+ * A segunda barreira (`resolveInsideRoot`) confere de novo contra a pasta de verdade.
+ */
+export function isSafeRelativePath(relativePath: string): boolean {
+  if (relativePath.length > MAX_PATH_LENGTH || relativePath.includes('\0')) return false
+  if (path.isAbsolute(relativePath) || /^[a-zA-Z]:/.test(relativePath)) return false
+  return relativePath.split(/[\\/]/).every((segment) => segment !== '..')
+}
+
 /** `true` se `target` é a própria `root` ou fica dentro dela. */
 export function isInside(root: string, target: string): boolean {
   const relative = path.relative(root, target)
