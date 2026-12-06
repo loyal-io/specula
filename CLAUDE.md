@@ -31,8 +31,11 @@ Monorepo pnpm: `packages/server` (Hono, Node 24), `packages/client` (Vue + Shiki
    sem `!`. Só sintaxe que some na compilação (`erasableSyntaxOnly`): o server roda o `.ts` direto no Node.
 7. **Segurança:** o server escuta só em `127.0.0.1`; todo caminho pedido fica dentro da pasta
    escolhida; `git` só por `execFile` com argumentos fixos.
-8. **Dark e light com o mesmo capricho:** toda cor vem de variável CSS com par light/dark.
-9. **CLAUDE.md descreve regras, nunca o código.**
+8. **Erros viram `AppError`** com código (`@specula/shared`, igual nos dois lados). O server manda
+   só o código; a tela mostra `getErrorMessage(error)`. Código novo: chave e mensagem em
+   `app-error.ts` + caso no teste. Conferido pelo lint (`throw new Error` não passa).
+9. **Dark e light com o mesmo capricho:** toda cor vem de variável CSS com par light/dark.
+10. **CLAUDE.md descreve regras, nunca o código.**
 
 ## Testes
 

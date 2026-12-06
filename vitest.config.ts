@@ -4,7 +4,7 @@ import { defineConfig } from 'vitest/config'
 // O `client` ganha o plugin do Vue e um DOM no passo 5, quando tiver componentes.
 export default defineConfig({
   test: {
-    // Até o passo 2 não existe teste; depois disso, nenhum pacote fica sem.
+    // server e client ainda sem testes (passos 3 e 5).
     passWithNoTests: true,
     projects: [
       { test: { name: 'shared', root: 'packages/shared', environment: 'node' } },
