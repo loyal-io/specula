@@ -4,6 +4,7 @@
   "include-component-in-tag": false,
   "bump-minor-pre-major": true,
   "bump-patch-for-minor-pre-major": false,
+  "initial-version": "0.1.0",
   "pull-request-title-pattern": "chore(release): versão ${version}",
   "pull-request-header": "Release do Specula. Revise o CHANGELOG abaixo; ao aprovar e fazer o merge, a tag e a Release são criadas.",
   "changelog-sections": [
