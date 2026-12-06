@@ -57,4 +57,8 @@ Monorepo pnpm: `packages/server` (Hono, Node 24), `packages/client` (Vue + Shiki
   conferir no navegador, nos modos dark e light.
 - Commits: Conventional Commits em português, só a linha de assunto, sem linha de autoria da IA,
   direto na `main`, só depois de o mantenedor testar e dizer "pode commitar". Push só quando ele pedir.
-- Versão, tags e changelog: `docs/versioning.md`. Nunca editar o `version` nem criar tag na mão.
+- Versão, tags, changelog e regras de commit (tipos, escopos): `docs/versioning.md`. Nunca editar
+  o `version` nem criar tag na mão. O hook `commit-msg` recusa commit fora da regra: corrija a
+  mensagem ou separe o commit, nunca use `--no-verify`.
+- Dependências: `docs/dependencies.md`. Versão só no catálogo do `pnpm-workspace.yaml`; nos
+  `package.json`, só `catalog:` ou `workspace:*`.
