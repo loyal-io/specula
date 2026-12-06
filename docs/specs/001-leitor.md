@@ -9,7 +9,10 @@ Só leitura: o Specula nunca altera arquivos.
 
 ## O que entra
 
-1. **Escolher a pasta:** pelo comando, `pnpm start C:\caminho\da\pasta`.
+1. **Escolher a pasta:** pelo comando `specula .` (pasta atual) ou `specula C:\caminho\da\pasta`.
+   - Instalado uma vez com `scripts/install-command.ps1` (põe `bin/` no PATH do usuário, sem administrador).
+   - Várias pastas ao mesmo tempo: cada uma num terminal; se a porta 4317 estiver ocupada, o
+     Specula pega a próxima livre (até 20). `SPECULA_PORT` fixa uma porta.
 2. **Árvore de pastas** à esquerda, com ícone por tipo de arquivo. Ignora `.git`, `node_modules`, `.nuxt`, `.output`, `dist`.
 3. **Código colorido** à direita (Shiki, tema escuro), com números de linha.
 4. **Ao vivo:** quando um arquivo muda, a árvore e o arquivo aberto se atualizam sozinhos.
@@ -25,8 +28,9 @@ Só leitura: o Specula nunca altera arquivos.
 
 - Editar arquivos.
 - App de desktop e escolha da pasta pela janela do Windows (fase B).
+- **"Abrir com Specula"** no clique direito do Explorador (como o "Abrir com Code"). Ver a seção própria abaixo.
 - Busca dentro dos arquivos.
-- Várias pastas ao mesmo tempo.
+- Várias pastas na mesma janela (hoje: uma janela por pasta).
 
 ## Arquitetura
 
@@ -101,6 +105,10 @@ Rotas separadas em grupos desde o começo (mantém os tipos do Hono rápidos qua
 ### Segurança
 
 - O servidor escuta só em `127.0.0.1` (nada fica exposto na rede).
+- Só atende pedidos feitos pelo endereço local (`127.0.0.1`, `localhost`, `[::1]`): barra o
+  "DNS rebinding", em que um site malicioso faz o navegador chamar o Specula por um domínio dele.
+- Links e junções do Windows não entram na árvore, e a leitura confere o caminho real depois de
+  seguir links.
 - Todo `path` pedido é resolvido e conferido por um middleware: precisa estar dentro da pasta escolhida. Se não estiver, a requisição é recusada (impede o `../../`).
 - O `git` roda com `execFile` e argumentos fixos, nunca montando string de shell.
 - Arquivos acima de 1 MB e arquivos binários não são abertos: o Specula mostra um aviso.
@@ -131,6 +139,17 @@ Nada é reescrito. Muda só:
 
 **Tauri ou Electron: decisão adiada para o começo da fase B.** Com o Node junto, os dois ficam em uns
 80–150 MB. O Tauri exige Rust e o Visual Studio Build Tools. O Electron é todo JavaScript.
+
+## "Abrir com Specula" (fase B, pedido do mantenedor)
+
+Clique direito numa pasta (ou no fundo de uma pasta aberta) no Explorador → "Abrir com Specula".
+Abre a janela do app naquela pasta.
+
+- **Só existe com o Specula instalado:** quem registra o item é o instalador do app, e quem
+  desinstala o app tira o item junto. Nada de mexer no registro antes disso (decisão do mantenedor).
+- Aparece no menu novo do Windows 11, direto no primeiro nível, como o VS Code. Isso exige app com
+  identidade de pacote, que só o instalador dá.
+- Na fase A, o jeito de abrir é o comando `specula`.
 
 ## Dependências (para aprovar)
 
@@ -188,10 +207,36 @@ Sem `chokidar` e sem `simple-git`: o Node 24 já faz isso. Ícones dos arquivos:
 2. `shared`: tipos de dados e erros.
 3. `server/domain` + `server/data`: árvore e leitura de arquivo, com testes.
 4. `server/http`: grupo `files`, com o middleware do `../`.
-5. `client`: árvore + código colorido (primeira versão visível).
+5. `client`: árvore + código colorido (primeira versão visível). Já prepara a produção: o server
+   aceita porta `0` e avisa a porta escolhida numa linha legível por máquina.
 6. Ao vivo: `fs.watch` + grupo `events` (SSE).
 7. Git: grupo `git`, marcação de mudança e diff.
 8. Acabamento visual.
+9. Build de produção: `pnpm build` gera `dist/` (ver "Modos de execução").
+
+## Modos de execução
+
+Quem usa o Specula nunca instala pacote: os pacotes entram no build, feito na máquina de
+desenvolvimento. Quem instala recebe só o resultado.
+
+| Modo                 | Processos                                                                                 | Precisa de                            |
+| -------------------- | ----------------------------------------------------------------------------------------- | ------------------------------------- |
+| **Desenvolvimento**  | server (Node roda o `.ts` direto) + Vite (tela com recarga), que repassa `/api` ao server | Node, pnpm, `node_modules`            |
+| **Produção, fase A** | um só: `dist/server.mjs` entrega a tela (`dist/client/`) e a API na mesma porta           | só o Node                             |
+| **Produção, fase B** | o app liga o server por baixo (sidecar) e o desliga ao fechar                             | nada: o Node vai dentro do instalador |
+
+Build (`pnpm build`), sem dependência nova:
+
+- `dist/client/`: `vite build` (Vue e Shiki embutidos).
+- `dist/server.mjs`: o Vite 8 empacota o server num arquivo só, com Hono e `shared` dentro.
+- O server serve `dist/client/` com o `serveStatic` do `@hono/node-server`.
+
+Fase B, como o app abre o server:
+
+1. Liga o server com a pasta e a porta `0` (o Windows escolhe uma livre).
+2. O server escreve a porta numa linha legível por máquina; o app lê.
+3. O app abre a janela nesse endereço.
+4. Ao fechar a janela, o app desliga o server.
 
 ## Decisões fechadas na aprovação
 

@@ -8,12 +8,13 @@ Monorepo pnpm: `packages/server` (Hono, Node 24), `packages/client` (Vue + Shiki
 
 ## Comandos
 
-| Comando           | O que faz                                      |
-| ----------------- | ---------------------------------------------- |
-| `pnpm lint`       | ESLint, inclusive as regras de pacote e camada |
-| `pnpm type-check` | `tsc`/`vue-tsc` em cada pacote                 |
-| `pnpm test`       | Vitest, um projeto por pacote                  |
-| `pnpm format`     | Prettier em tudo                               |
+| Comando              | O que faz                                           |
+| -------------------- | --------------------------------------------------- |
+| `pnpm lint`          | ESLint, inclusive as regras de pacote e camada      |
+| `pnpm type-check`    | `tsc`/`vue-tsc` em cada pacote                      |
+| `pnpm test`          | Vitest, um projeto por pacote                       |
+| `pnpm format`        | Prettier em tudo                                    |
+| `pnpm start <pasta>` | liga o Specula na pasta (igual a `specula <pasta>`) |
 
 ## Regras de ouro
 
@@ -56,3 +57,4 @@ Monorepo pnpm: `packages/server` (Hono, Node 24), `packages/client` (Vue + Shiki
   conferir no navegador, nos modos dark e light.
 - Commits: Conventional Commits em português, só a linha de assunto, sem linha de autoria da IA,
   direto na `main`, só depois de o mantenedor testar e dizer "pode commitar". Push só quando ele pedir.
+- Versão, tags e changelog: `docs/versioning.md`. Nunca editar o `version` nem criar tag na mão.
