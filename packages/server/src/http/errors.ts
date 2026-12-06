@@ -4,6 +4,7 @@ import type { ContentfulStatusCode } from 'hono/utils/http-status'
 /** Status HTTP de cada código de erro. O corpo leva só o código (`toErrorBody`). */
 export const STATUS_BY_CODE = {
   invalid_request: 400,
+  request_too_large: 413,
   host_not_allowed: 403,
   path_outside_root: 403,
   not_found: 404,

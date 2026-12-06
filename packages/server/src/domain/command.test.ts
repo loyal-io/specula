@@ -1,0 +1,52 @@
+import { describe, expect, test } from 'vitest'
+import { DEFAULT_PORT, MESSAGES, formatReadyLine, parseCommand } from './command.ts'
+
+describe('parseCommand', () => {
+  test('pasta: porta padrão, que pode andar', () => {
+    expect(parseCommand(['.'], undefined)).toEqual({
+      kind: 'serve',
+      folder: '.',
+      port: DEFAULT_PORT,
+      fixedPort: false,
+    })
+  })
+
+  test('--version ganha de tudo', () => {
+    expect(parseCommand(['--version'], undefined)).toEqual({ kind: 'version' })
+    expect(parseCommand(['.', '--version', '--xyz'], 'abc')).toEqual({ kind: 'version' })
+  })
+
+  test.each([
+    ['4318', 4318],
+    ['0', 0],
+    ['65535', 65535],
+  ])('SPECULA_PORT=%s fixa a porta', (value, port) => {
+    expect(parseCommand(['.'], value)).toMatchObject({ port, fixedPort: true })
+  })
+
+  test.each(['', 'abc', '-1', '65536', '1.5', ' 80', '0x10', '123456'])(
+    'SPECULA_PORT=%j é recusada',
+    (value) => {
+      expect(parseCommand(['.'], value)).toEqual({
+        kind: 'error',
+        message: MESSAGES.invalidPort(value),
+      })
+    },
+  )
+
+  test.each([
+    [[], MESSAGES.missingFolder],
+    [[''], MESSAGES.missingFolder],
+    [['.', '--no-open'], MESSAGES.unknownOption('--no-open')],
+    [['a', 'b'], MESSAGES.tooManyFolders],
+    [['.', '--open'], MESSAGES.unknownOption('--open')],
+  ])('%j → erro', (args, message) => {
+    expect(parseCommand(args, undefined)).toEqual({ kind: 'error', message })
+  })
+})
+
+test('formatReadyLine: prefixo + JSON numa linha', () => {
+  expect(formatReadyLine({ url: 'http://127.0.0.1:52341', version: '0.1.0-dev.5+abc1234' })).toBe(
+    'specula:ready {"url":"http://127.0.0.1:52341","version":"0.1.0-dev.5+abc1234"}',
+  )
+})

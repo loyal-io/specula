@@ -1,0 +1,71 @@
+// O comando `specula`: lê os argumentos e monta as mensagens. Contrato público
+// (docs/specs/001-leitor.md, "Comando `specula`"): mudar texto ou formato aqui é quebra.
+
+export const DEFAULT_PORT = 4317
+
+/** Com a padrão ocupada (outra pasta já aberta), tenta as próximas: várias pastas ao mesmo tempo. */
+export const MAX_PORT_ATTEMPTS = 20
+
+export type Command =
+  | { kind: 'version' }
+  | {
+      kind: 'serve'
+      /** Como foi digitada (o `main.ts` resolve e confere no disco). */
+      folder: string
+      port: number
+      /** Porta escolhida na mão (`SPECULA_PORT`): ocupada, falha em vez de andar. */
+      fixedPort: boolean
+    }
+  | { kind: 'error'; message: string }
+
+export const MESSAGES = {
+  missingFolder:
+    'Diga qual pasta mostrar: specula . (a pasta atual) ou specula C:\\caminho\\da\\pasta',
+  tooManyFolders: 'Diga uma pasta só: specula C:\\caminho\\da\\pasta',
+  unknownOption: (option: string) => `Opção desconhecida: ${option} (use --version)`,
+  invalidPort: (value: string) => `SPECULA_PORT inválida: ${value}`,
+  folderMissing: (folder: string) => `A pasta não existe: ${folder}`,
+  notAFolder: (folder: string) => `Isso é um arquivo, não uma pasta: ${folder}`,
+  portInUse: (port: number) => `A porta ${String(port)} já está em uso (mude com SPECULA_PORT).`,
+  noFreePort: (first: number, last: number) =>
+    `Nenhuma porta livre entre ${String(first)} e ${String(last)}.`,
+  serverFailed: (reason: string) => `O servidor não subiu: ${reason}`,
+  versionFailed: 'Não deu para descobrir a versão do Specula.',
+} as const
+
+/**
+ * `args`: os argumentos depois do nome do comando. `portVariable`: o `SPECULA_PORT`.
+ * `--version` ganha de tudo; sem ele, precisa de exatamente uma pasta.
+ */
+export function parseCommand(args: readonly string[], portVariable: string | undefined): Command {
+  if (args.includes('--version')) return { kind: 'version' }
+
+  const folders: string[] = []
+  for (const arg of args) {
+    if (arg.startsWith('--')) return { kind: 'error', message: MESSAGES.unknownOption(arg) }
+    else folders.push(arg)
+  }
+
+  const [folder, ...extra] = folders
+  if (folder === undefined || folder === '')
+    return { kind: 'error', message: MESSAGES.missingFolder }
+  if (extra.length > 0) return { kind: 'error', message: MESSAGES.tooManyFolders }
+
+  if (portVariable === undefined) {
+    return { kind: 'serve', folder, port: DEFAULT_PORT, fixedPort: false }
+  }
+  // `0`: o sistema escolhe uma porta livre (o app usa).
+  const port = /^\d{1,5}$/.test(portVariable) ? Number(portVariable) : Number.NaN
+  if (!(port >= 0 && port <= 65535)) {
+    return { kind: 'error', message: MESSAGES.invalidPort(portVariable) }
+  }
+  return { kind: 'serve', folder, port, fixedPort: true }
+}
+
+/** Prefixo da linha que o app procura no stdout. */
+export const READY_PREFIX = 'specula:ready '
+
+/** A linha para máquina: prefixo + JSON numa linha só. */
+export function formatReadyLine(ready: { url: string; version: string }): string {
+  return READY_PREFIX + JSON.stringify({ url: ready.url, version: ready.version })
+}

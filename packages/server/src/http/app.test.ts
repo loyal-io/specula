@@ -3,9 +3,18 @@ import { testClient } from 'hono/testing'
 import { describe, expect, test } from 'vitest'
 import { CONTRACT_FILES } from '#data/file-source.contract.ts'
 import { createMemoryFileSource } from '#data/memory-file-source.ts'
+import { createMemoryStateFile, createMemoryStateStore } from '#data/memory-state-store.ts'
+import { createMemoryVersionSource } from '#data/memory-version-source.ts'
 import { createApp } from './app.ts'
 
-const app = createApp({ files: createMemoryFileSource(CONTRACT_FILES) })
+const app = createApp({
+  files: createMemoryFileSource(CONTRACT_FILES),
+  state: createMemoryStateStore(createMemoryStateFile(), 'C:\\projeto'),
+  versions: createMemoryVersionSource({
+    version: '0.4.0',
+    git: { commits: 7, tags: { 'v0.4.0': 2 }, dirty: true },
+  }),
+})
 // Cliente tipado, igual ao que o client vai usar: se uma rota mudar, o type-check acusa aqui.
 const client = testClient(app)
 
@@ -31,6 +40,69 @@ describe('GET /api/files/tree', () => {
       'logo.png',
       'README.md',
     ])
+  })
+})
+
+describe('GET /api/app/version', () => {
+  test('devolve a versão nas três formas', async () => {
+    const response = await client.api.app.version.$get()
+    expect(response.status).toBe(200)
+    expect(await response.json()).toMatchObject({
+      label: 'Specula 0.4.0 · dev +5 · 7000000*',
+      semver: '0.4.0-dev.5+7000000',
+    })
+  })
+})
+
+describe('/api/state', () => {
+  const view = {
+    global: { theme: 'dark', fontSize: 14 },
+    folder: { expanded: ['src'], lastFile: 'src/app.ts' },
+  } as const
+
+  test('grava e lê de volta', async () => {
+    const saved = await client.api.state.$put({
+      json: { ...view, folder: { ...view.folder, expanded: ['src'] } },
+    })
+    expect(saved.status).toBe(204)
+    const response = await client.api.state.$get()
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual(view)
+  })
+
+  function put(body: string, headers: Record<string, string> = {}) {
+    return app.request('http://127.0.0.1:4317/api/state', {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json', ...headers },
+      body,
+    })
+  }
+
+  test.each([
+    ['formato errado', JSON.stringify({ global: view.global }), 400, 'invalid_request'],
+    ['não é JSON', '{ quebrado', 400, 'invalid_request'],
+    [
+      'caminho com ../',
+      JSON.stringify({ ...view, folder: { expanded: ['../fora'], lastFile: null } }),
+      400,
+      'invalid_request',
+    ],
+    ['grande demais', JSON.stringify({ lixo: 'a'.repeat(300 * 1024) }), 413, 'request_too_large'],
+  ])('%s → %i %s', async (_name, body, status, code) => {
+    const response = await put(body)
+    expect(response.status).toBe(status)
+    expect(await errorCodeOf(response)).toBe(code)
+  })
+
+  test('página de outro site não grava (Origin de fora)', async () => {
+    const response = await put(JSON.stringify(view), { origin: 'https://evil.com' })
+    expect(response.status).toBe(403)
+    expect(await errorCodeOf(response)).toBe('host_not_allowed')
+  })
+
+  test('a própria tela grava (Origin local)', async () => {
+    const response = await put(JSON.stringify(view), { origin: 'http://127.0.0.1:4317' })
+    expect(response.status).toBe(204)
   })
 })
 

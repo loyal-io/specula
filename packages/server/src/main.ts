@@ -1,62 +1,90 @@
 // Liga o Specula: `specula C:\caminho\da\pasta` (ou `pnpm start ...` na raiz do projeto).
 // Roda o TypeScript direto no Node 24 (type stripping), sem build.
+// Contrato público do comando: docs/specs/001-leitor.md, "Comando `specula`".
 import { statSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { createServer } from 'node:http'
 import path from 'node:path'
 import process from 'node:process'
-import { serve } from '@hono/node-server'
 import { createDiskFileSource } from '#data/disk-file-source.ts'
+import { createFileStateStore } from '#data/file-state-store.ts'
+import { createGitVersionSource } from '#data/git-version-source.ts'
+import { MAX_PORT_ATTEMPTS, MESSAGES, formatReadyLine, parseCommand } from '#domain/command.ts'
+import { describeVersion } from '#domain/version.ts'
 import { createApp } from '#http/app.ts'
+import { createDevUi } from '#http/dev-ui.ts'
+import { createListener } from '#http/listener.ts'
 
 const HOSTNAME = '127.0.0.1'
-const DEFAULT_PORT = 4317
+
+/** A pasta do código do Specula (a raiz do monorepo), de onde sai a versão. */
+const SPECULA_ROOT = path.resolve(import.meta.dirname, '..', '..', '..')
+const CLIENT_ROOT = path.join(SPECULA_ROOT, 'packages', 'client')
+
+/** O que o Specula lembra: `%APPDATA%\Specula\estado.json` (fora da pasta mostrada). */
+const STATE_FILE = path.join(
+  process.env['APPDATA'] ?? path.join(homedir(), 'AppData', 'Roaming'),
+  'Specula',
+  'estado.json',
+)
 
 function fail(message: string): never {
   console.error(`\n  ✖ ${message}\n`)
   process.exit(1)
 }
 
-function readRoot(): string {
-  const argument = process.argv[2]
-  if (argument === undefined || argument === '') {
-    fail('Diga qual pasta mostrar: specula . (a pasta atual) ou specula C:\\caminho\\da\\pasta')
-  }
-  const root = path.resolve(argument)
+function resolveFolder(folder: string): string {
+  const root = path.resolve(folder)
   const info = statSync(root, { throwIfNoEntry: false })
-  if (!info) fail(`A pasta não existe: ${root}`)
-  if (!info.isDirectory()) fail(`Isso é um arquivo, não uma pasta: ${root}`)
+  if (!info) fail(MESSAGES.folderMissing(root))
+  if (!info.isDirectory()) fail(MESSAGES.notAFolder(root))
   return root
 }
 
-/** Porta escolhida na mão (`SPECULA_PORT`) é obrigatória; a padrão pode andar se estiver ocupada. */
-function readPort(): { port: number; fixed: boolean } {
-  const value = process.env['SPECULA_PORT']
-  if (value === undefined) return { port: DEFAULT_PORT, fixed: false }
-  const port = Number(value)
-  if (!Number.isInteger(port) || port < 1 || port > 65535) fail(`SPECULA_PORT inválida: ${value}`)
-  return { port, fixed: true }
+const command = parseCommand(process.argv.slice(2), process.env['SPECULA_PORT'])
+if (command.kind === 'error') fail(command.message)
+
+const versions = createGitVersionSource(SPECULA_ROOT)
+const version = await versions.read().then(describeVersion, () => fail(MESSAGES.versionFailed))
+
+if (command.kind === 'version') {
+  console.log(version.label)
+  process.exit(0)
 }
 
-/** Com a padrão ocupada (outra pasta já aberta), tenta as próximas: várias pastas ao mesmo tempo. */
-const MAX_PORT_ATTEMPTS = 20
+const root = resolveFolder(command.folder)
+const app = createApp({
+  files: createDiskFileSource(root),
+  versions,
+  state: createFileStateStore(STATE_FILE, root),
+})
+const { port: firstPort, fixedPort } = command
 
-const root = readRoot()
-const { port: firstPort, fixed } = readPort()
-const app = createApp({ files: createDiskFileSource(root) })
+// Uma porta só: `/api` vai para o Hono; o resto, para a tela (Vite embutido, em desenvolvimento).
+const server = createServer()
+const ui = await createDevUi(CLIENT_ROOT, server)
+server.on('request', createListener(app.fetch, ui.handle))
 
-function listen(port: number, attempt: number): void {
-  const server = serve({ fetch: app.fetch, hostname: HOSTNAME, port }, (info) => {
-    console.log(`\n  Specula olhando ${root}`)
-    console.log(`  http://${HOSTNAME}:${String(info.port)}\n`)
-  })
+let port = firstPort
+let attempt = 0
 
-  server.on('error', (error: NodeJS.ErrnoException) => {
-    if (error.code !== 'EADDRINUSE') fail(`O servidor não subiu: ${error.message}`)
-    if (fixed) fail(`A porta ${String(port)} já está em uso (mude com SPECULA_PORT).`)
-    if (attempt + 1 >= MAX_PORT_ATTEMPTS) {
-      fail(`Nenhuma porta livre entre ${String(firstPort)} e ${String(port)}.`)
-    }
-    listen(port + 1, attempt + 1)
-  })
-}
+server.once('listening', () => {
+  // Com a porta `0`, só o sistema sabe qual saiu: lê do próprio servidor.
+  const address = server.address()
+  const listening = typeof address === 'object' && address !== null ? address.port : port
+  const url = `http://${HOSTNAME}:${String(listening)}`
+  console.log(`\n  ${version.label}, olhando ${root}`)
+  console.log(`  ${url}\n`)
+  console.log(formatReadyLine({ url, version: version.semver }))
+})
 
-listen(firstPort, 0)
+server.on('error', (error: NodeJS.ErrnoException) => {
+  if (error.code !== 'EADDRINUSE') fail(MESSAGES.serverFailed(error.message))
+  if (fixedPort) fail(MESSAGES.portInUse(port))
+  attempt += 1
+  if (attempt >= MAX_PORT_ATTEMPTS) fail(MESSAGES.noFreePort(firstPort, port))
+  port += 1
+  server.listen(port, HOSTNAME)
+})
+
+server.listen(port, HOSTNAME)
