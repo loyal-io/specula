@@ -1,0 +1,3 @@
+#!/bin/sh
+# Confere o commit (docs/versioning.md, "Commits"). A regra mora em scripts/git-hooks/commit-msg.ts.
+exec node "$(git rev-parse --show-toplevel)/scripts/git-hooks/commit-msg.ts" "$1"
