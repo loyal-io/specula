@@ -1,7 +1,14 @@
 import path from 'node:path'
 import { AppError } from '@specula/shared'
 import { describe, expect, test } from 'vitest'
-import { isIgnoredPath, isInside, resolveInsideRoot, toRelativePath } from './paths.ts'
+import {
+  MAX_PATH_LENGTH,
+  isIgnoredPath,
+  isInside,
+  isSafeRelativePath,
+  resolveInsideRoot,
+  toRelativePath,
+} from './paths.ts'
 
 const root = path.resolve('/projeto')
 
@@ -33,6 +40,30 @@ describe('resolveInsideRoot', () => {
     'src/a\0.ts',
   ])('recusa %j', (relative) => {
     expect(codeOf(() => resolveInsideRoot(root, relative))).toBe('path_outside_root')
+  })
+})
+
+describe('isSafeRelativePath', () => {
+  test.each(['src/app.ts', '', 'README.md', '..pasta/a.ts', 'a/b..c/d.ts', 'src\\app.ts'])(
+    'aceita %j',
+    (relative) => {
+      expect(isSafeRelativePath(relative)).toBe(true)
+    },
+  )
+
+  test.each([
+    '..',
+    '../a.ts',
+    'src/../a.ts',
+    'src\\..\\a.ts',
+    '/etc/passwd',
+    '\\\\servidor\\pasta',
+    'C:/Windows/win.ini',
+    'c:segredo.txt',
+    'a\0.ts',
+    'a'.repeat(MAX_PATH_LENGTH + 1),
+  ])('recusa %j', (relative) => {
+    expect(isSafeRelativePath(relative)).toBe(false)
   })
 })
 
