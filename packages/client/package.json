@@ -13,13 +13,19 @@
     "type-check": "vue-tsc --noEmit"
   },
   "dependencies": {
+    "@lucide/vue": "catalog:",
     "@specula/shared": "workspace:*",
     "hono": "catalog:",
+    "reka-ui": "catalog:",
     "shiki": "catalog:",
+    "tailwind-merge": "catalog:",
+    "tailwind-variants": "catalog:",
+    "tailwindcss": "catalog:",
     "vue": "catalog:"
   },
   "devDependencies": {
     "@specula/server": "workspace:*",
+    "@tailwindcss/vite": "catalog:",
     "@vitejs/plugin-vue": "catalog:",
     "@vue/test-utils": "catalog:",
     "typescript": "catalog:",
