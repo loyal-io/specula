@@ -64,3 +64,10 @@ Para atualizar:
   nunca muda, e o arquivo no repositório dispensa uma dependência. Só o peso normal (`Regular`),
   da release `v2.304`: o arquivo com todos os pesos só existe num commit fora de release.
   Alternativa: `@fontsource-variable/jetbrains-mono` (descartada pelo mantenedor).
+- **2026-12-06 · Tela com Reka UI + Tailwind** (spec 001, decisão 11). Entram no `client`:
+  `reka-ui` 2.12.0, `tailwindcss` 4.3.5, `@tailwindcss/vite` 4.3.5, `tailwind-variants` 4.1.0,
+  `tailwind-merge` 3.7.3 e `@lucide/vue` 1.88.0; na raiz, só para desenvolvimento,
+  `prettier-plugin-tailwindcss` 0.8.1 e `eslint-plugin-better-tailwindcss` 4.11.0. Licenças
+  conferidas: MIT, e ISC no `@lucide/vue`. Por quê: componentes prontos, sem refazer cada um a
+  cada projeto, e só Vue. Alternativas: Nuxt UI (puxa pacotes do Nuxt) e PrimeVue 5 (deixou de ser
+  MIT).

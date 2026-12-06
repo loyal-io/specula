@@ -1,7 +1,8 @@
 # 001 · Leitor de código ao vivo
 
 Status: **aprovada** (2026-12-06). Revisões aprovadas em 2026-12-06: passo 5 (comando, versão,
-modo de desenvolvimento), tela (desenho e memória) e app (Tauri já na fase A).
+modo de desenvolvimento), tela (desenho e memória) e app (Tauri já na fase A). Revisão aprovada
+em 2026-12-06: componentes da tela com Reka UI e Tailwind.
 
 ## Objetivo
 
@@ -44,7 +45,7 @@ Monorepo com **pnpm workspaces**. Cada pacote tem as próprias dependências, `t
 specula/
 ├── packages/
 │   ├── server/   back-end: Hono, lê a pasta, observa mudanças, roda o git
-│   ├── client/   front-end: Vue + Shiki, só mostra
+│   ├── client/   front-end: Vue + Reka UI + Tailwind + Shiki, só mostra
 │   └── shared/   contrato: tipos de dados, erros, regras comuns
 ├── apps/
 │   └── desktop/  app (Tauri): a janela; liga e desliga o server
@@ -289,27 +290,35 @@ Mesmas versões do Lumen onde existem.
 
 **`client`**
 
-| Pacote               | Versão  | Para quê                              |
-| -------------------- | ------- | ------------------------------------- |
-| `vue`                | 3.5.47  | tela                                  |
-| `shiki`              | 4.6.0   | colorir o código                      |
-| `hono`               | 4.13.23 | só o `hono/client` (chamadas tipadas) |
-| `vite`               | 8.4.1   | servidor de dev e build (dev)         |
-| `@vitejs/plugin-vue` | 6.1.1   | Vue no Vite (dev)                     |
-| `vue-tsc`            | 3.4.0   | checar tipos nos `.vue` (dev)         |
-| `@vue/test-utils`    | 2.6.0   | testar componentes (dev)              |
-| `jsdom`              | 31.0.1  | DOM nos testes de componente (dev)    |
+| Pacote               | Versão  | Para quê                                                                  |
+| -------------------- | ------- | ------------------------------------------------------------------------- |
+| `vue`                | 3.5.47  | tela                                                                      |
+| `shiki`              | 4.6.0   | colorir o código                                                          |
+| `hono`               | 4.13.23 | só o `hono/client` (chamadas tipadas)                                     |
+| `vite`               | 8.4.1   | servidor de dev e build (dev)                                             |
+| `@vitejs/plugin-vue` | 6.1.1   | Vue no Vite (dev)                                                         |
+| `vue-tsc`            | 3.4.0   | checar tipos nos `.vue` (dev)                                             |
+| `@vue/test-utils`    | 2.6.0   | testar componentes (dev)                                                  |
+| `jsdom`              | 31.0.1  | DOM nos testes de componente (dev)                                        |
+| `reka-ui`            | 2.12.0  | comportamento e acessibilidade dos componentes (árvore, dica, alternador) |
+| `tailwindcss`        | 4.3.5   | estilo, com as cores em variáveis CSS light/dark                          |
+| `@tailwindcss/vite`  | 4.3.5   | Tailwind no Vite (dev)                                                    |
+| `tailwind-variants`  | 4.1.0   | variantes dos componentes (ativo, inativo…)                               |
+| `tailwind-merge`     | 3.7.3   | junta classes sem conflito (usado pelo `tailwind-variants`)               |
+| `@lucide/vue`        | 1.88.0  | ícones da tela (botões)                                                   |
 
 **Raiz (ferramentas, todas dev)**
 
-| Pacote              | Versão  | Para quê                                                 |
-| ------------------- | ------- | -------------------------------------------------------- |
-| `typescript`        | ~6.0.3  | tipos. A 7 ainda não funciona com o `typescript-eslint`. |
-| `eslint`            | 10.16.0 | lint e regras de camada                                  |
-| `typescript-eslint` | 8.74.0  | lint de TypeScript                                       |
-| `eslint-plugin-vue` | 10.13.0 | lint de `.vue`                                           |
-| `prettier`          | 3.10.2  | formatação                                               |
-| `vitest`            | 5.1.2   | testes (um projeto por pacote)                           |
+| Pacote                             | Versão  | Para quê                                                 |
+| ---------------------------------- | ------- | -------------------------------------------------------- |
+| `typescript`                       | ~6.0.3  | tipos. A 7 ainda não funciona com o `typescript-eslint`. |
+| `eslint`                           | 10.16.0 | lint e regras de camada                                  |
+| `typescript-eslint`                | 8.74.0  | lint de TypeScript                                       |
+| `eslint-plugin-vue`                | 10.13.0 | lint de `.vue`                                           |
+| `prettier`                         | 3.10.2  | formatação                                               |
+| `vitest`                           | 5.1.2   | testes (um projeto por pacote)                           |
+| `prettier-plugin-tailwindcss`      | 0.8.1   | o Prettier ordena as classes do Tailwind                 |
+| `eslint-plugin-better-tailwindcss` | 4.11.0  | o lint barra classe inexistente ou em conflito           |
 
 **`desktop`**
 
@@ -324,7 +333,8 @@ Mesmas versões do Lumen onde existem.
 Versões dos crates fixadas no `Cargo.toml` e travadas pelo `Cargo.lock` (o catálogo do pnpm não
 cobre Rust).
 
-Sem `chokidar` e sem `simple-git`: o Node 24 já faz isso. Ícones dos arquivos: SVGs próprios, sem pacote.
+Sem `chokidar` e sem `simple-git`: o Node 24 já faz isso. Ícones por tipo de
+arquivo: SVGs próprios, sem pacote; ícones dos botões da tela: `@lucide/vue`.
 
 ## Testes
 
@@ -403,3 +413,9 @@ Build (`pnpm build`), sem dependência nova:
     "Selecionar pasta" do Windows (`tauri-plugin-dialog`, só do lado Rust). Por quê: abrir o app
     primeiro tem de funcionar. Alternativa: tela de boas-vindas com pastas recentes (fica para
     depois: precisa de uma ponte com o Rust só para ela).
+11. **Componentes da tela com Reka UI + Tailwind** (revisão da tela, pedido do mantenedor: nada de
+    componente do zero). O Reka UI dá o comportamento e a acessibilidade (árvore com teclado, dica,
+    alternador), só Vue; o Tailwind dá o visual, com as cores em variáveis CSS (regra do par
+    light/dark). Alternativas descartadas: Nuxt UI (em Vue puro ainda instala pacotes do Nuxt, gera
+    arquivos de import sozinho e não garante o Vite 8), PrimeVue 5 (deixou de ser MIT: pede chave
+    de licença), Element Plus, Naive UI e Vuetify (recusadas pelo mantenedor).
