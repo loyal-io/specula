@@ -1,0 +1,22 @@
+# Release do Specula (docs/versioning.md, "Processo de release").
+# A cada push na main, mantém aberto um PR de release com a próxima versão e o CHANGELOG.
+# Ao fazer o merge desse PR, cria a tag `vX.Y.Z` e a Release no GitHub.
+name: release-please
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    steps:
+      # TODO(quando o repositório for para o GitHub): fixar pelo SHA do commit, não pela tag.
+      - uses: googleapis/release-please-action@v4
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
