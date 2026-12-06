@@ -63,9 +63,20 @@ O Specula sempre mostra de onde veio, numa linha curta (`specula --version` e ro
 
 ## Fonte da verdade
 
-- O `version` do `package.json` da **raiz**. Os pacotes internos (`server`, `client`, `shared`)
-  não são publicados e ficam em `0.0.0`.
+Modelo do `vuejs/core`: a versão é do produto, não de cada pacote.
+
+- O `version` do `package.json` da **raiz** é a versão do Specula.
+- Os pacotes internos (`server`, `client`, `shared`, e o que vier) são `private` e ficam
+  **sempre em `0.0.0`**: são partes do Specula, não produtos. O que mudou em cada um aparece no
+  changelog pelo escopo (`client: …`), não por número.
+- Se um dia um pacote for publicado para outros projetos, só ele passa a ter versão, e segue a
+  do Specula (versão única, como no Vue).
 - Ninguém edita o `version` na mão: quem sobe é o processo de release.
+- **Travas:**
+  - o hook `commit-msg` recusa commit que mude o `version` da raiz fora do `chore(release): …`
+    e qualquer pacote interno fora do `0.0.0`;
+  - o teste `scripts/repo-rules.test.ts` (no `pnpm test`) confere que todo pacote interno é
+    `private`, está em `0.0.0` e se chama `@specula/<pasta>`.
 
 ## Tags
 
@@ -82,14 +93,40 @@ O Specula sempre mostra de onde veio, numa linha curta (`specula --version` e ro
 | Novidades            | `feat:`                   |
 | Correções            | `fix:`                    |
 | Desempenho           | `perf:`                   |
+| Reversões            | `revert:`                 |
+
+Os outros tipos não entram no changelog. Cada linha leva o escopo, quando houver
+(`client: corrige o contraste do modo light`).
+
+**Limite do release-please:** a seção de quebra sai com o título fixo `⚠ BREAKING CHANGES`
+(não dá para traduzir pela configuração).
 
 ## Commits
 
 Conventional Commits em português, só a linha de assunto: `tipo(escopo opcional)!: descrição`.
 
-- Tipos: `feat`, `fix`, `perf`, `refactor`, `docs`, `test`, `style`, `build`, `ci`, `chore`.
-- **Conferido por ferramenta:** hook `commit-msg` do git (Node puro, sem pacote) recusa commit
-  fora do padrão. Sem ele, o changelog automático sai torto.
+- **Tipos:** `feat`, `fix`, `perf`, `refactor`, `docs`, `test`, `style`, `build`, `ci`,
+  `chore`, `revert`.
+  - Mudança que o usuário vê na tela é `feat` ou `fix`. `style` é só formatação de código
+    (espaços, aspas) e não gera versão.
+- **Assunto:** até 72 caracteres, começa com minúscula, sem ponto final, sem corpo nem rodapé.
+  Quebra de contrato se marca com `!` (`feat(server)!: …`).
+- **Escopos** (opcional; sem escopo, o commit pode tocar qualquer arquivo):
+
+  | Escopo                                      | Pode tocar                                                               |
+  | ------------------------------------------- | ------------------------------------------------------------------------ |
+  | um pacote (`client`, `server`, `shared`, …) | a pasta do pacote, `docs/`, `pnpm-workspace.yaml`, `pnpm-lock.yaml`      |
+  | `deps`                                      | `package.json` (raiz e pacotes), `pnpm-workspace.yaml`, `pnpm-lock.yaml` |
+  | `ci`                                        | `.github/`                                                               |
+  | `release` (só com `chore`)                  | `package.json` da raiz, `CHANGELOG.md`, `.release-please-manifest.json`  |
+
+  Os escopos de pacote são lidos das pastas do workspace: pacote novo vira escopo sozinho.
+
+- **Conferido por ferramenta:** hook `commit-msg` do git (`.githooks/commit-msg` →
+  `scripts/git-hooks/commit-msg.ts`, Node puro, sem pacote). Recusa formato errado, escopo que
+  não existe, **escopo que não bate com os arquivos do commit** e mudança de versão fora da
+  release. Instalado pelo `pnpm install` (script `prepare`). Regras testadas em
+  `scripts/commit-rules/rules.test.ts`.
 
 ## Processo de release
 
@@ -102,6 +139,18 @@ estiver no GitHub:
 3. Ao entrar na `main`, ele cria a tag e a Release no GitHub.
 
 Configuração para a fase `0.x`: `feat` e quebra sobem a MENOR, `fix`/`perf` sobem a CORREÇÃO.
+
+Arquivos: `release-please-config.json`, `.release-please-manifest.json` (versão atual) e
+`.github/workflows/release-please.yml`. O título do PR de release é `chore(release): versão X.Y.Z`,
+que passa no hook.
+
+## Próximos passos do versionamento
+
+- **Passo 5:** `specula --version` e rodapé com a versão; teste do contrato público (argumentos
+  do comando, mensagens, linha da porta), que falha se o contrato mudar sem `!`.
+- **Ao publicar no GitHub:** fixar a action do release-please pelo SHA do commit.
+- **Fase B:** instalador com hash SHA-256 e atestação do GitHub (prova de que o `.exe` veio
+  daquele commit, gerado pela CI).
 
 ## Autoria
 
@@ -119,5 +168,12 @@ com `git config` local). O GitHub recusa push que exponha o e-mail pessoal.
 - **2026-12-06 · release-please.** Por quê: aproveita os Conventional Commits, não entra no
   projeto e o mantenedor aprova cada release num PR. Alternativas: changesets (exige arquivo por
   mudança), semantic-release (lança sozinho, sem PR para revisar).
+- **2026-12-06 · Versão só na raiz; pacotes internos em `0.0.0` (modelo do `vuejs/core`).**
+  Por quê: os pacotes são partes do Specula, não produtos; versão por pacote faria pacote "subir"
+  sem mudar. O que mudou em cada um aparece pelo escopo no changelog. Alternativas: versão única
+  em todos os pacotes (descartada: número que sobe sem mudança), versão por pacote (descartada:
+  burocracia sem quem consuma os pacotes).
+- **2026-12-06 · Além do Vue: escopo conferido pelos arquivos e versão travada por hook.**
+  Por quê: o Vue confia na disciplina; aqui a regra é conferida por ferramenta.
 - **2026-12-06 · E-mail anônimo do GitHub e histórico reescrito.** Por quê: o projeto pode ficar
   público. Os 3 primeiros commits foram reescritos antes de qualquer push (conteúdo idêntico).
