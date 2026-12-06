@@ -1,0 +1,27 @@
+# Dependências
+node_modules
+
+# Build
+dist
+
+# Ferramentas
+.eslintcache
+*.tsbuildinfo
+coverage
+
+# Logs
+*.log
+
+# Editor e sistema
+.DS_Store
+.idea
+.vscode/*
+!.vscode/extensions.json
+
+# Variáveis de ambiente
+.env
+.env.*
+!.env.example
+
+# Claude Code (configuração pessoal)
+.claude/settings.local.json

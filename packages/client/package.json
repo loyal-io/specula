@@ -1,0 +1,29 @@
+{
+  "name": "@specula/client",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#domain/*": "./src/domain/*",
+    "#data/*": "./src/data/*",
+    "#composables/*": "./src/composables/*",
+    "#components/*": "./src/components/*"
+  },
+  "scripts": {
+    "type-check": "vue-tsc --noEmit"
+  },
+  "dependencies": {
+    "@specula/shared": "workspace:*",
+    "hono": "^4.13.23",
+    "shiki": "^4.6.0",
+    "vue": "^3.5.47"
+  },
+  "devDependencies": {
+    "@specula/server": "workspace:*",
+    "@vitejs/plugin-vue": "^6.1.1",
+    "@vue/test-utils": "^2.6.0",
+    "typescript": "~6.0.3",
+    "vite": "^8.4.1",
+    "vue-tsc": "^3.4.0"
+  }
+}
