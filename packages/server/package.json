@@ -1,0 +1,26 @@
+{
+  "name": "@specula/server",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "imports": {
+    "#domain/*": "./src/domain/*",
+    "#data/*": "./src/data/*",
+    "#http/*": "./src/http/*"
+  },
+  "scripts": {
+    "type-check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.1.11",
+    "@specula/shared": "workspace:*",
+    "hono": "^4.13.23"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.4",
+    "typescript": "~6.0.3"
+  }
+}

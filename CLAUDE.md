@@ -1,0 +1,55 @@
+# Specula
+
+Leitor de código ao vivo: mostra, bonito e em tempo real, o que é escrito numa pasta escolhida.
+Só leitura, nunca altera arquivos. Spec: `docs/specs/001-leitor.md`.
+
+Monorepo pnpm: `packages/server` (Hono, Node 24), `packages/client` (Vue + Shiki),
+`packages/shared` (contrato). `apps/desktop` fica para a fase B.
+
+## Comandos
+
+| Comando           | O que faz                                      |
+| ----------------- | ---------------------------------------------- |
+| `pnpm lint`       | ESLint, inclusive as regras de pacote e camada |
+| `pnpm type-check` | `tsc`/`vue-tsc` em cada pacote                 |
+| `pnpm test`       | Vitest, um projeto por pacote                  |
+| `pnpm format`     | Prettier em tudo                               |
+
+## Regras de ouro
+
+1. **Spec antes do código.** Cada funcionalidade tem `docs/specs/NNN-nome.md` aprovada pelo mantenedor.
+2. **Pacotes:** `shared` não importa ninguém; `server` importa `shared`; `client` importa `shared`
+   e, do `server`, **só `import type`**. Conferido pelo lint.
+3. **Camadas:** `server`: `domain` → `data` → `http`. `client`: `domain` → `data` →
+   `composables` → `components`. A da esquerda nunca importa a da direita. Conferido pelo lint.
+   Nunca desligue a regra para passar: se o import parece necessário, a peça está na camada errada.
+4. **Sem `../`.** Dentro do pacote, pelo apelido da camada (`#domain/...`); entre pacotes, pelo
+   nome (`@specula/shared`).
+5. **Contrato primeiro, memória antes do real.** Todo acesso a dados (`data/`) tem contrato,
+   implementação em memória e teste de contrato; a real passa no mesmo teste.
+6. **TypeScript estrito**, com `noUncheckedIndexedAccess`. Sem `any`, sem `as` para calar erro,
+   sem `!`. Só sintaxe que some na compilação (`erasableSyntaxOnly`): o server roda o `.ts` direto no Node.
+7. **Segurança:** o server escuta só em `127.0.0.1`; todo caminho pedido fica dentro da pasta
+   escolhida; `git` só por `execFile` com argumentos fixos.
+8. **Dark e light com o mesmo capricho:** toda cor vem de variável CSS com par light/dark.
+9. **CLAUDE.md descreve regras, nunca o código.**
+
+## Testes
+
+- Ficam ao lado do arquivo testado: `nome.test.ts`.
+- `domain/`: unitário puro. `data/`: teste de contrato (memória e real). `http/`: `app.request()` do Hono.
+
+## Travas automáticas (hooks em `.claude/settings.json`)
+
+- Depois de cada Edit/Write: Prettier + ESLint no arquivo. Erro de lint volta na hora: corrija.
+- No fim da resposta: Prettier + ESLint nos arquivos mudados e, se mudou `.ts`/`.vue`, o
+  type-check. Com erro, a resposta não termina até corrigir.
+
+## Como trabalhar
+
+- Passos pequenos, um por vez, mostrados ao mantenedor antes de seguir.
+- Nova dependência ou ferramenta só com o ok do mantenedor (pacote e versão antes).
+- Antes de dizer que terminou: `pnpm lint`, `pnpm type-check`, `pnpm test` e, se mexeu em tela,
+  conferir no navegador, nos modos dark e light.
+- Commits: Conventional Commits em português, só a linha de assunto, sem linha de autoria da IA,
+  direto na `main`, só depois de o mantenedor testar e dizer "pode commitar". Push só quando ele pedir.

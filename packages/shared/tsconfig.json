@@ -1,0 +1,9 @@
+{
+  // Roda nos dois lados (Node e navegador): sem tipos do Node nem do DOM.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext"
+  },
+  "include": ["src"]
+}

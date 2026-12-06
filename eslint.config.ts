@@ -1,0 +1,182 @@
+import skipFormatting from 'eslint-config-prettier/flat'
+import pluginVue from 'eslint-plugin-vue'
+import { defineConfig } from 'eslint/config'
+import tseslint from 'typescript-eslint'
+
+// Regras de dependência entre pacotes e camadas (docs/specs/001-leitor.md, "Quem pode importar quem").
+// Cada pasta recebe UMA lista completa de imports proibidos: no ESLint, a última config que casa
+// com o arquivo substitui as opções da regra, não soma. Por isso as listas são montadas aqui.
+
+interface ForbiddenImport {
+  regex: string
+  message: string
+  /** `true` deixa passar `import type` (o tipo some na compilação). */
+  allowTypeImports?: boolean
+}
+
+const CODE = '**/*.{ts,mts,vue}'
+
+const parentFolder: ForbiddenImport = {
+  regex: '^\\.\\./',
+  message:
+    'Sem `../`: use o apelido da camada (`#domain/...`) ou o nome do pacote (`@specula/...`).',
+}
+const clientPackage: ForbiddenImport = {
+  regex: '^@specula/client($|/)',
+  message: 'Ninguém importa o `client`: ele fica na ponta.',
+}
+const serverPackage: ForbiddenImport = {
+  regex: '^@specula/server($|/)',
+  message: '`shared` não conhece o `server`.',
+}
+const serverCodeFromClient: ForbiddenImport = {
+  regex: '^@specula/server($|/)',
+  message: 'Do `server`, o `client` só importa tipos: use `import type`.',
+  allowTypeImports: true,
+}
+const nodeBuiltins: ForbiddenImport = {
+  regex: '^node:',
+  message: 'Este código roda no navegador: sem módulos do Node.',
+}
+const nodeIo: ForbiddenImport = {
+  regex: '^node:(?!path$)',
+  message: '`domain/` é puro: sem I/O (só `node:path`, que é cálculo).',
+}
+const vueAndUi: ForbiddenImport = {
+  regex: '^(vue|shiki|@vue/.*)($|/)',
+  message: 'Aqui não tem tela: sem Vue nem Shiki.',
+}
+const honoServer: ForbiddenImport = {
+  regex: '^(hono(?!/client$)|@hono/)',
+  message: 'No `client`, do Hono só o `hono/client`.',
+}
+const honoAll: ForbiddenImport = {
+  regex: '^(hono|@hono/)($|/)',
+  message: 'O Hono fica só na camada `http`.',
+}
+
+function layers(names: string[], message: string): ForbiddenImport {
+  return { regex: `^#(${names.join('|')})/`, message }
+}
+
+function forbid(name: string, files: string[], patterns: ForbiddenImport[]) {
+  return {
+    name: `specula/imports/${name}`,
+    files,
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          patterns: patterns.map(({ regex, message, allowTypeImports }) => ({
+            regex,
+            message,
+            ...(allowTypeImports === true ? { allowTypeImports } : {}),
+          })),
+        },
+      ],
+    },
+  }
+}
+
+const shared = 'packages/shared/src'
+const server = 'packages/server/src'
+const client = 'packages/client/src'
+
+const sharedBase = [parentFolder, clientPackage, serverPackage, nodeBuiltins, vueAndUi, honoAll]
+const serverBase = [parentFolder, clientPackage, vueAndUi]
+const clientBase = [parentFolder, serverCodeFromClient, nodeBuiltins, honoServer]
+
+export default defineConfig(
+  { name: 'specula/ignores', ignores: ['**/node_modules/', '**/dist/', '**/coverage/'] },
+
+  ...tseslint.configs.strictTypeChecked,
+  ...pluginVue.configs['flat/recommended'],
+  {
+    name: 'specula/parser',
+    languageOptions: {
+      parserOptions: {
+        projectService: true,
+        tsconfigRootDir: import.meta.dirname,
+        parser: tseslint.parser,
+        extraFileExtensions: ['.vue'],
+      },
+    },
+  },
+  {
+    // Configs da raiz e hooks do Claude não pertencem a nenhum pacote (nem a um `tsconfig`).
+    name: 'specula/config-files',
+    files: ['*.{js,mjs,ts}', '.claude/**/*.mjs'],
+    ...tseslint.configs.disableTypeChecked,
+  },
+
+  forbid('shared', [`${shared}/${CODE}`], sharedBase),
+
+  forbid('server', [`${server}/${CODE}`], serverBase),
+  forbid(
+    'server/domain',
+    [`${server}/domain/${CODE}`],
+    [
+      ...serverBase,
+      nodeIo,
+      honoAll,
+      layers(['data', 'http'], '`domain/` é a base: não importa outras camadas.'),
+    ],
+  ),
+  forbid(
+    'server/data',
+    [`${server}/data/${CODE}`],
+    [...serverBase, honoAll, layers(['http'], '`data/` só conhece `domain/`.')],
+  ),
+
+  forbid('client', [`${client}/${CODE}`], clientBase),
+  forbid(
+    'client/domain',
+    [`${client}/domain/${CODE}`],
+    [
+      ...clientBase,
+      vueAndUi,
+      layers(
+        ['data', 'composables', 'components'],
+        '`domain/` é a base: não importa outras camadas.',
+      ),
+    ],
+  ),
+  forbid(
+    'client/data',
+    [`${client}/data/${CODE}`],
+    [
+      ...clientBase,
+      vueAndUi,
+      layers(['composables', 'components'], '`data/` só conhece `domain/`.'),
+    ],
+  ),
+  forbid(
+    'client/composables',
+    [`${client}/composables/${CODE}`],
+    [...clientBase, layers(['components'], 'Composable não conhece componentes.')],
+  ),
+  forbid(
+    'client/components',
+    [`${client}/components/${CODE}`],
+    [...clientBase, layers(['data'], 'Componente usa composables, nunca `data/` direto.')],
+  ),
+
+  {
+    // `eslint-disable` não tem efeito: exceção de verdade vai aqui, com o motivo.
+    name: 'specula/no-inline-config',
+    linterOptions: { noInlineConfig: true },
+  },
+  {
+    // Sem `as` para calar o TypeScript (o `as const` continua livre), sem `!` para driblar o
+    // `noUncheckedIndexedAccess`, e tipo sempre com `import type` (o `client` depende disso).
+    name: 'specula/typescript',
+    files: [CODE],
+    rules: {
+      '@typescript-eslint/consistent-type-assertions': ['error', { assertionStyle: 'never' }],
+      '@typescript-eslint/no-non-null-assertion': 'error',
+      '@typescript-eslint/consistent-type-imports': 'error',
+    },
+  },
+
+  skipFormatting,
+)
