@@ -1,18 +1,20 @@
 # 001 · Leitor de código ao vivo
 
-Status: **aprovada** (2026-12-06)
+Status: **aprovada** (2026-12-06). Revisões aprovadas em 2026-12-06: passo 5 (comando, versão,
+modo de desenvolvimento), tela (desenho e memória) e app (Tauri já na fase A).
 
 ## Objetivo
 
 Ver, em tempo real e com visual bonito, o código que o Claude escreve numa pasta escolhida.
-Só leitura: o Specula nunca altera arquivos.
+Só leitura: o Specula nunca altera arquivos da pasta que mostra. O único arquivo que ele escreve é
+o próprio estado (ver "Tela", "O que o Specula lembra").
 
 ## O que entra
 
-1. **Escolher a pasta:** pelo comando `specula .` (pasta atual) ou `specula C:\caminho\da\pasta`.
+1. **Abrir o app numa pasta:** pelo comando `specula .` (pasta atual) ou
+   `specula C:\caminho\da\pasta`. Abre a **janela do app** e devolve o terminal na hora.
    - Instalado uma vez com `scripts/install-command.ps1` (põe `bin/` no PATH do usuário, sem administrador).
-   - Várias pastas ao mesmo tempo: cada uma num terminal; se a porta 4317 estiver ocupada, o
-     Specula pega a próxima livre (até 20). `SPECULA_PORT` fixa uma porta.
+   - Várias pastas ao mesmo tempo: uma janela por pasta, cada uma com o próprio server.
 2. **Árvore de pastas** à esquerda, com ícone por tipo de arquivo. Ignora `.git`, `node_modules`, `.nuxt`, `.output`, `dist`.
 3. **Código colorido** à direita (Shiki, tema escuro), com números de linha.
 4. **Ao vivo:** quando um arquivo muda, a árvore e o arquivo aberto se atualizam sozinhos.
@@ -27,7 +29,9 @@ Só leitura: o Specula nunca altera arquivos.
 ## O que fica de fora (por enquanto)
 
 - Editar arquivos.
-- App de desktop e escolha da pasta pela janela do Windows (fase B).
+- Instalador (fase B).
+- Tela de boas-vindas com as pastas recentes, e `Ctrl+O` ("Abrir outra pasta") numa janela já
+  aberta. Ficam para depois, sem mudar o que vem abaixo.
 - **"Abrir com Specula"** no clique direito do Explorador (como o "Abrir com Code"). Ver a seção própria abaixo.
 - Busca dentro dos arquivos.
 - Várias pastas na mesma janela (hoje: uma janela por pasta).
@@ -43,12 +47,15 @@ specula/
 │   ├── client/   front-end: Vue + Shiki, só mostra
 │   └── shared/   contrato: tipos de dados, erros, regras comuns
 ├── apps/
-│   └── desktop/  (fase B) Tauri ou Electron, junta os dois
+│   └── desktop/  app (Tauri): a janela; liga e desliga o server
 └── docs/
 ```
 
-- **Dois processos:** o server roda em Node e o client no navegador. Conversam só por HTTP em `127.0.0.1`.
-- **O servidor é o coração do Specula**, não uma peça descartável. Ele continua na fase B.
+- **Dois processos por pasta:** o app (Tauri, em Rust) e o server (Node). O app mostra a tela do
+  client numa janela (WebView2, que vem no Windows); tela e server conversam só por HTTP em
+  `127.0.0.1`.
+- **O servidor é o coração do Specula**, não uma peça descartável. O app é uma casca fina: janela,
+  ligar e desligar o server. Nenhuma regra do Specula mora no Rust.
 
 ### Quem pode importar quem
 
@@ -59,6 +66,8 @@ specula/
 | `client` | `shared`; do `server`, **só `import type`** | código do `server` |
 
 - A separação é física: um pacote só resolve o que declara no próprio `package.json`.
+- O `desktop` é Rust e não importa nenhum pacote TypeScript: fala com o server só pelo processo
+  (argumentos, a linha `specula:ready` e a entrada padrão).
 - O `client` recebe o `server` só como `devDependency`, para pegar o tipo do app Hono
   (`AppType`) e tipar as chamadas com `hono/client`. `import type` some na compilação: nenhum
   código do servidor chega ao navegador.
@@ -97,6 +106,9 @@ Rotas separadas em grupos desde o começo (mantém os tipos do Hono rápidos qua
 | `files`  | `GET /api/files/content?path=…` | o conteúdo do arquivo                            |
 | `git`    | `GET /api/git/diff?path=…`      | o diff do arquivo contra o último commit         |
 | `events` | `GET /api/events`               | fluxo ao vivo (SSE): "algo mudou em tal caminho" |
+| `app`    | `GET /api/app/version`          | a versão do Specula, para o rodapé               |
+| `state`  | `GET /api/state`                | o que o Specula lembra (geral e desta pasta)     |
+| `state`  | `PUT /api/state`                | grava o que o Specula lembra                     |
 
 - Entrada validada com o `validator` que já vem no Hono (sem pacote extra).
 - Erros viram um tipo único de `shared/errors`, com código. A tela mostra a mensagem pelo código.
@@ -112,6 +124,124 @@ Rotas separadas em grupos desde o começo (mantém os tipos do Hono rápidos qua
 - Todo `path` pedido é resolvido e conferido por um middleware: precisa estar dentro da pasta escolhida. Se não estiver, a requisição é recusada (impede o `../../`).
 - O `git` roda com `execFile` e argumentos fixos, nunca montando string de shell.
 - Arquivos acima de 1 MB e arquivos binários não são abertos: o Specula mostra um aviso.
+- `PUT /api/state` é a única rota que grava, e só no arquivo de estado do Specula. O corpo tem
+  formato conferido e limite de tamanho; todo caminho dentro dele passa pela mesma conferência
+  de `../` das outras rotas. A tela nunca vê o estado de outras pastas.
+
+## Tela
+
+Combinada com o mantenedor em 2026-12-06. Detalhes visuais (cores, espaçamentos) entram no passo 8.
+
+### Esqueleto
+
+```
+┌────────────┬──────────────────────────────────────────────────┐
+│ pasta      │ caminho/do/arquivo.ts   [Inteiro|Mudanças] [tema]│
+│ ▾ src      ├──────────────────────────────────────────────────┤
+│   app.ts ● │  1  import …                                     │
+│ ▸ docs     │  2  …                                            │
+├────────────┴──────────────────────────────────────────────────┤
+│ ● Ao vivo · C:\caminho\da\pasta        Specula 0.1.0 · dev …  │
+└───────────────────────────────────────────────────────────────┘
+```
+
+1. **Árvore** à esquerda: o nome da pasta no topo; ícone por tipo; ponto de "alterado" (passo 7).
+2. **Barra do arquivo**, só em cima do código: o caminho do arquivo aberto; à direita, a troca
+   "Inteiro / Mudanças" (passo 7) e o botão de tema. Sem cabeçalho na janela inteira.
+3. **Código**: números de linha discretos.
+4. **Rodapé**: à esquerda, a situação (`● Ao vivo`) e a pasta; à direita, a versão curta. Passar o
+   mouse na versão mostra o texto por extenso.
+
+### Comportamento
+
+- **Árvore:** começa só com o primeiro nível; as pastas abrem e fecham com um clique.
+- **Ao abrir o Specula**, o código mostra, nesta ordem: o último arquivo visto naquela pasta (se
+  ainda existir), o `README.md` (se houver) ou o aviso "Escolha um arquivo na árvore".
+- **Fonte do código:** JetBrains Mono (arquivo no repositório, ver `docs/dependencies.md`), com
+  Cascadia Code e Consolas de reserva. Ligaduras desligadas: `!==` e `=>` aparecem como digitados.
+- **Tamanho:** 13 px; `Ctrl +` e `Ctrl −` mudam, `Ctrl 0` volta ao padrão.
+- **Tema:** começa seguindo o Windows; o botão troca na mão (ver "O que entra", item 7).
+
+### O que o Specula lembra
+
+| O quê                       | Vale para       |
+| --------------------------- | --------------- |
+| tema (sistema/claro/escuro) | todas as pastas |
+| tamanho da fonte            | todas as pastas |
+| pastas abertas na árvore    | cada pasta      |
+| último arquivo visto        | cada pasta      |
+
+- Fica num arquivo do próprio Specula: `%APPDATA%\Specula\estado.json`. Não no `localStorage`:
+  ele é separado por porta, e a porta de uma pasta muda (4317, 4318…; na fase B, sorteada).
+- O server lê e grava (`GET`/`PUT /api/state`); a tela só pede. A pasta é identificada pelo
+  caminho absoluto, que fica no server: a tela recebe só o geral e o desta pasta.
+- O arquivo tem um número de formato (`"format": 1`), para mudar sem perder o que já foi guardado.
+- Gravação segura: escreve num arquivo temporário e troca de uma vez (nunca fica pela metade).
+- Várias pastas abertas = vários servers no mesmo arquivo. Antes de gravar, o server relê o
+  arquivo e muda só o geral e a parte da pasta dele. Se dois gravarem no mesmo instante, perde-se
+  no máximo a última mudança de um deles (aceitável para esse tipo de dado).
+- Guarda as 200 pastas usadas mais recentemente; as mais antigas saem.
+- Arquivo ausente ou estragado: começa do zero, sem erro na tela.
+- Acesso a dados como todo o resto: contrato, implementação em memória e teste de contrato.
+
+## Comando `specula`
+
+Faz parte do contrato público (`docs/versioning.md`): mudar o que está aqui é quebra.
+
+| Uso                 | O que faz                                                                   |
+| ------------------- | --------------------------------------------------------------------------- |
+| `specula <pasta>`   | abre a janela do app naquela pasta e devolve o terminal na hora             |
+| `specula --version` | escreve a versão na forma curta (`Specula 0.1.0 · dev +5 · abc1234*`) e sai |
+
+- Erro de uso (pasta que não existe, opção desconhecida): mensagem em português no terminal e
+  código de saída `1`, sem abrir janela. A conferência acontece antes de abrir o app.
+- App ainda não compilado: mensagem dizendo o comando que compila (`pnpm desktop:build`) e saída `1`.
+- Quem atende o comando é um script Node curto (o mesmo `bin/specula.cmd`): confere, abre o app
+  separado do terminal e sai.
+- Conferido por um teste do contrato, que roda o comando de verdade e confere argumentos,
+  mensagens e código de saída.
+
+### O server por dentro (não é contrato público)
+
+O app liga o server com um comando interno. App e server saem sempre juntos, então o que vem
+abaixo pode mudar sem quebra (como a API HTTP).
+
+| Uso                          | O que faz                                                                                 |
+| ---------------------------- | ----------------------------------------------------------------------------------------- |
+| `node main.ts <pasta> --app` | liga o server para o app: porta escolhida pelo Windows; sai quando a entrada padrão fecha |
+| `node main.ts <pasta>`       | só desenvolvimento e testes: porta 4317 (ou a próxima livre, até 20)                      |
+| `SPECULA_PORT=<n>`           | fixa a porta (`0`: o Windows escolhe)                                                     |
+
+- **Linha para o app:** quando o server está pronto, escreve no stdout uma linha que começa com
+  `specula:ready ` seguida de um JSON numa linha só:
+
+  ```
+  specula:ready {"url":"http://127.0.0.1:52341","version":"0.1.0-dev.5+abc1234"}
+  ```
+
+- **Sai junto com o app:** com `--app`, o server sai quando a entrada padrão fecha. O app segura
+  essa entrada aberta; se o app fechar ou cair, o server não fica perdido rodando.
+- **O server nunca abre o navegador nem o app.** Quem manda é sempre o app: o comando `specula`
+  só abre o app, e o app liga e desliga o server.
+
+## O app (Tauri)
+
+`apps/desktop/`, pacote `@specula/desktop`. Rust, o mínimo possível.
+
+1. Recebe a pasta (já conferida pelo comando `specula`). **Aberto pelo ícone, sem pasta:** mostra
+   a janela "Selecionar pasta" do Windows; se cancelar, o app fecha.
+2. Abre a janela com uma página local de espera ("Abrindo…"), título `Specula · <nome da pasta>`.
+3. Liga o server: `node <...>/packages/server/src/main.ts <pasta> --app`, sem janela de console.
+4. Lê o stdout até a linha `specula:ready` e leva a janela para o endereço dela.
+5. Se o server sair antes de ficar pronto, a janela mostra a mensagem de erro dele.
+6. Fechou a janela: desliga o server.
+
+- **Sem ponte com o Rust:** a tela não usa a API do Tauri (nenhuma permissão concedida à página).
+  É uma página HTML, como a tela do VS Code, desenhada pelo WebView2 dentro da janela.
+- **Compilar:** `pnpm desktop:build` gera o `.exe` (só precisa de novo quando o Rust muda; mudanças
+  na tela e no server aparecem sem compilar). Exige Rust (MSVC) e o C++ Build Tools, só na máquina
+  de desenvolvimento.
+- **Em desenvolvimento** o app usa o Node da máquina; o Node embutido vem com o instalador (fase B).
 
 ## Ao vivo: como funciona
 
@@ -127,18 +257,13 @@ Rotas separadas em grupos desde o começo (mantém os tipos do Hono rápidos qua
    - qualquer outra mudança → só atualiza a marcação de "alterado", sem buscar nada.
 5. Parado, nada trafega: a conexão SSE fica aberta e em silêncio.
 
-## Fase B: app de desktop (depois)
+## Fase B: instalador (depois)
 
-Nada é reescrito. Muda só:
+O app já existe desde a fase A. A fase B só o torna instalável:
 
-1. Entra `apps/desktop/` com o Tauri ou o Electron.
-2. O `server` é empacotado num executável (**sidecar**), que o app liga ao abrir e desliga ao fechar.
-3. O servidor escolhe uma porta livre e avisa a tela. O client descobre o endereço num ponto só (`client/data`).
-4. A pasta passa a ser escolhida pela janela "Selecionar pasta" do Windows.
-5. Sai um instalador (`.msi` ou `.exe`).
-
-**Tauri ou Electron: decisão adiada para o começo da fase B.** Com o Node junto, os dois ficam em uns
-80–150 MB. O Tauri exige Rust e o Visual Studio Build Tools. O Electron é todo JavaScript.
+1. O `server` é empacotado num executável (**sidecar**), com o Node dentro: quem instala não
+   precisa de Node.
+2. Sai um instalador (`.msi` ou `.exe`), com o "Abrir com Specula" (abaixo).
 
 ## "Abrir com Specula" (fase B, pedido do mantenedor)
 
@@ -149,7 +274,7 @@ Abre a janela do app naquela pasta.
   desinstala o app tira o item junto. Nada de mexer no registro antes disso (decisão do mantenedor).
 - Aparece no menu novo do Windows 11, direto no primeiro nível, como o VS Code. Isso exige app com
   identidade de pacote, que só o instalador dá.
-- Na fase A, o jeito de abrir é o comando `specula`.
+- Antes do instalador, o jeito de abrir é o comando `specula`.
 
 ## Dependências (para aprovar)
 
@@ -173,6 +298,7 @@ Mesmas versões do Lumen onde existem.
 | `@vitejs/plugin-vue` | 6.1.1   | Vue no Vite (dev)                     |
 | `vue-tsc`            | 3.4.0   | checar tipos nos `.vue` (dev)         |
 | `@vue/test-utils`    | 2.6.0   | testar componentes (dev)              |
+| `jsdom`              | 31.0.1  | DOM nos testes de componente (dev)    |
 
 **Raiz (ferramentas, todas dev)**
 
@@ -184,6 +310,19 @@ Mesmas versões do Lumen onde existem.
 | `eslint-plugin-vue` | 10.13.0 | lint de `.vue`                                           |
 | `prettier`          | 3.10.2  | formatação                                               |
 | `vitest`            | 5.1.2   | testes (um projeto por pacote)                           |
+
+**`desktop`**
+
+| Pacote                             | Versão  | Para quê                                       |
+| ---------------------------------- | ------- | ---------------------------------------------- |
+| `@tauri-apps/cli` (npm)            | 2.13.0  | compilar o app (`tauri build`) (dev)           |
+| `tauri` (crate Rust)               | 2.13.0  | janela e WebView2                              |
+| `tauri-build` (crate Rust)         | 2.8.0   | etapa de compilação do Tauri                   |
+| `tauri-plugin-dialog` (crate Rust) | 2.9.0   | janela "Selecionar pasta" (usada só pelo Rust) |
+| `serde_json` (crate Rust)          | 1.0.154 | ler o JSON da linha `specula:ready`            |
+
+Versões dos crates fixadas no `Cargo.toml` e travadas pelo `Cargo.lock` (o catálogo do pnpm não
+cobre Rust).
 
 Sem `chokidar` e sem `simple-git`: o Node 24 já faz isso. Ícones dos arquivos: SVGs próprios, sem pacote.
 
@@ -200,6 +339,8 @@ Sem `chokidar` e sem `simple-git`: o Node 24 já faz isso. Ícones dos arquivos:
 - TypeScript estrito, com `noUncheckedIndexedAccess`. Sem `any`, sem `as` para calar erro.
 - Sem `../` entre pacotes: só pelo nome do pacote (`@specula/shared`).
 - Hooks do Claude (como no Lumen): Prettier + ESLint depois de cada edição.
+- Rust: `cargo fmt --check` e `cargo clippy -- -D warnings` no `pnpm lint:rust`, e `cargo test`;
+  os hooks rodam quando um `.rs` muda (compilar o Tauri é lento para rodar a cada resposta).
 
 ## Passos de construção
 
@@ -207,23 +348,25 @@ Sem `chokidar` e sem `simple-git`: o Node 24 já faz isso. Ícones dos arquivos:
 2. `shared`: tipos de dados e erros.
 3. `server/domain` + `server/data`: árvore e leitura de arquivo, com testes.
 4. `server/http`: grupo `files`, com o middleware do `../`.
-5. `client`: árvore + código colorido (primeira versão visível). Já prepara a produção: o server
-   aceita porta `0` e avisa a porta escolhida numa linha legível por máquina.
-6. Ao vivo: `fs.watch` + grupo `events` (SSE).
-7. Git: grupo `git`, marcação de mudança e diff.
-8. Acabamento visual.
-9. Build de produção: `pnpm build` gera `dist/` (ver "Modos de execução").
+5. `client`: árvore + código colorido (primeira versão visível), dark e light, rodapé com a
+   versão. Tela e memória conforme a seção "Tela".
+6. App: `apps/desktop` (Tauri) e o comando `specula` abrindo o app (ver "O app" e "Comando
+   `specula`"). Com os passos 5 e 6 prontos sai a `0.1.0`.
+7. Ao vivo: `fs.watch` + grupo `events` (SSE).
+8. Git: grupo `git`, marcação de mudança e diff.
+9. Acabamento visual.
+10. Build de produção: `pnpm build` gera `dist/` (ver "Modos de execução").
 
 ## Modos de execução
 
 Quem usa o Specula nunca instala pacote: os pacotes entram no build, feito na máquina de
 desenvolvimento. Quem instala recebe só o resultado.
 
-| Modo                 | Processos                                                                                 | Precisa de                            |
-| -------------------- | ----------------------------------------------------------------------------------------- | ------------------------------------- |
-| **Desenvolvimento**  | server (Node roda o `.ts` direto) + Vite (tela com recarga), que repassa `/api` ao server | Node, pnpm, `node_modules`            |
-| **Produção, fase A** | um só: `dist/server.mjs` entrega a tela (`dist/client/`) e a API na mesma porta           | só o Node                             |
-| **Produção, fase B** | o app liga o server por baixo (sidecar) e o desliga ao fechar                             | nada: o Node vai dentro do instalador |
+| Modo                 | Processos                                                                                                          | Precisa de                       |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------ | -------------------------------- |
+| **Desenvolvimento**  | o app + o server (Node roda o `.ts` direto), que atende `/api` e passa o resto ao Vite embutido (tela com recarga) | Node, pnpm, `node_modules`, Rust |
+| **Produção, fase A** | o app + `dist/server.mjs`, que entrega a tela (`dist/client/`) e a API na mesma porta                              | o `.exe` do app e o Node         |
+| **Produção, fase B** | o app + o server empacotado (sidecar), que ele liga ao abrir e desliga ao fechar                                   | nada: tudo vem no instalador     |
 
 Build (`pnpm build`), sem dependência nova:
 
@@ -231,15 +374,32 @@ Build (`pnpm build`), sem dependência nova:
 - `dist/server.mjs`: o Vite 8 empacota o server num arquivo só, com Hono e `shared` dentro.
 - O server serve `dist/client/` com o `serveStatic` do `@hono/node-server`.
 
-Fase B, como o app abre o server:
-
-1. Liga o server com a pasta e a porta `0` (o Windows escolhe uma livre).
-2. O server escreve a porta numa linha legível por máquina; o app lê.
-3. O app abre a janela nesse endereço.
-4. Ao fechar a janela, o app desliga o server.
-
 ## Decisões fechadas na aprovação
 
 1. Tema do Shiki: **GitHub Dark Default** e **GitHub Light Default** (combinam com o GitHub Desktop).
    O modo light entrou a pedido do mantenedor logo depois da aprovação, com o mesmo capricho do dark.
 2. O Specula tem **repositório git próprio**.
+3. **Desenvolvimento num processo só** (revisão do passo 5): o Vite roda embutido no server, em
+   modo middleware, carregado só em desenvolvimento. Por quê: uma porta por pasta, a lógica da
+   4317 fica igual e o formato é o mesmo da produção (no passo 9, o Vite dá lugar ao
+   `serveStatic`). Alternativa: server e Vite em dois processos (descartada: duas portas por
+   pasta e o comando teria de coordenar os dois).
+4. **`jsdom`, e não `happy-dom`, nos testes de componente.** Por quê: segue o navegador com mais
+   fidelidade e é o que o `vuejs/core` usa.
+5. **O Specula nunca abre o navegador** (pedido do mantenedor). A tela só aparece na janela do app.
+6. **Memória num arquivo do Specula, não no `localStorage`** (revisão da tela). Por quê: o
+   `localStorage` é separado por porta, e a porta de uma pasta muda; o Specula esqueceria tudo
+   sem motivo visível. Alternativa: `localStorage` (descartada por isso).
+7. **JetBrains Mono como arquivo copiado** (revisão da tela, a pedido do mantenedor). Ver
+   `docs/dependencies.md`.
+8. **App Tauri já na fase A** (revisão do app, pedido do mantenedor: `specula .` abre o app, não um
+   server no terminal). Por quê Tauri: janela leve, usa o WebView2 que já vem no Windows; o Rust
+   só é preciso para desenvolver. Alternativas: janela de app do Edge (`msedge --app`, descartada:
+   não é um app de verdade), Electron (descartada: bem mais pesado).
+9. **O server vira peça interna.** O contrato público passa a ser só o comando `specula` (e o que
+   a tela mostra); a linha `specula:ready` e as opções do server mudam junto com o app, sem quebra.
+   `--no-open` dá lugar a `--app` (sai quando o app fecha).
+10. **O app é o dono; o comando é atalho.** Aberto pelo ícone, o app pede a pasta pela janela
+    "Selecionar pasta" do Windows (`tauri-plugin-dialog`, só do lado Rust). Por quê: abrir o app
+    primeiro tem de funcionar. Alternativa: tela de boas-vindas com pastas recentes (fica para
+    depois: precisa de uma ponte com o Rust só para ela).

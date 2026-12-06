@@ -14,11 +14,11 @@ Doc vivo. Mudança de rumo: editar no lugar e registrar em `## Decisões`, no fi
 
 É o que, se quebrar, exige subir a versão como "quebra":
 
-1. O comando `specula`: argumentos, `SPECULA_PORT`, mensagens e código de saída.
+1. O comando `specula`: argumentos, mensagens e código de saída.
 2. O comportamento visível: o que a tela mostra e como se usa.
-3. A linha que o server escreve para o app ler a porta (fase B).
 
-A API HTTP entre a tela e o server **não é contrato público**: as duas partes sempre saem juntas.
+**Não são contrato público**, porque as partes sempre saem juntas: a API HTTP entre a tela e o
+server, e o comando interno com que o app liga o server (opções e a linha `specula:ready`).
 
 ## Regras de subida (fase `0.x`)
 
@@ -146,8 +146,8 @@ que passa no hook.
 
 ## Próximos passos do versionamento
 
-- **Passo 5:** `specula --version` e rodapé com a versão; teste do contrato público (argumentos
-  do comando, mensagens, linha da porta), que falha se o contrato mudar sem `!`.
+- **Passos 5 e 6:** `specula --version` e rodapé com a versão; teste do contrato público
+  (argumentos do comando, mensagens, código de saída), que falha se o contrato mudar sem `!`.
 - **Ao publicar no GitHub:** fixar a action do release-please pelo SHA do commit.
 - **Fase B:** instalador com hash SHA-256 e atestação do GitHub (prova de que o `.exe` veio
   daquele commit, gerado pela CI).
@@ -177,3 +177,5 @@ com `git config` local). O GitHub recusa push que exponha o e-mail pessoal.
   Por quê: o Vue confia na disciplina; aqui a regra é conferida por ferramenta.
 - **2026-12-06 · E-mail anônimo do GitHub e histórico reescrito.** Por quê: o projeto pode ficar
   público. Os 3 primeiros commits foram reescritos antes de qualquer push (conteúdo idêntico).
+- **2026-12-06 · A linha `specula:ready` sai do contrato público.** Por quê: o app Tauri entrou na
+  fase A e sai sempre junto com o server; o que é público é só o comando `specula`.
