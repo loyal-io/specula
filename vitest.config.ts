@@ -10,6 +10,7 @@ export default defineConfig({
       { test: { name: 'shared', root: 'packages/shared', environment: 'node' } },
       { test: { name: 'server', root: 'packages/server', environment: 'node' } },
       { test: { name: 'client', root: 'packages/client', environment: 'node' } },
+      { test: { name: 'scripts', root: 'scripts', environment: 'node' } },
     ],
   },
 })

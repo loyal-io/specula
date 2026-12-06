@@ -3,9 +3,11 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "packageManager": "pnpm@12.16.1",
   "scripts": {
+    "prepare": "git config core.hooksPath .githooks",
     "lint": "eslint . --cache",
-    "type-check": "pnpm --recursive --parallel type-check",
+    "type-check": "pnpm --recursive --parallel type-check && tsc -p scripts",
     "test": "vitest",
     "start": "node packages/server/src/main.ts",
     "format": "prettier --write ."
@@ -14,14 +16,14 @@
     "node": ">=24.15.0"
   },
   "devDependencies": {
-    "@types/node": "^24.19.4",
-    "eslint": "^10.16.0",
-    "eslint-config-prettier": "^10.1.9",
-    "eslint-plugin-vue": "^10.13.0",
-    "jiti": "^2.7.0",
-    "prettier": "^3.10.2",
-    "typescript": "~6.0.3",
-    "typescript-eslint": "^8.74.0",
-    "vitest": "^5.1.2"
+    "@types/node": "catalog:",
+    "eslint": "catalog:",
+    "eslint-config-prettier": "catalog:",
+    "eslint-plugin-vue": "catalog:",
+    "jiti": "catalog:",
+    "prettier": "catalog:",
+    "typescript": "catalog:",
+    "typescript-eslint": "catalog:",
+    "vitest": "catalog:"
   }
 }

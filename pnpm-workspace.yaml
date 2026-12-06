@@ -1,3 +1,37 @@
 packages:
   - packages/*
   - apps/*
+
+# Versão de toda dependência externa, num lugar só. Os `package.json` usam `catalog:`.
+# `strict`: o pnpm recusa dependência com versão escrita fora daqui (docs/dependencies.md).
+catalogMode: strict
+catalog:
+  # Tela
+  vue: ^3.5.47
+  shiki: ^4.6.0
+  # Servidor
+  hono: ^4.13.23
+  '@hono/node-server': ^2.1.11
+  # Build
+  vite: ^8.4.1
+  '@vitejs/plugin-vue': ^6.1.1
+  # Tipos
+  typescript: ~6.0.3
+  vue-tsc: ^3.4.0
+  '@types/node': ^24.19.4
+  # Lint e formatação
+  eslint: ^10.16.0
+  typescript-eslint: ^8.74.0
+  eslint-plugin-vue: ^10.13.0
+  eslint-config-prettier: ^10.1.9
+  jiti: ^2.7.0
+  prettier: ^3.10.2
+  # Testes
+  vitest: ^5.1.2
+  '@vue/test-utils': ^2.6.0
+
+# Segurança da cadeia de pacotes (mesmas regras do vuejs/core):
+# versão publicada há menos de 1 dia (1440 min) não entra; pacote que perdeu a assinatura de
+# confiança que tinha antes é recusado.
+minimumReleaseAge: 1440
+trustPolicy: no-downgrade

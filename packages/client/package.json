@@ -14,16 +14,16 @@
   },
   "dependencies": {
     "@specula/shared": "workspace:*",
-    "hono": "^4.13.23",
-    "shiki": "^4.6.0",
-    "vue": "^3.5.47"
+    "hono": "catalog:",
+    "shiki": "catalog:",
+    "vue": "catalog:"
   },
   "devDependencies": {
     "@specula/server": "workspace:*",
-    "@vitejs/plugin-vue": "^6.1.1",
-    "@vue/test-utils": "^2.6.0",
-    "typescript": "~6.0.3",
-    "vite": "^8.4.1",
-    "vue-tsc": "^3.4.0"
+    "@vitejs/plugin-vue": "catalog:",
+    "@vue/test-utils": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vue-tsc": "catalog:"
   }
 }

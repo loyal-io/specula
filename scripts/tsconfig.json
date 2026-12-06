@@ -1,0 +1,10 @@
+{
+  // Scripts do repositório (hooks do git, regras do repo). Rodam direto no Node 24.
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "types": ["node"]
+  },
+  "include": ["**/*.ts"]
+}
