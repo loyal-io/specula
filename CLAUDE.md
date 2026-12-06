@@ -8,13 +8,13 @@ Monorepo pnpm: `packages/server` (Hono, Node 24), `packages/client` (Vue + Shiki
 
 ## Comandos
 
-| Comando              | O que faz                                           |
-| -------------------- | --------------------------------------------------- |
-| `pnpm lint`          | ESLint, inclusive as regras de pacote e camada      |
-| `pnpm type-check`    | `tsc`/`vue-tsc` em cada pacote                      |
-| `pnpm test`          | Vitest, um projeto por pacote                       |
-| `pnpm format`        | Prettier em tudo                                    |
-| `pnpm start <pasta>` | liga o Specula na pasta (igual a `specula <pasta>`) |
+| Comando              | O que faz                                      |
+| -------------------- | ---------------------------------------------- |
+| `pnpm lint`          | ESLint, inclusive as regras de pacote e camada |
+| `pnpm type-check`    | `tsc`/`vue-tsc` em cada pacote                 |
+| `pnpm test`          | Vitest, um projeto por pacote                  |
+| `pnpm format`        | Prettier em tudo                               |
+| `pnpm start <pasta>` | liga só o server (desenvolvimento e testes)    |
 
 ## Regras de ouro
 
