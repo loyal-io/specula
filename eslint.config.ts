@@ -177,6 +177,20 @@ export default defineConfig(
       '@typescript-eslint/consistent-type-imports': 'error',
     },
   },
+  {
+    // Erro que sai do código é sempre `AppError` com código (`@specula/shared`): a tela depende disso.
+    name: 'specula/app-error',
+    files: [`packages/*/src/${CODE}`],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: "ThrowStatement > NewExpression[callee.name=/Error$/][callee.name!='AppError']",
+          message: 'Erro é `AppError` com código (`@specula/shared`).',
+        },
+      ],
+    },
+  },
 
   skipFormatting,
 )
