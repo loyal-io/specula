@@ -1,3 +1,5 @@
 * text=auto eol=lf
 # Arquivos do cmd.exe precisam de CRLF.
 *.cmd text eol=crlf
+# Fontes: binário, nunca mexer no fim de linha.
+*.woff2 binary

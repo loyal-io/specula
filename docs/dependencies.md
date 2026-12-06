@@ -31,6 +31,23 @@ execução"). Este doc é sobre como elas entram e mudam no repositório.
 | pnpm fixado                             | `scripts/repo-rules.test.ts`                 |
 | versão nova demais / sem confiança      | o pnpm (`minimumReleaseAge`, `trustPolicy`)  |
 
+## Arquivos copiados (sem pacote)
+
+Recursos que entram no repositório como arquivo, sem passar pelo pnpm. A versão fica registrada
+aqui, já que não há catálogo para eles.
+
+| Arquivo                                                        | Origem                                       | Versão       | Licença                     |
+| -------------------------------------------------------------- | -------------------------------------------- | ------------ | --------------------------- |
+| `packages/client/src/assets/fonts/JetBrainsMono-Regular.woff2` | `JetBrains/JetBrainsMono`, `fonts/webfonts/` | tag `v2.304` | OFL-1.1 (`OFL.txt` ao lado) |
+
+SHA-256 do `.woff2`: `a9cb1cd82332b23a47e3a1239d25d13c86d16c4220695e34b243effa999f45f2`.
+
+Para atualizar:
+
+1. Baixar o arquivo da nova tag (nunca de um commit solto) e o `OFL.txt` da mesma tag.
+2. Atualizar a versão e o SHA-256 nesta tabela.
+3. Commit `chore(client): …`, com o ok do mantenedor antes do download.
+
 ## Depois, com o repositório no GitHub
 
 - **Renovate:** PRs semanais de atualização, agrupados (ex.: "Vue + Vite"), para o mantenedor aprovar.
@@ -43,3 +60,7 @@ execução"). Este doc é sobre como elas entram e mudam no repositório.
   só para algumas; aqui vale para todas.
 - **2026-12-06 · `minimumReleaseAge: 1440` e `trustPolicy: no-downgrade`.** Por quê: mesmas
   defesas de cadeia de pacotes do `vuejs/core`.
+- **2026-12-06 · JetBrains Mono como arquivo copiado, não como pacote.** Por quê: uma fonte quase
+  nunca muda, e o arquivo no repositório dispensa uma dependência. Só o peso normal (`Regular`),
+  da release `v2.304`: o arquivo com todos os pesos só existe num commit fora de release.
+  Alternativa: `@fontsource-variable/jetbrains-mono` (descartada pelo mantenedor).
