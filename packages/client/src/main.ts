@@ -1,2 +1,5 @@
-// Ponto de entrada da tela. Preenchido no passo 5.
-export {}
+// Ponto de entrada da tela.
+import { createApp } from 'vue'
+import App from '#components/App.vue'
+
+createApp(App).mount('#app')

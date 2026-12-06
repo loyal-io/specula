@@ -1,33 +1,59 @@
 import { AppError, toErrorBody } from '@specula/shared'
 import { Hono } from 'hono'
 import { createMiddleware } from 'hono/factory'
+import { HTTPException } from 'hono/http-exception'
 import type { FileSource } from '#data/file-source.ts'
+import type { StateStore } from '#data/state-store.ts'
+import type { VersionSource } from '#data/version-source.ts'
+import { isLocalHost } from '#domain/hosts.ts'
+import { appRoutes } from './app-routes.ts'
 import { STATUS_BY_CODE } from './errors.ts'
 import { filesRoutes } from './files-routes.ts'
+import { stateRoutes } from './state-routes.ts'
 
 export interface AppDependencies {
   files: FileSource
+  versions: VersionSource
+  state: StateStore
 }
 
-/** Nomes pelos quais o próprio computador chama o Specula. */
-const LOCAL_HOSTNAMES = new Set(['127.0.0.1', 'localhost', '[::1]'])
-
 /**
- * Só atende quem chamou pelo endereço local. Barra o "DNS rebinding": um site malicioso
- * fazendo o navegador chamar o Specula por um domínio dele para ler o seu código.
+ * Só atende quem chamou pelo endereço local (ver `#domain/hosts.ts`). Pedido feito por uma página
+ * de outro site (`Origin` de fora) também é recusado: nenhum site consegue gravar o estado.
  */
 const localHostOnly = createMiddleware(async (c, next) => {
-  if (!LOCAL_HOSTNAMES.has(new URL(c.req.url).hostname)) throw new AppError('host_not_allowed')
+  if (!isLocalHost(new URL(c.req.url).host)) throw new AppError('host_not_allowed')
+  const origin = c.req.header('origin')
+  if (origin !== undefined && !isLocalOrigin(origin)) throw new AppError('host_not_allowed')
   await next()
 })
 
-export function createApp({ files }: AppDependencies) {
-  const app = new Hono().use(localHostOnly).route('/api/files', filesRoutes(files))
+function isLocalOrigin(origin: string): boolean {
+  try {
+    const url = new URL(origin)
+    return url.protocol === 'http:' && isLocalHost(url.host)
+  } catch {
+    return false
+  }
+}
+
+export function createApp({ files, versions, state }: AppDependencies) {
+  const app = new Hono()
+    .use(localHostOnly)
+    .route('/api/files', filesRoutes(files))
+    .route('/api/app', appRoutes(versions))
+    .route('/api/state', stateRoutes(state))
 
   app.notFound((c) => c.json(toErrorBody(new AppError('not_found')), STATUS_BY_CODE.not_found))
 
   app.onError((error, c) => {
-    const appError = error instanceof AppError ? error : new AppError('unknown', { cause: error })
+    const appError =
+      error instanceof AppError
+        ? error
+        : // Corpo que nem é JSON (o validador do Hono recusa com 400): pedido mal formado.
+          error instanceof HTTPException && error.status === 400
+          ? new AppError('invalid_request', { cause: error })
+          : new AppError('unknown', { cause: error })
     if (appError.code === 'unknown') console.error(appError.cause)
     return c.json(toErrorBody(appError), STATUS_BY_CODE[appError.code])
   })

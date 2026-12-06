@@ -3,6 +3,7 @@
 
 const ERROR_MESSAGES = {
   invalid_request: 'O pedido veio num formato inesperado.',
+  request_too_large: 'O pedido é grande demais.',
   host_not_allowed: 'Pedido recusado: o Specula só atende o próprio computador.',
   path_outside_root: 'Esse caminho fica fora da pasta escolhida.',
   not_found: 'Esse arquivo ou pasta não existe mais.',
