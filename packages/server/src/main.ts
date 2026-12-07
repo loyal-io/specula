@@ -21,11 +21,11 @@ const HOSTNAME = '127.0.0.1'
 const SPECULA_ROOT = path.resolve(import.meta.dirname, '..', '..', '..')
 const CLIENT_ROOT = path.join(SPECULA_ROOT, 'packages', 'client')
 
-/** O que o Specula lembra: `%APPDATA%\Specula\estado.json` (fora da pasta mostrada). */
+/** O que o Specula lembra: `%APPDATA%\Specula\state.json` (fora da pasta mostrada). */
 const STATE_FILE = path.join(
   process.env['APPDATA'] ?? path.join(homedir(), 'AppData', 'Roaming'),
   'Specula',
-  'estado.json',
+  'state.json',
 )
 
 function fail(message: string): never {

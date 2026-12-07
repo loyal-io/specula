@@ -131,7 +131,7 @@ mostrar. Fechar a janela encerra tudo.
 ## Segurança
 
 - Nunca altera a pasta que mostra. O único arquivo que o Specula grava é o próprio estado, em
-  `%APPDATA%\Specula\estado.json`.
+  `%APPDATA%\Specula\state.json`.
 - O servidor interno só escuta em `127.0.0.1` e só atende pedidos feitos pelo endereço local, o
   que barra sites tentando ler o seu código pelo navegador
   ([DNS rebinding](https://en.wikipedia.org/wiki/DNS_rebinding)).
