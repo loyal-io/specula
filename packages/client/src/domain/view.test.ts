@@ -1,6 +1,12 @@
 import { FONT_SIZE, type DirectoryNode, type FileTree, type TreeNode } from '@specula/shared'
 import { describe, expect, test } from 'vitest'
-import { clampFontSize, effectiveTheme, initialFile, stepFontSize } from './view.ts'
+import {
+  clampFontSize,
+  effectiveTheme,
+  initialFile,
+  nextThemeChoice,
+  stepFontSize,
+} from './view.ts'
 
 function file(path: string): TreeNode {
   return { kind: 'file', name: path.slice(path.lastIndexOf('/') + 1), path, changed: false }
@@ -29,6 +35,14 @@ describe('effectiveTheme', () => {
   test('escolha na mão ignora o Windows', () => {
     expect(effectiveTheme('light', true)).toBe('light')
     expect(effectiveTheme('dark', false)).toBe('dark')
+  })
+})
+
+describe('nextThemeChoice', () => {
+  test('sistema → claro → escuro → sistema', () => {
+    expect(nextThemeChoice('system')).toBe('light')
+    expect(nextThemeChoice('light')).toBe('dark')
+    expect(nextThemeChoice('dark')).toBe('system')
   })
 })
 

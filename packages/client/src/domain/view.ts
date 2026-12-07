@@ -10,6 +10,17 @@ export function effectiveTheme(choice: ThemeChoice, systemPrefersDark: boolean):
   return choice
 }
 
+/** O botão de tema: sistema → claro → escuro → sistema. */
+const NEXT_THEME: Readonly<Record<ThemeChoice, ThemeChoice>> = {
+  system: 'light',
+  light: 'dark',
+  dark: 'system',
+}
+
+export function nextThemeChoice(choice: ThemeChoice): ThemeChoice {
+  return NEXT_THEME[choice]
+}
+
 /** O que `Ctrl +`, `Ctrl −` e `Ctrl 0` fazem com o tamanho da fonte. */
 export type FontSizeStep = 'bigger' | 'smaller' | 'reset'
 
