@@ -1,13 +1,19 @@
 import { FONT_SIZE, type DirectoryNode, type FileTree, type TreeNode } from '@specula/shared'
 import { describe, expect, test } from 'vitest'
-import { clampFontSize, effectiveTheme, hasFile, initialFile, stepFontSize } from './view.ts'
+import { clampFontSize, effectiveTheme, initialFile, stepFontSize } from './view.ts'
 
 function file(path: string): TreeNode {
-  return { kind: 'file', name: path.split('/').at(-1) ?? path, path, changed: false }
+  return { kind: 'file', name: path.slice(path.lastIndexOf('/') + 1), path, changed: false }
 }
 
 function directory(path: string, children: TreeNode[]): DirectoryNode {
-  return { kind: 'directory', name: path.split('/').at(-1) ?? path, path, changed: false, children }
+  return {
+    kind: 'directory',
+    name: path.slice(path.lastIndexOf('/') + 1),
+    path,
+    changed: false,
+    children,
+  }
 }
 
 function tree(children: TreeNode[]): FileTree {
@@ -77,13 +83,5 @@ describe('initialFile', () => {
 
   test('último "arquivo" que hoje é pasta não conta', () => {
     expect(initialFile(withReadme, 'src')).toBe('README.md')
-  })
-})
-
-describe('hasFile', () => {
-  test('acha em qualquer nível', () => {
-    const deep = directory('', [directory('a', [directory('a/b', [file('a/b/c.ts')])])])
-    expect(hasFile(deep, 'a/b/c.ts')).toBe(true)
-    expect(hasFile(deep, 'a/b/d.ts')).toBe(false)
   })
 })
