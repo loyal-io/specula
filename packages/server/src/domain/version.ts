@@ -40,35 +40,38 @@ export function releaseTag(version: string): string {
 const SHORT_COMMIT = 7
 
 export function describeVersion({ version, origin }: BuildInfo): VersionInfo {
-  switch (origin.kind) {
-    case 'release':
-      return { label: `Specula ${version}`, details: `Release ${version}`, semver: version }
-
-    case 'source-without-git':
-      return {
-        label: `Specula ${version} · dev`,
-        details: [
-          `Código da ${version}, fora de um repositório git.`,
-          'Sem commit para mostrar.',
-        ].join('\n'),
-        semver: `${version}-dev`,
-      }
-
-    case 'source': {
-      const short = origin.commit.slice(0, SHORT_COMMIT)
-      const commits =
-        origin.commitsSince === 1 ? '1 commit' : `${String(origin.commitsSince)} commits`
-      return {
-        label: `Specula ${version} · dev +${String(origin.commitsSince)} · ${short}${origin.dirty ? '*' : ''}`,
-        details: [
-          origin.since === 'release'
-            ? `${commits} depois da ${version}`
-            : `${commits} desde o começo do repositório (ainda sem release)`,
-          `Commit ${origin.commit}`,
-          origin.dirty ? 'Com alterações sem commit' : 'Sem alterações fora de commit',
-        ].join('\n'),
-        semver: `${version}-dev.${String(origin.commitsSince)}+${short}`,
-      }
+  if (origin.kind === 'release') {
+    return { label: `Specula ${version}`, details: `Release ${version}`, semver: version }
+  }
+  if (origin.kind === 'source-without-git') {
+    return {
+      label: `Specula ${version} · dev`,
+      details: [
+        `Código da ${version}, fora de um repositório git.`,
+        'Sem commit para mostrar.',
+      ].join('\n'),
+      semver: `${version}-dev`,
     }
+  }
+  return describeSource(version, origin)
+}
+
+/** Recebe só a origem `source`: um `kind` novo sem tratamento acima não compila. */
+function describeSource(
+  version: string,
+  { since, commitsSince, commit, dirty }: Extract<BuildOrigin, { kind: 'source' }>,
+): VersionInfo {
+  const short = commit.slice(0, SHORT_COMMIT)
+  const commits = commitsSince === 1 ? '1 commit' : `${String(commitsSince)} commits`
+  return {
+    label: `Specula ${version} · dev +${String(commitsSince)} · ${short}${dirty ? '*' : ''}`,
+    details: [
+      since === 'release'
+        ? `${commits} depois da ${version}`
+        : `${commits} desde o começo do repositório (ainda sem release)`,
+      `Commit ${commit}`,
+      dirty ? 'Com alterações sem commit' : 'Sem alterações fora de commit',
+    ].join('\n'),
+    semver: `${version}-dev.${String(commitsSince)}+${short}`,
   }
 }
