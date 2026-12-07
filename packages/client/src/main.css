@@ -1,0 +1,23 @@
+/* Estilo da tela: Tailwind + a fonte do código + o tema (spec 001, "Tela"). */
+@import 'tailwindcss';
+
+/*
+ * O tema vem do atributo `data-theme` no `<html>` (`light` ou `dark`), e não só do Windows:
+ * o botão de tema troca na mão. `dark:` do Tailwind passa a seguir esse atributo.
+ */
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+/* JetBrains Mono, copiada no repositório (docs/dependencies.md, "Arquivos copiados"). */
+@font-face {
+  font-family: 'JetBrains Mono';
+  src: url('./assets/fonts/JetBrainsMono-Regular.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@theme {
+  /* `font-mono`: a do código, com Cascadia Code e Consolas de reserva. */
+  --font-mono: 'JetBrains Mono', 'Cascadia Code', Consolas, monospace;
+  /* As cores light/dark entram no bloco do tema. */
+}
