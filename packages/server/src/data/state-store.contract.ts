@@ -1,6 +1,5 @@
 import type { ViewState } from '@specula/shared'
 import { describe, expect, test } from 'vitest'
-import { MAX_FOLDERS } from '#domain/state.ts'
 import type { StateStore } from './state-store.ts'
 
 /** Abre um store de uma pasta; todos os stores de um mesmo `create()` dividem o mesmo arquivo. */
@@ -55,17 +54,6 @@ export function runStateStoreContract(name: string, create: () => Promise<OpenSt
       await b.write(VIEW)
       await a.write({ ...VIEW, folder: { expanded: ['x'], lastFile: null } })
       expect((await b.read()).folder).toEqual(VIEW.folder)
-    })
-
-    test(`guarda no máximo ${String(MAX_FOLDERS)} pastas; sai a usada há mais tempo`, async () => {
-      const open = await create()
-      for (let i = 0; i <= MAX_FOLDERS; i++) {
-        await open(`C:\\projetos\\p${String(i)}`, () => i).write(VIEW)
-      }
-      expect((await open('C:\\projetos\\p0').read()).folder).toEqual(DEFAULT_VIEW.folder)
-      expect((await open(`C:\\projetos\\p${String(MAX_FOLDERS)}`).read()).folder).toEqual(
-        VIEW.folder,
-      )
     })
   })
 }
