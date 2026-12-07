@@ -3,7 +3,7 @@ import type { ThemeChoice } from '@specula/shared'
 import { assert, describe, expect, test } from 'vitest'
 import { effectScope, nextTick } from 'vue'
 import { createMemorySpeculaApi } from '#data/memory-specula-api.ts'
-import { CONTRACT_SEED } from '#data/specula-api.contract.ts'
+import { SAMPLE_FOLDER } from '#data/sample-folder.ts'
 import { useTheme, type SystemDarkQuery } from './use-theme.ts'
 import { useViewState } from './use-view-state.ts'
 
@@ -30,8 +30,8 @@ function fakeSystem(
 
 async function setup(choice: ThemeChoice, systemDark: SystemDarkQuery) {
   const api = createMemorySpeculaApi({
-    ...CONTRACT_SEED,
-    state: { ...CONTRACT_SEED.state, global: { ...CONTRACT_SEED.state.global, theme: choice } },
+    ...SAMPLE_FOLDER,
+    state: { ...SAMPLE_FOLDER.state, global: { ...SAMPLE_FOLDER.state.global, theme: choice } },
   })
   const store = useViewState(api)
   await store.load()

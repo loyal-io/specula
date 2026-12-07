@@ -2,12 +2,12 @@
 import { assert, describe, expect, test } from 'vitest'
 import { effectScope } from 'vue'
 import { createMemorySpeculaApi } from '#data/memory-specula-api.ts'
-import { CONTRACT_SEED } from '#data/specula-api.contract.ts'
+import { SAMPLE_FOLDER } from '#data/sample-folder.ts'
 import { useFontSize } from './use-font-size.ts'
 import { useViewState } from './use-view-state.ts'
 
 async function setup() {
-  const api = createMemorySpeculaApi(CONTRACT_SEED)
+  const api = createMemorySpeculaApi(SAMPLE_FOLDER)
   const store = useViewState(api)
   await store.load()
   const keys = new EventTarget()

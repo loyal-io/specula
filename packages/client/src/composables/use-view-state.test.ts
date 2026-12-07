@@ -1,7 +1,7 @@
 import { AppError, type ViewState } from '@specula/shared'
 import { describe, expect, test } from 'vitest'
 import { createMemorySpeculaApi } from '#data/memory-specula-api.ts'
-import { CONTRACT_SEED } from '#data/specula-api.contract.ts'
+import { SAMPLE_FOLDER } from '#data/sample-folder.ts'
 import type { SpeculaApi } from '#data/specula-api.ts'
 import { useViewState } from './use-view-state.ts'
 
@@ -11,7 +11,7 @@ const SAVED: ViewState = {
 }
 
 function apiWith(state: ViewState): SpeculaApi {
-  return createMemorySpeculaApi({ ...CONTRACT_SEED, state })
+  return createMemorySpeculaApi({ ...SAMPLE_FOLDER, state })
 }
 
 function darker(view: ViewState): ViewState {
@@ -43,7 +43,7 @@ describe('useViewState', () => {
   })
 
   test('mudança vale na hora e é gravada no server', async () => {
-    const api = apiWith(CONTRACT_SEED.state)
+    const api = apiWith(SAMPLE_FOLDER.state)
     const store = useViewState(api)
 
     const saving = store.update(darker)
@@ -53,7 +53,7 @@ describe('useViewState', () => {
   })
 
   test('mudanças seguidas se juntam e a última é a que fica gravada', async () => {
-    const api = apiWith(CONTRACT_SEED.state)
+    const api = apiWith(SAMPLE_FOLDER.state)
     let writes = 0
     const store = useViewState({
       ...api,
@@ -74,7 +74,7 @@ describe('useViewState', () => {
   })
 
   test('falhou ao gravar: a mudança fica na tela e o erro é guardado', async () => {
-    const api = apiWith(CONTRACT_SEED.state)
+    const api = apiWith(SAMPLE_FOLDER.state)
     const store = useViewState({
       ...api,
       writeState: () => Promise.reject(new Error('rede')),
