@@ -9,7 +9,15 @@ export default defineConfig({
     projects: [
       { test: { name: 'shared', root: 'packages/shared', environment: 'node' } },
       { test: { name: 'server', root: 'packages/server', environment: 'node' } },
-      { test: { name: 'client', root: 'packages/client', environment: 'node' } },
+      {
+        test: {
+          name: 'client',
+          root: 'packages/client',
+          environment: 'node',
+          // O Vitest esvazia o CSS importado; o `main.css` passa, para `theme.test.ts` ler as cores.
+          css: { include: [/main\.css/] },
+        },
+      },
       { test: { name: 'scripts', root: 'scripts', environment: 'node' } },
     ],
   },
