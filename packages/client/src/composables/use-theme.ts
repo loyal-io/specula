@@ -1,6 +1,6 @@
-import { THEME_CHOICES, type ThemeChoice } from '@specula/shared'
+import type { ThemeChoice } from '@specula/shared'
 import { computed, getCurrentScope, onScopeDispose, ref, watchEffect } from 'vue'
-import { effectiveTheme } from '#domain/view.ts'
+import { effectiveTheme, nextThemeChoice } from '#domain/view.ts'
 import type { ViewStateStore } from './use-view-state.ts'
 
 /** O pedaço do `matchMedia('(prefers-color-scheme: dark)')` que o tema usa. */
@@ -46,8 +46,7 @@ export function useTheme(store: ViewStateStore, options: ThemeOptions = {}) {
 
   /** O botão de tema: sistema → claro → escuro → sistema. */
   function cycle(): Promise<void> {
-    const next = THEME_CHOICES[(THEME_CHOICES.indexOf(choice.value) + 1) % THEME_CHOICES.length]
-    return setChoice(next ?? 'system')
+    return setChoice(nextThemeChoice(choice.value))
   }
 
   function setChoice(next: ThemeChoice): Promise<void> {
