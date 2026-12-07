@@ -7,20 +7,18 @@ export interface FontSizeOptions {
   keys?: EventTarget
 }
 
-/** `Ctrl +` (ou `Ctrl =`, a mesma tecla sem Shift), `Ctrl −` e `Ctrl 0`. Outra tecla: `null`. */
-function stepFor(event: KeyboardEvent): FontSizeStep | null {
-  if (!event.ctrlKey || event.altKey || event.metaKey) return null
-  switch (event.key) {
-    case '+':
-    case '=':
-      return 'bigger'
-    case '-':
-      return 'smaller'
-    case '0':
-      return 'reset'
-    default:
-      return null
-  }
+/** Com `Ctrl`: `+` (ou `=`, a mesma tecla sem Shift), `-` e `0`. */
+const STEP_BY_KEY: ReadonlyMap<string, FontSizeStep> = new Map([
+  ['+', 'bigger'],
+  ['=', 'bigger'],
+  ['-', 'smaller'],
+  ['0', 'reset'],
+])
+
+/** O passo da tecla apertada; outra tecla ou outro modificador: `undefined`. */
+function stepFor(event: KeyboardEvent): FontSizeStep | undefined {
+  if (!event.ctrlKey || event.altKey || event.metaKey) return undefined
+  return STEP_BY_KEY.get(event.key)
 }
 
 /**
@@ -41,7 +39,7 @@ export function useFontSize(store: ViewStateStore, options: FontSizeOptions = {}
   const onKeyDown = (event: Event): void => {
     if (!(event instanceof KeyboardEvent)) return
     const change = stepFor(event)
-    if (change === null) return
+    if (change === undefined) return
     event.preventDefault()
     void step(change)
   }

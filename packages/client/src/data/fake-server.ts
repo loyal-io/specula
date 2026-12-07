@@ -11,6 +11,9 @@ const STATUS: Partial<Record<ErrorCode, number>> = {
   not_a_file: 422,
 }
 
+/** Uma rota do server falso: recebe o pedido e o endereço já lido. */
+type Route = (request: Request, url: URL) => Promise<Response>
+
 /**
  * Só para testes: um `fetch` que responde como o server, a partir da pasta de mentira.
  * Mesmas rotas, mesmos corpos e o mesmo formato de erro (`toErrorBody`) do server.
@@ -20,28 +23,33 @@ export function createFakeServerFetch(seed: SpeculaSeed): typeof fetch {
   // O estado fica como JSON solto: quem confere o formato é o server de verdade.
   let state: unknown = structuredClone(seed.state)
 
-  async function answer(request: Request): Promise<Response> {
-    const url = new URL(request.url)
-    const route = `${request.method} ${url.pathname}`
-
-    switch (route) {
-      case 'GET /api/files/tree':
-        return Response.json(await memory.tree())
-      case 'GET /api/files/content': {
+  /** As rotas do server, por "método caminho". */
+  const routes: ReadonlyMap<string, Route> = new Map<string, Route>([
+    ['GET /api/files/tree', async () => Response.json(await memory.tree())],
+    [
+      'GET /api/files/content',
+      async (_request, url) => {
         const path = url.searchParams.get('path')
         if (path === null) throw new AppError('invalid_request')
         return Response.json(await memory.content(path))
-      }
-      case 'GET /api/app/version':
-        return Response.json(await memory.version())
-      case 'GET /api/state':
-        return Response.json(state)
-      case 'PUT /api/state':
+      },
+    ],
+    ['GET /api/app/version', async () => Response.json(await memory.version())],
+    ['GET /api/state', () => Promise.resolve(Response.json(state))],
+    [
+      'PUT /api/state',
+      async (request) => {
         state = await request.json()
         return new Response(null, { status: 204 })
-      default:
-        throw new AppError('not_found')
-    }
+      },
+    ],
+  ])
+
+  function answer(request: Request): Promise<Response> {
+    const url = new URL(request.url)
+    const route = routes.get(`${request.method} ${url.pathname}`)
+    if (!route) throw new AppError('not_found')
+    return route(request, url)
   }
 
   return async (input, init) => {
