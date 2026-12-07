@@ -37,6 +37,7 @@ catalog:
   # Testes
   vitest: ^5.1.2
   '@vue/test-utils': ^2.6.0
+  jsdom: ^31.0.1
 
 # Segurança da cadeia de pacotes (mesmas regras do vuejs/core):
 # versão publicada há menos de 1 dia (1440 min) não entra; pacote que perdeu a assinatura de
