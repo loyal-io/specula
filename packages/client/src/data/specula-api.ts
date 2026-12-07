@@ -2,7 +2,7 @@ import type { FileContent, FileTree, VersionInfo, ViewState } from '@specula/sha
 
 /**
  * Contrato do que a tela pede ao server. Toda falha vira `AppError` (o mesmo código do server).
- * Implementações: a real, por HTTP (bloco seguinte), e `createMemorySpeculaApi` (testes).
+ * Implementações: `createHttpSpeculaApi` (real) e `createMemorySpeculaApi` (testes).
  * As duas passam no mesmo teste de contrato (`specula-api.contract.ts`).
  */
 export interface SpeculaApi {
