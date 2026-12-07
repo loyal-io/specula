@@ -1,4 +1,5 @@
 import skipFormatting from 'eslint-config-prettier/flat'
+import betterTailwind from 'eslint-plugin-better-tailwindcss'
 import pluginVue from 'eslint-plugin-vue'
 import { defineConfig } from 'eslint/config'
 import tseslint from 'typescript-eslint'
@@ -43,8 +44,8 @@ const nodeIo: ForbiddenImport = {
   message: '`domain/` é puro: sem I/O (só `node:path`, que é cálculo).',
 }
 const vueAndUi: ForbiddenImport = {
-  regex: '^(vue|shiki|@vue/.*)($|/)',
-  message: 'Aqui não tem tela: sem Vue nem Shiki.',
+  regex: '^(vue|shiki|@vue/.*|reka-ui|tailwind-variants|tailwind-merge|@lucide/vue)($|/)',
+  message: 'Aqui não tem tela: sem Vue, Shiki, Reka UI, Tailwind nem ícones.',
 }
 const honoServer: ForbiddenImport = {
   regex: '^(hono(?!/client$)|@hono/)',
@@ -161,6 +162,20 @@ export default defineConfig(
     [...clientBase, layers(['data'], 'Componente usa composables, nunca `data/` direto.')],
   ),
 
+  {
+    // Classes do Tailwind: só as que existem e sem conflito (`p-2 p-4`). A ordem e as quebras de
+    // linha ficam com o Prettier (`prettier-plugin-tailwindcss`), por isso só as de correção.
+    name: 'specula/tailwind',
+    files: [`${client}/${CODE}`],
+    plugins: { 'better-tailwindcss': betterTailwind },
+    // O Tailwind está instalado só no `client`: o plugin procura a partir de lá.
+    settings: { 'better-tailwindcss': { cwd: 'packages/client', entryPoint: 'src/main.css' } },
+    rules: {
+      ...betterTailwind.configs['correctness-error'].rules,
+      'better-tailwindcss/no-duplicate-classes': 'error',
+      'better-tailwindcss/no-deprecated-classes': 'error',
+    },
+  },
   {
     // `eslint-disable` não tem efeito: exceção de verdade vai aqui, com o motivo.
     name: 'specula/no-inline-config',
