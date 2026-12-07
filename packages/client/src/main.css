@@ -19,5 +19,63 @@
 @theme {
   /* `font-mono`: a do código, com Cascadia Code e Consolas de reserva. */
   --font-mono: 'JetBrains Mono', 'Cascadia Code', Consolas, monospace;
-  /* As cores light/dark entram no bloco do tema. */
+}
+
+/*
+ * Cores da tela. Toda cor tem par light/dark: o mesmo nome nos dois blocos abaixo (conferido
+ * em `theme.test.ts`, com o contraste). Base: a paleta do GitHub, a mesma dos temas do Shiki
+ * (`github-light-default` e `github-dark-default`), para a tela combinar com o código.
+ */
+:root {
+  color-scheme: light;
+  --sp-canvas: #ffffff; /* fundo do código */
+  --sp-surface: #f6f8fa; /* árvore, barra do arquivo, rodapé */
+  --sp-hover: #eaeef2; /* linha da árvore sob o mouse */
+  --sp-selected: #ddf4ff; /* arquivo aberto, na árvore */
+  --sp-border: #d1d9e0;
+  --sp-fg: #1f2328; /* texto */
+  --sp-muted: #59636e; /* texto discreto: números de linha, rodapé */
+  --sp-accent: #0969da; /* foco e destaque */
+  --sp-added: #1a7f37; /* diff: linha nova */
+  --sp-added-bg: #dafbe1;
+  --sp-removed: #d1242f; /* diff: linha apagada */
+  --sp-removed-bg: #ffebe9;
+  --sp-changed: #9a6700; /* ponto de "alterado" na árvore */
+  --sp-live: #1a7f37; /* ● Ao vivo */
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+  --sp-canvas: #0d1117;
+  --sp-surface: #151b23;
+  --sp-hover: #262c36;
+  --sp-selected: #121d2f;
+  --sp-border: #3d444d;
+  --sp-fg: #e6edf3;
+  --sp-muted: #9198a1;
+  --sp-accent: #4493f8;
+  --sp-added: #3fb950;
+  --sp-added-bg: #12261e;
+  --sp-removed: #f85149;
+  --sp-removed-bg: #25171c;
+  --sp-changed: #d29922;
+  --sp-live: #3fb950;
+}
+
+/* As cores viram classes do Tailwind (`bg-surface`, `text-muted`…) que trocam com o tema. */
+@theme inline {
+  --color-canvas: var(--sp-canvas);
+  --color-surface: var(--sp-surface);
+  --color-hover: var(--sp-hover);
+  --color-selected: var(--sp-selected);
+  --color-border: var(--sp-border);
+  --color-fg: var(--sp-fg);
+  --color-muted: var(--sp-muted);
+  --color-accent: var(--sp-accent);
+  --color-added: var(--sp-added);
+  --color-added-bg: var(--sp-added-bg);
+  --color-removed: var(--sp-removed);
+  --color-removed-bg: var(--sp-removed-bg);
+  --color-changed: var(--sp-changed);
+  --color-live: var(--sp-live);
 }
