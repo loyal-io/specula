@@ -2,13 +2,15 @@
 
 Status: **aprovada** (2026-12-06). Revisões aprovadas em 2026-12-06: passo 5 (comando, versão,
 modo de desenvolvimento), tela (desenho e memória) e app (Tauri já na fase A). Revisão aprovada
-em 2026-12-06: componentes da tela com Reka UI e Tailwind.
+em 2026-12-06: componentes da tela com Reka UI e Tailwind. Revisão aprovada em 2026-12-07:
+roteiro (ao vivo entra na `0.1.0`; Git e diff formam a `0.2.0`).
 
 ## Objetivo
 
 Ver, em tempo real e com visual bonito, o código que o Claude escreve numa pasta escolhida.
-Só leitura: o Specula nunca altera arquivos da pasta que mostra. O único arquivo que ele escreve é
-o próprio estado (ver "Tela", "O que o Specula lembra").
+É a primeira etapa do Specula; as próximas terão specs próprias. Nesta spec, só leitura: o
+Specula nunca altera arquivos da pasta que mostra. O único arquivo que ele escreve é o próprio
+estado (ver "Tela", "O que o Specula lembra").
 
 ## O que entra
 
@@ -19,7 +21,7 @@ o próprio estado (ver "Tela", "O que o Specula lembra").
 2. **Árvore de pastas** à esquerda, com ícone por tipo de arquivo. Ignora `.git`, `node_modules`, `.nuxt`, `.output`, `dist`.
 3. **Código colorido** à direita (Shiki, tema escuro), com números de linha.
 4. **Ao vivo:** quando um arquivo muda, a árvore e o arquivo aberto se atualizam sozinhos.
-5. **Marcação de mudança:** um ponto na árvore indica arquivo alterado desde o último commit, como no GitHub Desktop.
+5. **Marcação de mudança:** um ponto na árvore indica arquivo alterado desde o último commit.
 6. **Diff do arquivo:** um botão alterna entre "arquivo inteiro" e "só o que mudou" (verde e vermelho).
 7. **Modo dark e modo light**, os dois caprichados (nenhum é "o principal com o outro adaptado"):
    - começa seguindo o tema do Windows; um botão troca na mão, e a escolha fica salva;
@@ -33,7 +35,7 @@ o próprio estado (ver "Tela", "O que o Specula lembra").
 - Instalador (fase B).
 - Tela de boas-vindas com as pastas recentes, e `Ctrl+O` ("Abrir outra pasta") numa janela já
   aberta. Ficam para depois, sem mudar o que vem abaixo.
-- **"Abrir com Specula"** no clique direito do Explorador (como o "Abrir com Code"). Ver a seção própria abaixo.
+- **"Abrir com Specula"** no clique direito do Explorador do Windows. Ver a seção própria abaixo.
 - Busca dentro dos arquivos.
 - Várias pastas na mesma janela (hoje: uma janela por pasta).
 
@@ -361,9 +363,9 @@ arquivo: SVGs próprios, sem pacote; ícones dos botões da tela: `@lucide/vue`.
 5. `client`: árvore + código colorido (primeira versão visível), dark e light, rodapé com a
    versão. Tela e memória conforme a seção "Tela".
 6. App: `apps/desktop` (Tauri) e o comando `specula` abrindo o app (ver "O app" e "Comando
-   `specula`"). Com os passos 5 e 6 prontos sai a `0.1.0`.
-7. Ao vivo: `fs.watch` + grupo `events` (SSE).
-8. Git: grupo `git`, marcação de mudança e diff.
+   `specula`").
+7. Ao vivo: `fs.watch` + grupo `events` (SSE). Com os passos 5, 6 e 7 prontos sai a `0.1.0`.
+8. Git: grupo `git`, marcação de mudança e diff. Pronto, sai a `0.2.0`.
 9. Acabamento visual.
 10. Build de produção: `pnpm build` gera `dist/` (ver "Modos de execução").
 
@@ -386,7 +388,7 @@ Build (`pnpm build`), sem dependência nova:
 
 ## Decisões fechadas na aprovação
 
-1. Tema do Shiki: **GitHub Dark Default** e **GitHub Light Default** (combinam com o GitHub Desktop).
+1. Tema do Shiki: **GitHub Dark Default** e **GitHub Light Default**.
    O modo light entrou a pedido do mantenedor logo depois da aprovação, com o mesmo capricho do dark.
 2. O Specula tem **repositório git próprio**.
 3. **Desenvolvimento num processo só** (revisão do passo 5): o Vite roda embutido no server, em
