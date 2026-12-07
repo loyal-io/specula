@@ -2,6 +2,8 @@
   // Roda no navegador: tipos do DOM, sem tipos do Node.
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
+    // Tipos do Vite: `import './main.css'`, `import.meta.env` e afins.
+    "types": ["vite/client"],
     "module": "ESNext",
     "moduleResolution": "Bundler",
     "lib": ["ES2024", "DOM", "DOM.Iterable"],
