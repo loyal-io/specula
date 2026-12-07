@@ -30,8 +30,9 @@ export function createMemoryVersionSource(repo: MemoryRepo): VersionSource {
           version,
           origin: {
             kind: 'source',
-            since: tagged === undefined ? 'start' : 'release',
-            commitsSince: git.commits - (tagged ?? 0),
+            ...(tagged === undefined
+              ? { since: 'start', commitsSince: git.commits }
+              : { since: 'release', commitsSince: git.commits - tagged }),
             commit: git.commits.toString(16).padEnd(40, '0'),
             dirty: git.dirty,
           },
