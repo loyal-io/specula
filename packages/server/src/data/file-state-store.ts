@@ -15,7 +15,7 @@ import {
 import type { StateStore } from './state-store.ts'
 
 /**
- * Estado num arquivo JSON do próprio Specula (`%APPDATA%\Specula\estado.json`).
+ * Estado num arquivo JSON do próprio Specula (`%APPDATA%\Specula\state.json`).
  * Nunca escreve na pasta que o Specula mostra.
  */
 export function createFileStateStore(

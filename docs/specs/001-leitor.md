@@ -172,7 +172,7 @@ Combinada com o mantenedor em 2026-12-06. Detalhes visuais (cores, espaçamentos
 | pastas abertas na árvore    | cada pasta      |
 | último arquivo visto        | cada pasta      |
 
-- Fica num arquivo do próprio Specula: `%APPDATA%\Specula\estado.json`. Não no `localStorage`:
+- Fica num arquivo do próprio Specula: `%APPDATA%\Specula\state.json`. Não no `localStorage`:
   ele é separado por porta, e a porta de uma pasta muda (4317, 4318…; na fase B, sorteada).
 - O server lê e grava (`GET`/`PUT /api/state`); a tela só pede. A pasta é identificada pelo
   caminho absoluto, que fica no server: a tela recebe só o geral e o desta pasta.

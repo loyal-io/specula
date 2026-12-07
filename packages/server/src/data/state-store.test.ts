@@ -26,7 +26,7 @@ runStateStoreContract('memória', () => {
 
 runStateStoreContract('arquivo', async () => {
   // Pasta que ainda não existe: o store cria na primeira gravação.
-  const filePath = path.join(await makeTemporaryDir(), 'Specula', 'estado.json')
+  const filePath = path.join(await makeTemporaryDir(), 'Specula', 'state.json')
   return (root, now) => createFileStateStore(filePath, root, now)
 })
 
@@ -37,7 +37,7 @@ describe('StateStore (arquivo): casos só do disco', () => {
   } as const
 
   test('arquivo estragado: começa do zero e grava por cima', async () => {
-    const filePath = path.join(await makeTemporaryDir(), 'estado.json')
+    const filePath = path.join(await makeTemporaryDir(), 'state.json')
     await writeFile(filePath, '{ isso não é json')
     const store = createFileStateStore(filePath, 'C:\\a')
 
@@ -48,7 +48,7 @@ describe('StateStore (arquivo): casos só do disco', () => {
 
   test('grava JSON legível, com o número do formato, e não deixa temporário', async () => {
     const dir = await makeTemporaryDir()
-    const filePath = path.join(dir, 'estado.json')
+    const filePath = path.join(dir, 'state.json')
     await createFileStateStore(filePath, 'C:\\a', () => 5).write({
       global: { ...VIEW.global },
       folder: { expanded: ['src'], lastFile: null },
@@ -56,13 +56,13 @@ describe('StateStore (arquivo): casos só do disco', () => {
 
     const saved: unknown = JSON.parse(await readFile(filePath, 'utf8'))
     expect(saved).toMatchObject({ format: 1, global: VIEW.global })
-    expect(await readdir(dir)).toEqual(['estado.json'])
+    expect(await readdir(dir)).toEqual(['state.json'])
   })
 
   test.runIf(process.platform === 'win32')(
     'no Windows, a mesma pasta com outra caixa de letras é a mesma pasta',
     async () => {
-      const filePath = path.join(await makeTemporaryDir(), 'estado.json')
+      const filePath = path.join(await makeTemporaryDir(), 'state.json')
       await createFileStateStore(filePath, 'C:\\Projetos\\App').write({
         global: { ...VIEW.global },
         folder: { expanded: ['src'], lastFile: null },
