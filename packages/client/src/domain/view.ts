@@ -1,5 +1,6 @@
 // Regras puras da tela: tema, tamanho da fonte e qual arquivo mostrar ao abrir (spec 001, "Tela").
-import { FONT_SIZE, type FileTree, type ThemeChoice, type TreeNode } from '@specula/shared'
+import { FONT_SIZE, type FileTree, type ThemeChoice } from '@specula/shared'
+import { hasFile } from './tree.ts'
 
 export type Theme = 'light' | 'dark'
 
@@ -35,10 +36,4 @@ export function initialFile(tree: FileTree, lastFile: string | null): string | n
   if (lastFile !== null && hasFile(tree.root, lastFile)) return lastFile
   if (hasFile(tree.root, README_PATH)) return README_PATH
   return null
-}
-
-/** `true` se existe um arquivo (não pasta) com esse caminho dentro do nó. */
-export function hasFile(node: TreeNode, path: string): boolean {
-  if (node.kind === 'file') return node.path === path
-  return node.children.some((child) => hasFile(child, path))
 }

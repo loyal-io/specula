@@ -1,11 +1,5 @@
-import {
-  AppError,
-  type FileTree,
-  type TreeNode,
-  type VersionInfo,
-  type ViewState,
-} from '@specula/shared'
-import { hasFile } from '#domain/view.ts'
+import { AppError, type FileTree, type VersionInfo, type ViewState } from '@specula/shared'
+import { findNode } from '#domain/tree.ts'
 import type { SpeculaApi } from './specula-api.ts'
 
 /** O que a pasta de mentira tem. Também serve de base para o server falso da versão real. */
@@ -30,9 +24,10 @@ export function createMemorySpeculaApi(seed: SpeculaSeed): SpeculaApi {
     content(path) {
       // Dentro do `then`, o que for lançado vira promessa rejeitada (igual à versão real).
       return Promise.resolve().then(() => {
-        if (path === '' || hasDirectory(seed.tree.root, path)) throw new AppError('not_a_file')
+        const node = findNode(seed.tree.root, path)
+        if (node?.kind === 'directory') throw new AppError('not_a_file')
         const text = seed.contents[path]
-        if (text === undefined || !hasFile(seed.tree.root, path)) throw new AppError('not_found')
+        if (node === null || text === undefined) throw new AppError('not_found')
         return { path, text, size: encoder.encode(text).byteLength }
       })
     },
@@ -46,9 +41,4 @@ export function createMemorySpeculaApi(seed: SpeculaSeed): SpeculaApi {
       return Promise.resolve()
     },
   }
-}
-
-function hasDirectory(node: TreeNode, path: string): boolean {
-  if (node.kind === 'file') return false
-  return node.path === path || node.children.some((child) => hasDirectory(child, path))
 }
