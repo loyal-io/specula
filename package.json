@@ -11,6 +11,8 @@
     "type-check": "pnpm --recursive --parallel type-check && tsc -p scripts",
     "test": "vitest",
     "start": "node packages/server/src/main.ts",
+    "dev:server": "node --watch packages/server/src/main.ts",
+    "dev:client": "pnpm --filter @specula/client exec vite",
     "format": "prettier --write ."
   },
   "engines": {

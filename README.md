@@ -165,13 +165,15 @@ janela:
 | `packages/client` | interface em [Vue](https://vuejs.org) + Shiki                                   |
 | `packages/shared` | contrato entre o servidor e a interface: tipos de dados e erros                 |
 
-| Comando              | O que faz                                      |
-| -------------------- | ---------------------------------------------- |
-| `pnpm lint`          | ESLint, inclusive as regras de pacote e camada |
-| `pnpm type-check`    | checagem de tipos de todos os pacotes          |
-| `pnpm test`          | testes ([Vitest](https://vitest.dev))          |
-| `pnpm format`        | Prettier                                       |
-| `pnpm start <pasta>` | liga só o servidor, para desenvolvimento       |
+| Comando                   | O que faz                                      |
+| ------------------------- | ---------------------------------------------- |
+| `pnpm lint`               | ESLint, inclusive as regras de pacote e camada |
+| `pnpm type-check`         | checagem de tipos de todos os pacotes          |
+| `pnpm test`               | testes ([Vitest](https://vitest.dev))          |
+| `pnpm format`             | Prettier                                       |
+| `pnpm start <pasta>`      | liga só o servidor, para desenvolvimento       |
+| `pnpm dev:server <pasta>` | liga o server e reinicia ao mudar o código     |
+| `pnpm dev:client`         | liga só a tela (Vite), sem proxy para o server |
 
 Documentação:
 
