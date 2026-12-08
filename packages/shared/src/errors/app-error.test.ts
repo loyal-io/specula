@@ -19,6 +19,7 @@ const ALL_CODES = [
   'not_a_file',
   'file_too_large',
   'binary_file',
+  'unsupported_image_type',
   'not_a_git_repository',
   'git_failed',
   'connection_lost',
