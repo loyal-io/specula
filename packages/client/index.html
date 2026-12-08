@@ -4,6 +4,16 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="light dark" />
+    <!--
+      Barreira extra para o Markdown (spec 001, passo 5b): sem script inline e imagem só do próprio
+      endereço (nenhum pedido de rede por causa de um documento). `style-src` aceita estilo em
+      linha porque o Shiki pinta o código com `style="--shiki-…"` e o Vite injeta CSS em
+      desenvolvimento. Sem `frame-ancestors` aqui: ele não vale em `<meta>`.
+    -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'"
+    />
     <title>Specula</title>
   </head>
   <body>

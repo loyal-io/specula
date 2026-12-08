@@ -177,6 +177,13 @@ export default defineConfig(
     },
   },
   {
+    // `v-html` só aqui (spec 001, "Arquivos Markdown"): o HTML vem só do `renderMarkdown` (HTML do
+    // documento vira texto, links e imagens filtrados, atributos escapados) e tem teste de XSS.
+    name: 'specula/markdown-view',
+    files: [`${client}/components/MarkdownView.vue`],
+    rules: { 'vue/no-v-html': 'off' },
+  },
+  {
     // `eslint-disable` não tem efeito: exceção de verdade vai aqui, com o motivo.
     name: 'specula/no-inline-config',
     linterOptions: { noInlineConfig: true },
