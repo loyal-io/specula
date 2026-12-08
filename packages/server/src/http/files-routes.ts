@@ -21,7 +21,7 @@ export function filesRoutes(files: FileSource) {
   return new Hono()
     .get('/tree', async (c) => {
       // Marcação de mudança chega no passo 7 (git). Até lá, a árvore vai sem git.
-      return c.json(buildTree(await files.listEntries(), new Set(), false))
+      return c.json(buildTree(files.folder, await files.listEntries(), new Set(), false))
     })
     .get('/content', pathQuery, async (c) => {
       return c.json(await files.readFile(c.req.valid('query').path))

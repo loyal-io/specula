@@ -24,14 +24,17 @@ export {
   type FileContent,
   type FileNode,
   type FileTree,
+  type FolderInfo,
   type TreeNode,
 } from './files/types.ts'
 export type { DiffHunk, DiffLine, FileDiff } from './git/types.ts'
 export {
   FONT_SIZE,
+  MARKDOWN_MODES,
   THEME_CHOICES,
   type FolderState,
   type GlobalState,
+  type MarkdownMode,
   type ThemeChoice,
   type ViewState,
 } from './state/types.ts'

@@ -5,7 +5,7 @@ import type { SpeculaApi } from '#data/specula-api.ts'
 /** Antes de ler (ou se a leitura falhar): o mesmo padrão do server. */
 function defaultView(): ViewState {
   return {
-    global: { theme: 'system', fontSize: FONT_SIZE.default },
+    global: { theme: 'system', fontSize: FONT_SIZE.default, markdownMode: 'rendered' },
     folder: { expanded: [], lastFile: null },
   }
 }

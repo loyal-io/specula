@@ -8,10 +8,16 @@ export const THEME_CHOICES: readonly ThemeChoice[] = ['system', 'light', 'dark']
 /** Tamanho da fonte do código, em px. */
 export const FONT_SIZE = { min: 10, max: 24, default: 13 } as const
 
+/** Como um `.md` aparece: formatado ou como código. */
+export type MarkdownMode = 'rendered' | 'source'
+
+export const MARKDOWN_MODES: readonly MarkdownMode[] = ['rendered', 'source']
+
 /** Vale para todas as pastas. */
 export interface GlobalState {
   theme: ThemeChoice
   fontSize: number
+  markdownMode: MarkdownMode
 }
 
 /** Vale só para a pasta aberta. Caminhos relativos a ela, com `/`. */

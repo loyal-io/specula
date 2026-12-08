@@ -14,7 +14,7 @@ import {
   resolveInsideRoot,
   toRelativePath,
 } from '#domain/paths.ts'
-import type { Entry } from '#domain/tree.ts'
+import { describeFolder, type Entry } from '#domain/tree.ts'
 import type { FileSource } from './file-source.ts'
 
 /** A pasta escolhida, no disco de verdade. `root` precisa ser um caminho absoluto. */
@@ -72,6 +72,8 @@ export function createDiskFileSource(root: string): FileSource {
   }
 
   return {
+    folder: describeFolder(root),
+
     async listEntries() {
       const entries: Entry[] = []
       await walk(root, entries)

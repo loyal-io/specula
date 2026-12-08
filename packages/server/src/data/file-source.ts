@@ -1,4 +1,4 @@
-import type { FileContent } from '@specula/shared'
+import type { FileContent, FolderInfo } from '@specula/shared'
 import type { Entry } from '#domain/tree.ts'
 
 /** Uma imagem pronta para a rota `raw`. O tipo vem da extensão, nunca do conteúdo. */
@@ -13,6 +13,9 @@ export interface ImageFile {
  * As duas passam no mesmo teste de contrato (`file-source.contract.ts`).
  */
 export interface FileSource {
+  /** A pasta escolhida, só para exibir. */
+  readonly folder: FolderInfo
+
   /** Todos os arquivos e pastas, sem as pastas ignoradas e sem links simbólicos. */
   listEntries(): Promise<Entry[]>
 

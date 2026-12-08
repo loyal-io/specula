@@ -27,8 +27,17 @@ export interface DirectoryNode {
 
 export type TreeNode = FileNode | DirectoryNode
 
+/** A pasta escolhida, só para exibir (árvore e rodapé). */
+export interface FolderInfo {
+  /** Último trecho do caminho (o caminho inteiro se a pasta for a raiz do disco). */
+  name: string
+  /** Caminho absoluto, como o sistema escreve. Nunca usado para abrir arquivos. */
+  path: string
+}
+
 /** A árvore inteira: a raiz é a própria pasta escolhida (`path` vazio). */
 export interface FileTree {
+  folder: FolderInfo
   root: DirectoryNode
   /** `false` quando a pasta não é um repositório git (tudo fica `changed: false`). */
   gitAvailable: boolean

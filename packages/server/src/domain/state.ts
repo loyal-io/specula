@@ -1,9 +1,11 @@
 import path from 'node:path'
 import {
   FONT_SIZE,
+  MARKDOWN_MODES,
   THEME_CHOICES,
   type FolderState,
   type GlobalState,
+  type MarkdownMode,
   type ThemeChoice,
   type ViewState,
 } from '@specula/shared'
@@ -32,7 +34,11 @@ export interface StoredState {
   folders: Record<string, StoredFolder>
 }
 
-export const DEFAULT_GLOBAL: GlobalState = { theme: 'system', fontSize: FONT_SIZE.default }
+export const DEFAULT_GLOBAL: GlobalState = {
+  theme: 'system',
+  fontSize: FONT_SIZE.default,
+  markdownMode: 'rendered',
+}
 export const DEFAULT_FOLDER: FolderState = { expanded: [], lastFile: null }
 
 export function emptyStoredState(): StoredState {
@@ -56,6 +62,10 @@ function isThemeChoice(value: unknown): value is ThemeChoice {
   return THEME_CHOICES.some((choice) => choice === value)
 }
 
+function isMarkdownMode(value: unknown): value is MarkdownMode {
+  return MARKDOWN_MODES.some((mode) => mode === value)
+}
+
 function isFontSize(value: unknown): value is number {
   return (
     typeof value === 'number' &&
@@ -74,8 +84,13 @@ function isStoredPath(value: unknown): value is string {
 
 function parseGlobal(value: unknown): GlobalState | null {
   if (!isRecord(value)) return null
-  const { theme, fontSize } = value
-  return isThemeChoice(theme) && isFontSize(fontSize) ? { theme, fontSize } : null
+  const { theme, fontSize, markdownMode } = value
+  if (!isThemeChoice(theme) || !isFontSize(fontSize)) return null
+  // Campo ausente (arquivo antigo, mesmo `format`) assume o padrão; presente e inválido recusa.
+  if (markdownMode === undefined) {
+    return { theme, fontSize, markdownMode: DEFAULT_GLOBAL.markdownMode }
+  }
+  return isMarkdownMode(markdownMode) ? { theme, fontSize, markdownMode } : null
 }
 
 function parseFolder(value: unknown): FolderState | null {

@@ -1,4 +1,5 @@
-import type { DirectoryNode, FileNode, FileTree, TreeNode } from '@specula/shared'
+import path from 'node:path'
+import type { DirectoryNode, FileNode, FileTree, FolderInfo, TreeNode } from '@specula/shared'
 
 /** Um item da pasta, como a camada `data` encontra: caminho relativo com `/`. */
 export interface Entry {
@@ -11,6 +12,7 @@ export interface Entry {
  * Pastas que faltarem na lista (só aparecem no caminho de um arquivo) são criadas.
  */
 export function buildTree(
+  folder: FolderInfo,
   entries: readonly Entry[],
   changedPaths: ReadonlySet<string>,
   gitAvailable: boolean,
@@ -43,7 +45,13 @@ export function buildTree(
   }
 
   finish(root)
-  return { root, gitAvailable }
+  return { folder, root, gitAvailable }
+}
+
+/** Nome e caminho da pasta escolhida, para exibir. Na raiz do disco (`C:\`) o nome é o caminho. */
+export function describeFolder(root: string): FolderInfo {
+  const absolute = path.resolve(root)
+  return { name: path.basename(absolute) || absolute, path: absolute }
 }
 
 function directory(dirPath: string): DirectoryNode {

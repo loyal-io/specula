@@ -2,7 +2,7 @@ import path from 'node:path'
 import { AppError } from '@specula/shared'
 import { assertImageSizeAllowed, assertImageType, toFileContent } from '#domain/content.ts'
 import { isIgnoredPath, resolveInsideRoot, toRelativePath } from '#domain/paths.ts'
-import type { Entry } from '#domain/tree.ts'
+import { describeFolder, type Entry } from '#domain/tree.ts'
 import type { FileSource } from './file-source.ts'
 
 /**
@@ -34,6 +34,8 @@ export function createMemoryFileSource(initial: MemoryFiles): FileSource {
   }
 
   return {
+    folder: describeFolder(ROOT),
+
     listEntries() {
       const entries: Entry[] = [
         ...[...directories].map((dirPath): Entry => ({ path: dirPath, kind: 'directory' })),
