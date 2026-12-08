@@ -8,7 +8,7 @@ Doc vivo. Mudança de rumo: editar no lugar e registrar em `## Decisões`, no fi
 
 - **Só `0.y.z` por enquanto.** O `0.` avisa: ainda instável, pode mudar.
 - **`1.0.0` só quando o mantenedor declarar o Specula estável.** Não fica preso a nenhum passo da spec.
-- **Primeira versão: `0.1.0`**, com a pasta aberta no app, navegável e ao vivo (passos 5, 6 e 7 da
+- **Primeira versão: `0.1.0`**, com a pasta aberta no app, navegável e ao vivo (passos 5, 5b, 6 e 7 da
   spec 001). Antes disso, nenhuma tag. A `0.2.0` traz o Git e o diff (passo 8).
 
 ## Contrato público
@@ -182,3 +182,6 @@ com `git config` local). O GitHub recusa push que exponha o e-mail pessoal.
   fase A e sai sempre junto com o server; o que é público é só o comando `specula`.
 - **2026-12-07 · `0.1.0` = abrir, navegar e ao vivo; `0.2.0` = Git e diff.** Por quê: roteiro
   definido pelo mantenedor; ver o código mudando em tempo real é o mínimo útil da primeira versão.
+- **2026-12-08 · Leitura de `.md` renderizado entra na `0.1.0` (passo 5b).** Por quê: o `README.md`
+  abre por padrão e precisa aparecer renderizado. A rota nova `GET /api/files/raw` não é contrato
+  público (a API HTTP não é); o que conta é o comportamento visível.

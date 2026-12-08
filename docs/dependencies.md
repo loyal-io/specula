@@ -71,3 +71,8 @@ Para atualizar:
   conferidas: MIT, e ISC no `@lucide/vue`. Por quê: componentes prontos, sem refazer cada um a
   cada projeto, e só Vue. Alternativas: Nuxt UI (puxa pacotes do Nuxt) e PrimeVue 5 (deixou de ser
   MIT).
+- **2026-12-08 · Leitor de Markdown: `markdown-it` e `@shikijs/markdown-it` no `client`** (spec 001,
+  passo 5b). Aprovados pelo mantenedor; versões e licenças a conferir no npm e pôr no catálogo
+  na hora de instalar (respeitando `minimumReleaseAge`). Por quê: poucas dependências, HTML cru
+  nunca é interpretado e reaproveita o Shiki que já existe. Alternativas: micromark/unified
+  (mais seguro de fábrica, mais pacotes e peso) e `marked` + DOMPurify (o `marked` não sanitiza).
