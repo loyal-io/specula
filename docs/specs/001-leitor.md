@@ -143,19 +143,21 @@ Combinada com o mantenedor em 2026-12-06. Detalhes visuais (cores, espaçamentos
 ┌────────────┬──────────────────────────────────────────────────┐
 │ pasta      │ caminho/do/arquivo.ts   [Inteiro|Mudanças] [tema]│
 │ ▾ src      ├──────────────────────────────────────────────────┤
-│   app.ts ● │  1  import …                                     │
+│   app.ts ● │  1  import …   (● e Inteiro|Mudanças: só na 0.2.0)│
 │ ▸ docs     │  2  …                                            │
 ├────────────┴──────────────────────────────────────────────────┤
 │ ● Ao vivo · C:\caminho\da\pasta        Specula 0.1.0 · dev …  │
 └───────────────────────────────────────────────────────────────┘
 ```
 
-1. **Árvore** à esquerda: o nome da pasta no topo; ícone por tipo; ponto de "alterado" (passo 7).
+1. **Árvore** à esquerda: o nome da pasta no topo; ícone por tipo; ponto de "alterado" (passo 8,
+   `0.2.0`; na `0.1.0` não aparece).
 2. **Barra do arquivo**, só em cima do código: o caminho do arquivo aberto; à direita, a troca
-   "Inteiro / Mudanças" (passo 7) e o botão de tema. Sem cabeçalho na janela inteira.
+   "Inteiro / Mudanças" (passo 8, `0.2.0`; na `0.1.0` não aparece, nem desabilitada), a troca
+   "Renderizado / Código" (só `.md`) e o botão de tema. Sem cabeçalho na janela inteira.
 3. **Código**: números de linha discretos.
-4. **Rodapé**: à esquerda, a situação (`● Ao vivo`) e a pasta; à direita, a versão curta. Passar o
-   mouse na versão mostra o texto por extenso.
+4. **Rodapé**: à esquerda, a situação (`● Ao vivo`, só a partir do passo 7) e a pasta; à direita,
+   a versão curta. Passar o mouse na versão mostra o texto por extenso.
 
 ### Comportamento
 
@@ -173,6 +175,7 @@ Combinada com o mantenedor em 2026-12-06. Detalhes visuais (cores, espaçamentos
 | --------------------------- | --------------- |
 | tema (sistema/claro/escuro) | todas as pastas |
 | tamanho da fonte            | todas as pastas |
+| `.md`: renderizado ou código | todas as pastas |
 | pastas abertas na árvore    | cada pasta      |
 | último arquivo visto        | cada pasta      |
 
@@ -188,6 +191,90 @@ Combinada com o mantenedor em 2026-12-06. Detalhes visuais (cores, espaçamentos
 - Guarda as 200 pastas usadas mais recentemente; as mais antigas saem.
 - Arquivo ausente ou estragado: começa do zero, sem erro na tela.
 - Acesso a dados como todo o resto: contrato, implementação em memória e teste de contrato.
+
+### Estrutura da tela (passo 5)
+
+Desenho: `docs/ux/tela-leitor.md`. Decidido em 2026-12-08 pelo software-architect; os itens 2 e 3
+foram aprovados pelo mantenedor no mesmo dia.
+
+**Decisões sobre o desenho**
+
+| #   | Tema                      | Decisão                                                                                                                                                                                              |
+| --- | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Inteiro/Mudanças e ponto  | Saem da `0.1.0` (git é o passo 8). Sem botão desabilitado. Texto da spec corrigido acima.                                                                                                            |
+| 2   | Árvore redimensionável    | **Decidido pelo mantenedor (2026-12-08).** Cortada: largura fixa de 260 px, sem recolher. Menos código e menos estado; entra depois se fizer falta.                                                                   |
+| 3   | Atalhos novos             | **Decidido pelo mantenedor (2026-12-08).** Nenhum atalho novo na `0.1.0`: ficam só `Ctrl +`, `Ctrl −`, `Ctrl 0` (da spec) e o teclado da árvore.                                                                       |
+| 4   | Acessibilidade            | Alvo AA (contraste 4,5:1, foco visível, árvore ARIA via Reka UI, `aria-live` na situação).                                                                                                           |
+| 5   | Apagado e sem conexão     | Dependem do ao vivo: ficam no passo 7. No passo 5 só existe o erro ao ler (`not_found` etc.) mostrado como aviso no conteúdo.                                                                        |
+| 6   | Imagem pela árvore        | Mesmo aviso de binário, sem prometer suporte futuro.                                                                                                                                                 |
+| 7   | Rolagem                   | Volta ao topo ao trocar de arquivo e ao alternar Renderizado/Código. Manter a posição entre os dois modos não é confiável (as alturas são diferentes) e custaria estado.                             |
+| 8   | Ícones por tipo           | Sem desenho próprio: `@lucide/vue` (já no catálogo) com poucos ícones escolhidos por extensão (pasta, pasta aberta, arquivo, texto/md, código, dados). Sem dependência nova.                        |
+| 9   | Coluna do markdown        | `max-width: 80ch`, alinhada à esquerda.                                                                                                                                                              |
+| 10  | `● Ao vivo` antes do 7    | Some até o passo 7. O rodapé mostra só a pasta e a versão.                                                                                                                                           |
+
+**Lacunas do contrato (sem base na spec até aqui, resolvidas abaixo)**
+
+- A tela não recebe o nome nem o caminho da pasta (a raiz da árvore vem com `name` vazio), mas a
+  árvore e o rodapé mostram os dois. `FileTree` ganha `folder: { name, path }` (o caminho é só
+  para exibir; vale a regra de não expor o estado de outras pastas).
+- "Renderizado/Código" fica no estado do server (passo 5b), mas `ViewState` não tem o campo.
+  `GlobalState` ganha `markdownMode: 'rendered' | 'source'` (padrão `rendered`, vale para todas as
+  pastas). Arquivo de estado antigo, sem o campo, continua válido (`format` 1) e assume o padrão.
+
+**Estado: quem é dono de quê**
+
+| O quê                              | Dono                                                                   | Guardado?                    |
+| ---------------------------------- | ---------------------------------------------------------------------- | ---------------------------- |
+| tema, fonte, `markdownMode`        | `useViewState` (dono único, como hoje)                                 | sim, `GlobalState`           |
+| pastas abertas, último arquivo     | `useViewState` (`FolderState`)                                         | sim, por pasta               |
+| árvore carregada                   | `useFileTree` (novo)                                                   | não (vem do server)          |
+| arquivo aberto: caminho, conteúdo, carregando, erro | `useOpenFile` (novo)                                  | só o caminho (`lastFile`)    |
+| versão do rodapé                   | `useAppInfo` (novo)                                                    | não                          |
+
+`useMarkdownMode` deixa de ser um `ref` solto: lê e grava `markdownMode` pelo `useViewState`.
+`useOpenFile` mantém o conteúdo anterior até o novo chegar, ignora resposta atrasada (clique
+rápido) e mostra "Carregando…" só depois de ~300 ms. É também o ponto onde o passo 7 liga o
+"arquivo mudou" (`reload()`), sem mexer na tela.
+
+**Peças e camadas** (a da esquerda nunca importa a da direita; tudo em `packages/client/src`)
+
+- `domain` (puro, sem Shiki nem Vue): `reader.ts` (qual conteúdo mostrar: nenhum, vazio, `.md`,
+  código ou aviso, a partir do arquivo aberto, do erro e do modo), `file-icon.ts` (extensão →
+  nome do ícone), `language.ts` (extensão → linguagem do Shiki; fora da lista = texto simples),
+  `tree.ts` (ganha `ancestorsOf(path)`, para abrir as pastas de um arquivo aberto por link).
+- `data`: nada novo além do `folder` no contrato (`SpeculaApi.tree()` já devolve a árvore).
+- `composables`: `use-view-state` (já existe), `use-markdown-mode` (ligado ao estado),
+  `use-file-tree`, `use-open-file`, `use-app-info`, `use-highlighter` (o Shiki sai de
+  `use-markdown-renderer` e passa a servir também o código), `use-code-lines` (texto + caminho →
+  linhas com cores, em dados).
+- `components`: `App.vue` (só monta e liga; recebe o `SpeculaApi` por prop, criado em `main.ts`),
+  `FileTree.vue` (Reka UI `Tree`), `FileBar.vue`, `ThemeButton.vue`, `MarkdownModeToggle.vue` (já
+  existe), `CodeView.vue`, `MarkdownView.vue` (já existe), `FileNotice.vue`, `StatusBar.vue`.
+- `CodeView.vue` desenha as linhas por `v-for` a partir dos dados do `use-code-lines`, **sem
+  `v-html`**: o único `v-html` continua sendo o do `MarkdownView.vue`. Números de linha por CSS.
+  Se um arquivo de 1 MB travar a tela, a medição decide a saída (limite de linhas com aviso);
+  não se adivinha antes.
+- Link relativo dentro do `.md`: `MarkdownView` já emite `openFile(path, anchor)`; `App.vue` abre
+  o arquivo pelo `useOpenFile`, abre as pastas pai pelo `useFileTree` e passa `anchor` ao
+  `MarkdownView`, que rola até o título depois de renderizar.
+- Sem dependência nova. Reka UI `Tree` e `@lucide/vue` já estão no catálogo; confirmar no
+  subpasso 5.5 que a versão fixada traz o `Tree` (se não trouxer, parar e perguntar).
+
+**Subpassos do passo 5** (um por vez; cada um termina com `pnpm lint`, `pnpm type-check` e
+`pnpm test` verdes e é mostrado ao mantenedor antes de seguir)
+
+1. `shared` + `server`: `FileTree.folder` e `GlobalState.markdownMode` (leitura tolerante de
+   estado antigo), com contrato, versão em memória e testes.
+2. `client/domain`: `reader.ts`, `file-icon.ts`, `language.ts`, `ancestorsOf`; só testes unitários.
+3. `client/composables` (estado): `use-markdown-mode` ligado ao `useViewState`, `use-file-tree`,
+   `use-open-file` (corrida, atraso de 300 ms, erro), `use-app-info`; testes com a API em memória.
+4. `use-highlighter` (extraído do `use-markdown-renderer`, sem mudar o resultado do `.md`),
+   `use-code-lines` e `CodeView.vue` (números de linha, fonte e tamanho).
+5. `FileTree.vue` (Reka UI `Tree`, ícones, esqueleto, "Pasta vazia", teclado e ARIA).
+6. `FileBar.vue` (caminho, `MarkdownModeToggle` só em `.md`, `ThemeButton`), `FileNotice.vue`
+   (vazio, grande, binário, erro) e `StatusBar.vue` (pasta e versão).
+7. `App.vue` + `main.ts`: liga tudo; arquivo inicial (`initialFile`), links do `.md`, `Ctrl +/−/0`,
+   tema; verificação no navegador em dark e light e com um `.md` de 1 MB.
 
 ## Comando `specula`
 
@@ -431,7 +518,7 @@ arquivo: SVGs próprios, sem pacote; ícones dos botões da tela: `@lucide/vue`.
 3. `server/domain` + `server/data`: árvore e leitura de arquivo, com testes.
 4. `server/http`: grupo `files`, com o middleware do `../`.
 5. `client`: árvore + código colorido (primeira versão visível), dark e light, rodapé com a
-   versão. Tela e memória conforme a seção "Tela".
+   versão. Tela e memória conforme a seção "Tela"; subpassos 5.1 a 5.7 em "Estrutura da tela".
    5b. Arquivos Markdown (ver a seção "Arquivos Markdown"): rota `raw`, `domain/markdown`, links,
    imagens, tela e testes.
 6. App: `apps/desktop` (Tauri) e o comando `specula` abrindo o app (ver "O app" e "Comando
