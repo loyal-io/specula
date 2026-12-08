@@ -1,6 +1,6 @@
 import path from 'node:path'
 import { AppError } from '@specula/shared'
-import { toFileContent } from '#domain/content.ts'
+import { assertImageSizeAllowed, assertImageType, toFileContent } from '#domain/content.ts'
 import { isIgnoredPath, resolveInsideRoot, toRelativePath } from '#domain/paths.ts'
 import type { Entry } from '#domain/tree.ts'
 import type { FileSource } from './file-source.ts'
@@ -51,6 +51,19 @@ export function createMemoryFileSource(initial: MemoryFiles): FileSource {
         const bytes = files.get(normalized)
         if (!bytes) throw new AppError('not_found')
         return toFileContent(normalized, bytes)
+      })
+    },
+
+    readImage(relativePath) {
+      return Promise.resolve().then(() => {
+        const normalized = toRelativePath(ROOT, resolveInsideRoot(ROOT, relativePath))
+        if (isIgnoredPath(normalized)) throw new AppError('not_found')
+        const mimeType = assertImageType(normalized)
+        if (directories.has(normalized)) throw new AppError('not_a_file')
+        const bytes = files.get(normalized)
+        if (!bytes) throw new AppError('not_found')
+        assertImageSizeAllowed(bytes.byteLength)
+        return { mimeType, bytes }
       })
     },
   }

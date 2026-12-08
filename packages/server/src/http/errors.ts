@@ -11,6 +11,7 @@ export const STATUS_BY_CODE = {
   not_a_file: 422,
   file_too_large: 413,
   binary_file: 415,
+  unsupported_image_type: 415,
   not_a_git_repository: 409,
   git_failed: 502,
   connection_lost: 503,
