@@ -20,6 +20,7 @@ estado (ver "Tela", "O que o Specula lembra").
    - Várias pastas ao mesmo tempo: uma janela por pasta, cada uma com o próprio server.
 2. **Árvore de pastas** à esquerda, com ícone por tipo de arquivo. Ignora `.git`, `node_modules`, `.nuxt`, `.output`, `dist`.
 3. **Código colorido** à direita (Shiki, tema escuro), com números de linha.
+   - Arquivos `.md` abrem **renderizados**, com botão para ver o código cru (passo 5b, seção "Arquivos Markdown").
 4. **Ao vivo:** quando um arquivo muda, a árvore e o arquivo aberto se atualizam sozinhos.
 5. **Marcação de mudança:** um ponto na árvore indica arquivo alterado desde o último commit.
 6. **Diff do arquivo:** um botão alterna entre "arquivo inteiro" e "só o que mudou" (verde e vermelho).
@@ -107,6 +108,7 @@ Rotas separadas em grupos desde o começo (mantém os tipos do Hono rápidos qua
 | -------- | ------------------------------- | ------------------------------------------------ |
 | `files`  | `GET /api/files/tree`           | a árvore de pastas, com a marcação de mudança    |
 | `files`  | `GET /api/files/content?path=…` | o conteúdo do arquivo                            |
+| `files`  | `GET /api/files/raw?path=…`     | imagem local usada por um `.md` (passo 5b)       |
 | `git`    | `GET /api/git/diff?path=…`      | o diff do arquivo contra o último commit         |
 | `events` | `GET /api/events`               | fluxo ao vivo (SSE): "algo mudou em tal caminho" |
 | `app`    | `GET /api/app/version`          | a versão do Specula, para o rodapé               |
@@ -279,6 +281,72 @@ Abre a janela do app naquela pasta.
   identidade de pacote, que só o instalador dá.
 - Antes do instalador, o jeito de abrir é o comando `specula`.
 
+## Arquivos Markdown (passo 5b)
+
+Decidido pelo mantenedor em 2026-12-08. Entra na `0.1.0`: o `README.md` abre por padrão, então
+precisa aparecer renderizado.
+
+### O que é lido
+
+- Texto de até 1 MB: código colorido pelo Shiki conforme a extensão; linguagem desconhecida
+  aparece como texto simples.
+- `.md`: renderizado, com botão **Renderizado / Código** na barra do arquivo (padrão
+  Renderizado; a escolha fica no estado do server). Separado de "Inteiro / Mudanças".
+- Imagens png, jpg, gif e webp **dentro de um `.md`**. Abrir imagem direto pela árvore, PDF e
+  outros binários seguem com o aviso de arquivo não aberto. SVG fica fora da `0.1.0`.
+- `.html`, `.mdx` e notebooks aparecem como código/texto, nunca executados.
+
+### Regras de renderização
+
+- **HTML embutido** no `.md` aparece como texto, nunca interpretado.
+- **Blocos de código:** Shiki, mesmos dois temas e variáveis CSS; linguagem fora da lista
+  carregada aparece sem cor.
+- **Tabelas** com rolagem horizontal; **checklists** `- [ ]` só leitura (o Specula nunca escreve
+  na pasta).
+- **Links:** `#âncora` rola na própria página (ids com prefixo fixo); relativo para outro arquivo
+  é resolvido a partir da pasta do arquivo atual, conferido dentro da pasta aberta e aberto no
+  Specula; `http`/`https` aparecem como texto com a URL visível e botão "copiar" (a tela nunca
+  abre o navegador); `javascript:`, `data:`, `file:` e outros protocolos não viram link.
+- **Imagens:** `src` relativo resolvido como os links, sempre dentro da pasta aberta, servido por
+  `GET /api/files/raw`. Imagem externa não é carregada (sem requisição de rede por causa de um
+  documento); aparece o texto alternativo. Imagem ausente mostra aviso, sem quebrar a página.
+
+### Segurança
+
+- Parser sem HTML cru + filtro de protocolo nos links (`validateLink`); a rota `raw` usa o
+  middleware de caminho existente, só extensões da lista fixa, limite de tamanho, conferência de
+  link real, `X-Content-Type-Options: nosniff` e tipo vindo da extensão.
+- CSP no HTML do client: sem script inline, `img-src 'self'`.
+- `v-html` só em `components/MarkdownView.vue`, com comentário do porquê e teste de XSS.
+- A rota `raw` não é contrato público (a API HTTP não é, ver `docs/versioning.md`); o que conta é o comportamento visível.
+
+### Onde vive
+
+- `shared`: contrato da rota `raw` e erro novo no `AppError` (tipo de imagem não suportado).
+- `server/http` (grupo `files`): rota `raw`. O server continua mandando só texto puro nas demais.
+- `client`: `domain/markdown` (função pura: texto + caminho do arquivo → HTML seguro, testável
+  sem DOM), `data` (URL da imagem, abrir arquivo ligado), `composables` (alternar, âncora),
+  `components/MarkdownView.vue`.
+
+### Critérios de aceite do passo 5b
+
+1. `raw`: imagem png/jpg/gif/webp dentro da pasta responde; `../`, caminho fora, junção,
+   extensão não permitida (ex.: `.svg`, `.exe`) e arquivo acima do limite são recusados com código.
+2. `domain/markdown`: títulos, listas, tabelas, checklist desabilitado, código com Shiki nos dois
+   temas; `<script>`, `<img onerror>` e `<iframe>` aparecem como texto; `[x](javascript:…)` e
+   `data:` não viram link.
+3. Links: âncora rola; relativo `.md` abre no Specula; fora da pasta é recusado; externo mostra URL + copiar.
+4. Imagens: relativas via `raw`; externas não geram requisição de rede (verificado em teste).
+5. Tela: `README.md` abre renderizado; dark e light com contraste AA; `.md` de 1 MB abre sem
+   travar a tela (medir, ligado à meta de memória).
+6. Testes por outro agente, a partir desta seção: XSS, travessia de caminho, links, tabela grande,
+   `.md` vazio, linguagem de código desconhecida.
+7. Docs: `docs/dependencies.md` (versões e licenças no catálogo) e roteiro em `docs/versioning.md`.
+
+Antes de implementar: confirmar a opção `html` e o `validateLink` na versão exata do
+markdown-it; usar o highlighter síncrono do Shiki com `fromHighlighter` e fechar a lista de
+linguagens; medir o peso real (bundle e RAM da tela).
+
 ## Dependências (para aprovar)
 
 Mesmas versões do Lumen onde existem.
@@ -292,22 +360,24 @@ Mesmas versões do Lumen onde existem.
 
 **`client`**
 
-| Pacote               | Versão  | Para quê                                                                  |
-| -------------------- | ------- | ------------------------------------------------------------------------- |
-| `vue`                | 3.5.47  | tela                                                                      |
-| `shiki`              | 4.6.0   | colorir o código                                                          |
-| `hono`               | 4.13.23 | só o `hono/client` (chamadas tipadas)                                     |
-| `vite`               | 8.4.1   | servidor de dev e build (dev)                                             |
-| `@vitejs/plugin-vue` | 6.1.1   | Vue no Vite (dev)                                                         |
-| `vue-tsc`            | 3.4.0   | checar tipos nos `.vue` (dev)                                             |
-| `@vue/test-utils`    | 2.6.0   | testar componentes (dev)                                                  |
-| `jsdom`              | 31.0.1  | DOM nos testes de componente (dev)                                        |
-| `reka-ui`            | 2.12.0  | comportamento e acessibilidade dos componentes (árvore, dica, alternador) |
-| `tailwindcss`        | 4.3.5   | estilo, com as cores em variáveis CSS light/dark                          |
-| `@tailwindcss/vite`  | 4.3.5   | Tailwind no Vite (dev)                                                    |
-| `tailwind-variants`  | 4.1.0   | variantes dos componentes (ativo, inativo…)                               |
-| `tailwind-merge`     | 3.7.3   | junta classes sem conflito (usado pelo `tailwind-variants`)               |
-| `@lucide/vue`        | 1.88.0  | ícones da tela (botões)                                                   |
+| Pacote                 | Versão  | Para quê                                                                  |
+| ---------------------- | ------- | ------------------------------------------------------------------------- |
+| `vue`                  | 3.5.47  | tela                                                                      |
+| `shiki`                | 4.6.0   | colorir o código                                                          |
+| `markdown-it`          | a fixar | ler `.md` (passo 5b; versão conferida no npm antes de instalar)           |
+| `@shikijs/markdown-it` | a fixar | código colorido dentro do `.md`, com o mesmo Shiki (passo 5b)             |
+| `hono`                 | 4.13.23 | só o `hono/client` (chamadas tipadas)                                     |
+| `vite`                 | 8.4.1   | servidor de dev e build (dev)                                             |
+| `@vitejs/plugin-vue`   | 6.1.1   | Vue no Vite (dev)                                                         |
+| `vue-tsc`              | 3.4.0   | checar tipos nos `.vue` (dev)                                             |
+| `@vue/test-utils`      | 2.6.0   | testar componentes (dev)                                                  |
+| `jsdom`                | 31.0.1  | DOM nos testes de componente (dev)                                        |
+| `reka-ui`              | 2.12.0  | comportamento e acessibilidade dos componentes (árvore, dica, alternador) |
+| `tailwindcss`          | 4.3.5   | estilo, com as cores em variáveis CSS light/dark                          |
+| `@tailwindcss/vite`    | 4.3.5   | Tailwind no Vite (dev)                                                    |
+| `tailwind-variants`    | 4.1.0   | variantes dos componentes (ativo, inativo…)                               |
+| `tailwind-merge`       | 3.7.3   | junta classes sem conflito (usado pelo `tailwind-variants`)               |
+| `@lucide/vue`          | 1.88.0  | ícones da tela (botões)                                                   |
 
 **Raiz (ferramentas, todas dev)**
 
@@ -362,9 +432,11 @@ arquivo: SVGs próprios, sem pacote; ícones dos botões da tela: `@lucide/vue`.
 4. `server/http`: grupo `files`, com o middleware do `../`.
 5. `client`: árvore + código colorido (primeira versão visível), dark e light, rodapé com a
    versão. Tela e memória conforme a seção "Tela".
+   5b. Arquivos Markdown (ver a seção "Arquivos Markdown"): rota `raw`, `domain/markdown`, links,
+   imagens, tela e testes.
 6. App: `apps/desktop` (Tauri) e o comando `specula` abrindo o app (ver "O app" e "Comando
    `specula`").
-7. Ao vivo: `fs.watch` + grupo `events` (SSE). Com os passos 5, 6 e 7 prontos sai a `0.1.0`.
+7. Ao vivo: `fs.watch` + grupo `events` (SSE). Com os passos 5, 5b, 6 e 7 prontos sai a `0.1.0`.
 8. Git: grupo `git`, marcação de mudança e diff. Pronto, sai a `0.2.0`.
 9. Acabamento visual.
 10. Build de produção: `pnpm build` gera `dist/` (ver "Modos de execução").
