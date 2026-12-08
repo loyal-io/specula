@@ -14,8 +14,12 @@
   },
   "dependencies": {
     "@lucide/vue": "catalog:",
+    "@shikijs/langs": "catalog:",
+    "@shikijs/markdown-it": "catalog:",
+    "@shikijs/themes": "catalog:",
     "@specula/shared": "workspace:*",
     "hono": "catalog:",
+    "markdown-it": "catalog:",
     "reka-ui": "catalog:",
     "shiki": "catalog:",
     "tailwind-merge": "catalog:",
