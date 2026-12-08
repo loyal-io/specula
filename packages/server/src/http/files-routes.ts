@@ -16,7 +16,7 @@ const pathQuery = validator('query', (query) => {
   return { path: value }
 })
 
-/** Grupo `/api/files`: árvore e conteúdo. */
+/** Grupo `/api/files`: árvore, conteúdo e imagens de um `.md` (`raw`). */
 export function filesRoutes(files: FileSource) {
   return new Hono()
     .get('/tree', async (c) => {
@@ -25,5 +25,14 @@ export function filesRoutes(files: FileSource) {
     })
     .get('/content', pathQuery, async (c) => {
       return c.json(await files.readFile(c.req.valid('query').path))
+    })
+    .get('/raw', pathQuery, async (c) => {
+      const image = await files.readImage(c.req.valid('query').path)
+      // Tipo pela extensão e `nosniff`: o navegador nunca "adivinha" outro tipo (nada de SVG/HTML).
+      c.header('Content-Type', image.mimeType)
+      c.header('X-Content-Type-Options', 'nosniff')
+      // A imagem pode mudar na pasta a qualquer momento: sempre conferir antes de reusar.
+      c.header('Cache-Control', 'no-cache')
+      return c.body(new Uint8Array(image.bytes))
     })
 }

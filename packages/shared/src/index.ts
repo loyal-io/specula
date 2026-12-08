@@ -16,6 +16,7 @@ export {
   type ChangeKind,
   type FileChange,
 } from './events/types.ts'
+export { MAX_IMAGE_BYTES, imageMimeType } from './files/images.ts'
 export {
   IGNORED_DIRECTORIES,
   MAX_FILE_BYTES,

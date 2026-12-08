@@ -1,6 +1,12 @@
 import type { FileContent } from '@specula/shared'
 import type { Entry } from '#domain/tree.ts'
 
+/** Uma imagem pronta para a rota `raw`. O tipo vem da extensão, nunca do conteúdo. */
+export interface ImageFile {
+  mimeType: string
+  bytes: Uint8Array
+}
+
 /**
  * Contrato de acesso à pasta escolhida. Só leitura.
  * Implementações: `createDiskFileSource` (real) e `createMemoryFileSource` (testes).
@@ -16,4 +22,11 @@ export interface FileSource {
    * `file_too_large` ou `binary_file`.
    */
   readFile(relativePath: string): Promise<FileContent>
+
+  /**
+   * Imagem usada por um `.md` (png, jpg, gif ou webp). Falha com `AppError`:
+   * `path_outside_root`, `unsupported_image_type` (extensão fora da lista, ex.: `.svg`),
+   * `not_found` (inclusive dentro de pasta ignorada), `not_a_file` ou `file_too_large`.
+   */
+  readImage(relativePath: string): Promise<ImageFile>
 }

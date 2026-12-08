@@ -1,4 +1,10 @@
-import { AppError, MAX_FILE_BYTES, type FileContent } from '@specula/shared'
+import {
+  AppError,
+  imageMimeType,
+  MAX_FILE_BYTES,
+  MAX_IMAGE_BYTES,
+  type FileContent,
+} from '@specula/shared'
 
 /** Mesma regra do git: um byte nulo no começo do arquivo = binário. */
 const BINARY_SNIFF_BYTES = 8000
@@ -9,6 +15,17 @@ export function looksBinary(bytes: Uint8Array): boolean {
 
 export function assertSizeAllowed(size: number): void {
   if (size > MAX_FILE_BYTES) throw new AppError('file_too_large')
+}
+
+/** Tipo da imagem pela extensão (lista fixa, sem SVG). Falha com `unsupported_image_type`. */
+export function assertImageType(filePath: string): string {
+  const mimeType = imageMimeType(filePath)
+  if (mimeType === null) throw new AppError('unsupported_image_type')
+  return mimeType
+}
+
+export function assertImageSizeAllowed(size: number): void {
+  if (size > MAX_IMAGE_BYTES) throw new AppError('file_too_large')
 }
 
 const decoder = new TextDecoder('utf-8')

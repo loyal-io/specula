@@ -10,6 +10,7 @@ const ERROR_MESSAGES = {
   not_a_file: 'Esse caminho é uma pasta, não um arquivo.',
   file_too_large: 'Arquivo grande demais para mostrar (acima de 1 MB).',
   binary_file: 'Arquivo binário (imagem, fonte, executável…): não dá para mostrar como texto.',
+  unsupported_image_type: 'Tipo de imagem não suportado (só png, jpg, gif e webp).',
   not_a_git_repository: 'A pasta não é um repositório git: sem marcação de mudança nem diff.',
   git_failed: 'O git falhou ao responder.',
   connection_lost: 'A conexão com o Specula caiu. Tentando de novo…',
