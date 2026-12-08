@@ -23,7 +23,11 @@ function directory(path: string, children: TreeNode[]): DirectoryNode {
 }
 
 function tree(children: TreeNode[]): FileTree {
-  return { root: directory('', children), gitAvailable: true }
+  return {
+    folder: { name: 'exemplo', path: '/projetos/exemplo' },
+    root: directory('', children),
+    gitAvailable: true,
+  }
 }
 
 describe('effectiveTheme', () => {

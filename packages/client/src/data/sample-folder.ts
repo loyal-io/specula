@@ -6,6 +6,7 @@ import type { SpeculaSeed } from './memory-specula-api.ts'
  */
 export const SAMPLE_FOLDER: SpeculaSeed = {
   tree: {
+    folder: { name: 'exemplo', path: '/projetos/exemplo' },
     gitAvailable: true,
     root: {
       kind: 'directory',
@@ -31,7 +32,7 @@ export const SAMPLE_FOLDER: SpeculaSeed = {
     semver: '0.1.0-dev.5+abc1234',
   },
   state: {
-    global: { theme: 'system', fontSize: 13 },
+    global: { theme: 'system', fontSize: 13, markdownMode: 'rendered' },
     folder: { expanded: [], lastFile: null },
   },
 }

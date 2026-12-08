@@ -6,12 +6,12 @@ import type { StateStore } from './state-store.ts'
 export type OpenStateStore = (root: string, now?: () => number) => StateStore
 
 const VIEW: ViewState = {
-  global: { theme: 'dark', fontSize: 15 },
+  global: { theme: 'dark', fontSize: 15, markdownMode: 'source' },
   folder: { expanded: ['src', 'src/lib'], lastFile: 'src/app.ts' },
 }
 
 const DEFAULT_VIEW: ViewState = {
-  global: { theme: 'system', fontSize: 13 },
+  global: { theme: 'system', fontSize: 13, markdownMode: 'rendered' },
   folder: { expanded: [], lastFile: null },
 }
 
@@ -35,12 +35,14 @@ export function runStateStoreContract(name: string, create: () => Promise<OpenSt
       const b = open('C:\\projetos\\b')
       await a.write(VIEW)
       await b.write({
-        global: { theme: 'light', fontSize: 12 },
+        global: { theme: 'light', fontSize: 12, markdownMode: 'rendered' },
         folder: { expanded: ['docs'], lastFile: null },
       })
 
+      // `markdownMode` também vale para todas: o de `b` (gravado por último) vale em `a`.
+      // Pegaria: markdownMode guardado por pasta, fazendo a escolha "sumir" ao trocar de pasta.
       expect(await a.read()).toEqual({
-        global: { theme: 'light', fontSize: 12 },
+        global: { theme: 'light', fontSize: 12, markdownMode: 'rendered' },
         folder: VIEW.folder,
       })
       expect((await b.read()).folder).toEqual({ expanded: ['docs'], lastFile: null })

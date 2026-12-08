@@ -6,7 +6,7 @@ import type { SpeculaApi } from '#data/specula-api.ts'
 import { useViewState } from './use-view-state.ts'
 
 const SAVED: ViewState = {
-  global: { theme: 'dark', fontSize: 15 },
+  global: { theme: 'dark', fontSize: 15, markdownMode: 'source' },
   folder: { expanded: ['src'], lastFile: 'src/app.ts' },
 }
 
@@ -21,7 +21,11 @@ function darker(view: ViewState): ViewState {
 describe('useViewState', () => {
   test('começa no padrão e, ao carregar, fica com o que estava guardado', async () => {
     const store = useViewState(apiWith(SAVED))
-    expect(store.view.value.global).toEqual({ theme: 'system', fontSize: 13 })
+    expect(store.view.value.global).toEqual({
+      theme: 'system',
+      fontSize: 13,
+      markdownMode: 'rendered',
+    })
     expect(store.loaded.value).toBe(false)
 
     await store.load()

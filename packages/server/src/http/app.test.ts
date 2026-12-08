@@ -1,3 +1,4 @@
+import path from 'node:path'
 import { parseErrorBody } from '@specula/shared'
 import { testClient } from 'hono/testing'
 import { describe, expect, test } from 'vitest'
@@ -7,14 +8,18 @@ import { createMemoryStateFile, createMemoryStateStore } from '#data/memory-stat
 import { createMemoryVersionSource } from '#data/memory-version-source.ts'
 import { createApp } from './app.ts'
 
-const app = createApp({
-  files: createMemoryFileSource(CONTRACT_FILES),
-  state: createMemoryStateStore(createMemoryStateFile(), 'C:\\projeto'),
-  versions: createMemoryVersionSource({
-    version: '0.4.0',
-    git: { commits: 7, tags: { 'v0.4.0': 2 }, dirty: true },
-  }),
-})
+function buildApp() {
+  return createApp({
+    files: createMemoryFileSource(CONTRACT_FILES),
+    state: createMemoryStateStore(createMemoryStateFile(), 'C:\\projeto'),
+    versions: createMemoryVersionSource({
+      version: '0.4.0',
+      git: { commits: 7, tags: { 'v0.4.0': 2 }, dirty: true },
+    }),
+  })
+}
+
+const app = buildApp()
 // Cliente tipado, igual ao que o client vai usar: se uma rota mudar, o type-check acusa aqui.
 const client = testClient(app)
 
@@ -32,6 +37,11 @@ describe('GET /api/files/tree', () => {
     expect(response.status).toBe(200)
     const tree = await response.json()
     expect(tree.gitAvailable).toBe(false)
+    // Pegaria: a tela abrir sem nome/caminho da pasta, porque a rota esqueceu o `folder`.
+    expect(path.isAbsolute(tree.folder.path)).toBe(true)
+    expect(tree.folder.name).not.toBe('')
+    expect(path.basename(tree.folder.path)).toBe(tree.folder.name)
+    expect(tree.root.name).toBe('')
     expect(tree.root.children.map((node) => node.name)).toEqual([
       'docs',
       'packages',
@@ -56,7 +66,7 @@ describe('GET /api/app/version', () => {
 
 describe('/api/state', () => {
   const view = {
-    global: { theme: 'dark', fontSize: 14 },
+    global: { theme: 'dark', fontSize: 14, markdownMode: 'source' },
     folder: { expanded: ['src'], lastFile: 'src/app.ts' },
   } as const
 
@@ -70,6 +80,12 @@ describe('/api/state', () => {
     expect(await response.json()).toEqual(view)
   })
 
+  // Pegaria: pasta nova abrir com markdownMode ausente (a tela receberia `undefined`).
+  test('pasta nova começa com markdownMode rendered', async () => {
+    const response = await testClient(buildApp()).api.state.$get()
+    expect((await response.json()).global.markdownMode).toBe('rendered')
+  })
+
   function put(body: string, headers: Record<string, string> = {}) {
     return app.request('http://127.0.0.1:4317/api/state', {
       method: 'PUT',
@@ -81,6 +97,13 @@ describe('/api/state', () => {
   test.each([
     ['formato errado', JSON.stringify({ global: view.global }), 400, 'invalid_request'],
     ['não é JSON', '{ quebrado', 400, 'invalid_request'],
+    // Pegaria: valor inválido gravado no arquivo de estado.
+    [
+      'markdownMode inválido',
+      JSON.stringify({ ...view, global: { ...view.global, markdownMode: 'xyz' } }),
+      400,
+      'invalid_request',
+    ],
     [
       'caminho com ../',
       JSON.stringify({ ...view, folder: { expanded: ['../fora'], lastFile: null } }),

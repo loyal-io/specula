@@ -1,3 +1,4 @@
+import path from 'node:path'
 import { AppError, MAX_FILE_BYTES } from '@specula/shared'
 import { describe, expect, test } from 'vitest'
 import type { FileSource } from './file-source.ts'
@@ -46,6 +47,14 @@ export function runFileSourceContract(name: string, create: () => Promise<FileSo
           'file:src/lib/util.ts',
         ].sort(),
       )
+    })
+
+    // Pegaria: rodapé da tela sem nome, ou com caminho relativo, vindo de uma fonte de arquivos.
+    test('a pasta tem nome e caminho absoluto, e o nome é o último trecho do caminho', async () => {
+      const { folder } = await create()
+      expect(path.isAbsolute(folder.path)).toBe(true)
+      expect(folder.name).not.toBe('')
+      expect(path.basename(folder.path)).toBe(folder.name)
     })
 
     test('lê arquivo de texto', async () => {

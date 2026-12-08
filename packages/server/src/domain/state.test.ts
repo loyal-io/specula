@@ -12,13 +12,32 @@ import {
 } from './state.ts'
 
 const VIEW: ViewState = {
-  global: { theme: 'dark', fontSize: 14 },
+  global: { theme: 'dark', fontSize: 14, markdownMode: 'source' },
   folder: { expanded: ['src', 'src/lib'], lastFile: 'src/app.ts' },
 }
 
 describe('parseViewState', () => {
   test('aceita o formato certo', () => {
     expect(parseViewState(VIEW)).toEqual(VIEW)
+  })
+
+  // Pegaria: "Renderizado/Código" gravado com valor que o resto do app não entende.
+  test.each(['rendered', 'source'] as const)('aceita markdownMode %s', (markdownMode) => {
+    const view = { ...VIEW, global: { ...VIEW.global, markdownMode } }
+    expect(parseViewState(view)?.global.markdownMode).toBe(markdownMode)
+  })
+
+  test.each([
+    ['texto inventado', 'markdown'],
+    ['vazio', ''],
+    ['maiúscula', 'Rendered'],
+    ['número', 1],
+    ['nulo', null],
+    ['booleano', true],
+  ])('recusa markdownMode: %s', (_name, markdownMode) => {
+    // Pegaria: valor inválido ser aceito (ou trocado em silêncio pelo padrão) e ir parar no arquivo.
+    const view = { ...VIEW, global: { ...VIEW.global, markdownMode } }
+    expect(parseViewState(view)).toBeNull()
   })
 
   test('tira pastas repetidas', () => {
@@ -62,6 +81,31 @@ describe('parseStoredState', () => {
     )
   })
 
+  // Pegaria: usuário de versão anterior perder tema, fonte e pastas ao atualizar, porque o campo
+  // novo não existe no arquivo dele (mesmo `format: 1`).
+  test('arquivo antigo, sem markdownMode, continua válido e assume rendered', () => {
+    const stored = parseStoredState({
+      format: 1,
+      global: { theme: 'dark', fontSize: 16 },
+      folders: { boa: { expanded: ['src'], lastFile: 'src/app.ts', usedAt: 9 } },
+    })
+    expect(stored.global).toEqual({ theme: 'dark', fontSize: 16, markdownMode: 'rendered' })
+    expect(stored.folders).toEqual({
+      boa: { expanded: ['src'], lastFile: 'src/app.ts', usedAt: 9 },
+    })
+  })
+
+  // Pegaria: valor inválido no arquivo derrubar o app ou ser repassado à tela.
+  test('markdownMode inválido no arquivo: o geral volta ao padrão e as pastas ficam', () => {
+    const stored = parseStoredState({
+      format: 1,
+      global: { theme: 'dark', fontSize: 16, markdownMode: 'xyz' },
+      folders: { boa: { expanded: ['src'], lastFile: null, usedAt: 1 } },
+    })
+    expect(stored.global).toEqual(emptyStoredState().global)
+    expect(Object.keys(stored.folders)).toEqual(['boa'])
+  })
+
   test('pasta estragada sai sozinha; geral estragado volta ao padrão', () => {
     const stored = parseStoredState({
       format: 1,
@@ -80,7 +124,7 @@ describe('parseStoredState', () => {
 describe('viewOf e withView', () => {
   test('pasta nova vê o padrão', () => {
     expect(viewOf(emptyStoredState(), 'c:\\a')).toEqual({
-      global: { theme: 'system', fontSize: 13 },
+      global: { theme: 'system', fontSize: 13, markdownMode: 'rendered' },
       folder: { expanded: [], lastFile: null },
     })
   })
@@ -99,6 +143,14 @@ describe('viewOf e withView', () => {
     expect(Object.keys(stored.folders)).toHaveLength(MAX_FOLDERS)
     expect(stored.folders['p0']).toBeUndefined()
     expect(stored.folders[`p${String(MAX_FOLDERS)}`]).toBeDefined()
+  })
+
+  // Pegaria: markdownMode ser guardado por pasta (ou perdido ao gravar), em vez de valer para todas.
+  test('markdownMode vale para todas as pastas', () => {
+    const source: ViewState = { ...VIEW, global: { ...VIEW.global, markdownMode: 'source' } }
+    const stored = withView(emptyStoredState(), 'a', source, 1)
+    expect(viewOf(stored, 'a').global.markdownMode).toBe('source')
+    expect(viewOf(stored, 'outra-pasta').global.markdownMode).toBe('source')
   })
 
   test('a tela não consegue mexer no que guardou (cópias)', () => {

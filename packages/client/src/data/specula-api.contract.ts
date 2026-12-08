@@ -5,7 +5,7 @@ import { SAMPLE_FOLDER } from './sample-folder.ts'
 import type { SpeculaApi } from './specula-api.ts'
 
 const VIEW: ViewState = {
-  global: { theme: 'dark', fontSize: 15 },
+  global: { theme: 'dark', fontSize: 15, markdownMode: 'source' },
   folder: { expanded: ['src'], lastFile: 'src/app.ts' },
 }
 

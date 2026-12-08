@@ -40,6 +40,20 @@ runFileSourceContract('disco', async () => {
   return createDiskFileSource(root)
 })
 
+describe('FileSource (disco): pasta escolhida', () => {
+  // Pegaria: nome ou caminho da pasta vindo de outro lugar que não a pasta que foi aberta.
+  test('folder tem o último trecho como nome e o caminho absoluto dado', async () => {
+    const root = await makeTemporaryDir()
+    expect(createDiskFileSource(root).folder).toEqual({ name: path.basename(root), path: root })
+  })
+
+  // Pegaria: nome vazio (rodapé em branco) ao abrir a raiz do disco (`C:\\` ou `/`).
+  test('na raiz do disco, o nome é o próprio caminho', () => {
+    const diskRoot = path.parse(tmpdir()).root
+    expect(createDiskFileSource(diskRoot).folder).toEqual({ name: diskRoot, path: diskRoot })
+  })
+})
+
 describe('FileSource (disco): links', () => {
   // Junção do Windows (ou link de pasta no Linux/Mac) dentro da pasta, apontando para fora.
   async function rootWithLinkOutside() {

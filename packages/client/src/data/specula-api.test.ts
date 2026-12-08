@@ -42,7 +42,7 @@ describe('SpeculaApi (HTTP): casos só da rede', () => {
       },
     })
     const view: ViewState = {
-      global: { theme: 'light', fontSize: 14 },
+      global: { theme: 'light', fontSize: 14, markdownMode: 'source' },
       folder: { expanded: ['src'], lastFile: null },
     }
     await api.writeState(view)
