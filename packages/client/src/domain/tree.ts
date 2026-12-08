@@ -18,3 +18,13 @@ export function findNode(node: TreeNode, path: string): TreeNode | null {
 export function hasFile(node: TreeNode, path: string): boolean {
   return findNode(node, path)?.kind === 'file'
 }
+
+/**
+ * As pastas que contêm o caminho, da mais externa para a mais interna, sem a raiz e sem o próprio
+ * caminho: `src/lib/a.ts` dá `['src', 'src/lib']`. Serve para abrir as pastas de um arquivo aberto por link.
+ */
+export function ancestorsOf(path: string): string[] {
+  const parts = path.split('/')
+  parts.pop()
+  return parts.map((_, index) => parts.slice(0, index + 1).join('/'))
+}
