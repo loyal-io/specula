@@ -1,0 +1,122 @@
+<script setup lang="ts">
+import { File, FileCode, FileJson, FileText, Folder, FolderOpen } from '@lucide/vue'
+import { TreeItem, TreeRoot } from 'reka-ui'
+import { computed, type Component } from 'vue'
+import type { FileTree, TreeNode } from '@specula/shared'
+import { iconFor, type FileIconName } from '#domain/file-icon.ts'
+import { findNode } from '#domain/tree.ts'
+
+// Árvore de pastas (spec 001, "Estrutura da tela", subpasso 5.5). O comportamento e a acessibilidade
+// (role=tree, aria-expanded, setas, Home/End) vêm do `Tree` do Reka UI; aqui só entram o visual e
+// a ligação com os dados. A largura (260 px, fixa) é de quem põe o componente na janela (App.vue).
+
+const props = defineProps<{
+  /** A árvore carregada, ou `null` enquanto não chegou. */
+  tree: FileTree | null
+  /** `true` enquanto a árvore está sendo lida (mostra o esqueleto se ainda não há árvore). */
+  loading: boolean
+  /** Caminho do arquivo aberto (marcado na árvore), ou `null`. */
+  selected: string | null
+}>()
+
+/** Pastas abertas (caminhos). Quem guarda é o `useFileTree`; aqui só se mostra e se pede a troca. */
+const expanded = defineModel<string[]>('expanded', { required: true })
+
+const emit = defineEmits<{
+  /** Um arquivo foi escolhido (clique ou Enter). Pasta nunca emite: ela só abre e fecha. */
+  select: [path: string]
+}>()
+
+const ICONS: Record<FileIconName, Component> = {
+  folder: Folder,
+  'folder-open': FolderOpen,
+  file: File,
+  text: FileText,
+  code: FileCode,
+  data: FileJson,
+}
+
+/** Larguras (classes) das barras do esqueleto: só para parecer uma árvore, sem texto. */
+const SKELETON_WIDTHS = ['w-24', 'w-40', 'w-32', 'w-36', 'w-28', 'w-20']
+
+const items = computed(() => props.tree?.root.children ?? [])
+const isEmpty = computed(() => props.tree !== null && items.value.length === 0)
+const selectedNode = computed(() => {
+  if (props.tree === null || props.selected === null) return undefined
+  return findNode(props.tree.root, props.selected) ?? undefined
+})
+
+/** Sem arquivo aberto, a prop some (com `exactOptionalPropertyTypes`, `undefined` não é aceito). */
+const selection = computed(() =>
+  selectedNode.value === undefined ? {} : { modelValue: selectedNode.value },
+)
+
+function getKey(node: TreeNode): string {
+  return node.path
+}
+
+/** Reka UI: `undefined` (e não lista vazia) para quem não tem filhos. Pasta vazia continua pasta. */
+function getChildren(node: TreeNode): TreeNode[] | undefined {
+  return node.kind === 'directory' ? node.children : undefined
+}
+
+function onSelect(node: TreeNode): void {
+  if (node.kind === 'file') emit('select', node.path)
+}
+
+/** Recuo por nível: 12 px por nível, mais 8 px de margem. */
+function indent(level: number): string {
+  return `${((level - 1) * 12 + 8).toString()}px`
+}
+</script>
+
+<template>
+  <div class="flex h-full flex-col overflow-y-auto bg-surface">
+    <div
+      v-if="tree"
+      class="truncate border-b border-border px-3 py-2 text-sm font-semibold text-fg"
+    >
+      {{ tree.folder.name }}
+    </div>
+
+    <div v-if="tree === null && loading" aria-busy="true" class="flex flex-col gap-2 p-3">
+      <div
+        v-for="(width, index) in SKELETON_WIDTHS"
+        :key="index"
+        aria-hidden="true"
+        class="h-4 rounded-sm bg-hover"
+        :class="width"
+      />
+    </div>
+
+    <p v-else-if="isEmpty" class="px-3 py-2 text-sm text-muted">Pasta vazia</p>
+
+    <TreeRoot
+      v-else-if="tree"
+      v-slot="{ flattenItems }"
+      v-model:expanded="expanded"
+      :items="items"
+      :get-key="getKey"
+      :get-children="getChildren"
+      v-bind="selection"
+      aria-label="Arquivos da pasta"
+      class="py-1"
+    >
+      <TreeItem
+        v-for="item in flattenItems"
+        :key="item._id"
+        v-slot="{ isExpanded }"
+        v-bind="item.bind"
+        class="flex w-full cursor-pointer items-center gap-1.5 py-1 pr-2 text-sm text-fg select-none hover:bg-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent data-[selected]:bg-selected"
+        :style="{ paddingLeft: indent(item.level) }"
+        @select="onSelect(item.value)"
+      >
+        <component
+          :is="ICONS[iconFor(item.value, isExpanded)]"
+          class="size-4 shrink-0 text-muted"
+        />
+        <span class="truncate">{{ item.value.name }}</span>
+      </TreeItem>
+    </TreeRoot>
+  </div>
+</template>
