@@ -10,6 +10,8 @@ export default defineConfig({
       { test: { name: 'shared', root: 'packages/shared', environment: 'node' } },
       { test: { name: 'server', root: 'packages/server', environment: 'node' } },
       {
+        // Reaproveita o config da tela (plugin do Vue), para os testes importarem arquivos `.vue`.
+        extends: './packages/client/vite.config.ts',
         test: {
           name: 'client',
           root: 'packages/client',
