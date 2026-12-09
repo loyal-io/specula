@@ -16,6 +16,7 @@ const ERROR_MESSAGES = {
   not_a_git_repository: 'A pasta não é um repositório git: sem marcação de mudança nem diff.',
   git_failed: 'O git falhou ao responder.',
   connection_lost: 'A conexão com o Specula caiu. Tentando de novo…',
+  watch_failed: 'O Specula não consegue acompanhar a pasta ao vivo agora.',
   unknown: 'Algo deu errado.',
 } as const satisfies Record<string, string>
 

@@ -23,6 +23,7 @@ const ALL_CODES = [
   'not_a_git_repository',
   'git_failed',
   'connection_lost',
+  'watch_failed',
   'unknown',
 ] as const satisfies readonly ErrorCode[]
 

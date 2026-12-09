@@ -10,11 +10,17 @@ export {
   type ErrorBody,
   type ErrorCode,
 } from './errors/app-error.ts'
+export { parseLiveEvent } from './events/live-event.ts'
 export {
   CHANGES_EVENT,
+  FAILURE_EVENT,
+  READY_EVENT,
+  RESYNC_EVENT,
   type ChangeBatch,
   type ChangeKind,
   type FileChange,
+  type LiveEvent,
+  type LiveEventName,
 } from './events/types.ts'
 export { MAX_IMAGE_BYTES, imageMimeType } from './files/images.ts'
 export {

@@ -6,6 +6,10 @@
   "exports": {
     ".": "./src/index.ts"
   },
+  "imports": {
+    "#errors/*": "./src/errors/*",
+    "#files/*": "./src/files/*"
+  },
   "scripts": {
     "type-check": "tsc --noEmit"
   },
