@@ -1,3 +1,4 @@
+// Textos de arquivo grande e binário: os de docs/ux/tela-leitor.md (seção 3). Fonte única.
 // Erros com código, iguais no server e no client. O server manda só o código; a tela mostra a
 // mensagem pelo código (`getErrorMessage`). Código novo: chave e mensagem aqui + caso no teste.
 
@@ -8,8 +9,9 @@ const ERROR_MESSAGES = {
   path_outside_root: 'Esse caminho fica fora da pasta escolhida.',
   not_found: 'Esse arquivo ou pasta não existe mais.',
   not_a_file: 'Esse caminho é uma pasta, não um arquivo.',
-  file_too_large: 'Arquivo grande demais para mostrar (acima de 1 MB).',
-  binary_file: 'Arquivo binário (imagem, fonte, executável…): não dá para mostrar como texto.',
+  file_too_large:
+    'Arquivo grande demais para abrir (mais de 1 MB). O Specula não abre arquivos desse tamanho.',
+  binary_file: 'Arquivo binário. O Specula só mostra texto.',
   unsupported_image_type: 'Tipo de imagem não suportado (só png, jpg, gif e webp).',
   not_a_git_repository: 'A pasta não é um repositório git: sem marcação de mudança nem diff.',
   git_failed: 'O git falhou ao responder.',

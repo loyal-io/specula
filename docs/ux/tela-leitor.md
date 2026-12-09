@@ -83,16 +83,16 @@ Público: devs que usam IA, em máquina limitada. Tela leve, sem enfeite, sem an
 
 Os códigos e o texto final ficam no `app-error.ts`; aqui só a redação proposta.
 
-| Caso                         | Mensagem                                                                 |
-| ---------------------------- | ------------------------------------------------------------------------ |
-| Arquivo grande               | "Arquivo maior que 1 MB. Abra-o em outro editor."                        |
-| Binário                      | "Este arquivo não é texto. O Specula só mostra texto."                   |
-| Fora da pasta                | "Caminho fora da pasta aberta. Escolha um arquivo pela árvore."          |
-| Sem permissão de leitura     | "Não foi possível ler este arquivo. Verifique as permissões no Windows." |
-| Arquivo não existe mais      | "Este arquivo não existe mais. Escolha outro na árvore."                 |
-| Imagem de tipo não suportado | "Tipo de imagem não suportado. Use png, jpg, gif ou webp."               |
-| Server indisponível          | "Conexão com o Specula perdida. Feche e abra a janela de novo."          |
-| Link fora da pasta           | "Link para fora da pasta aberta. O Specula não o abre."                  |
+| Caso                         | Mensagem                                                                                      |
+| ---------------------------- | --------------------------------------------------------------------------------------------- |
+| Arquivo grande               | "Arquivo grande demais para abrir (mais de 1 MB). O Specula não abre arquivos desse tamanho." |
+| Binário                      | "Arquivo binário. O Specula só mostra texto."                                                 |
+| Fora da pasta                | "Caminho fora da pasta aberta. Escolha um arquivo pela árvore."                               |
+| Sem permissão de leitura     | "Não foi possível ler este arquivo. Verifique as permissões no Windows."                      |
+| Arquivo não existe mais      | "Este arquivo não existe mais. Escolha outro na árvore."                                      |
+| Imagem de tipo não suportado | "Tipo de imagem não suportado. Use png, jpg, gif ou webp."                                    |
+| Server indisponível          | "Conexão com o Specula perdida. Feche e abra a janela de novo."                               |
+| Link fora da pasta           | "Link para fora da pasta aberta. O Specula não o abre."                                       |
 
 ## 7. Decisões para o software-architect / mantenedor
 

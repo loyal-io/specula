@@ -4,8 +4,8 @@ import { computed } from 'vue'
 import type { NoticeReason } from '#domain/reader.ts'
 
 // Aviso no lugar do conteúdo (spec 001, subpasso 5.6): nenhum arquivo, arquivo vazio, grande demais,
-// binário ou erro ao ler. Os textos de "grande" e "binário" são os do desenho de UX (e não os do
-// `app-error.ts`): imagem aberta pela árvore usa o aviso de binário, sem prometer suporte futuro.
+// binário ou erro ao ler. Os textos de "grande" e "binário" vêm do `errorMessageFor` (fonte única,
+// igual ao desenho de UX); só "nenhum" e "vazio" não são erros e ficam aqui.
 
 type NoticeKind = 'none' | 'empty' | NoticeReason
 
@@ -15,17 +15,21 @@ const props = defineProps<{
   code?: ErrorCode
 }>()
 
-const TEXTS: Record<Exclude<NoticeKind, 'error'>, string> = {
+const TEXTS = {
   none: 'Escolha um arquivo na árvore',
   empty: 'Este arquivo está vazio.',
-  'too-large':
-    'Arquivo grande demais para abrir (mais de 1 MB). O Specula não abre arquivos desse tamanho.',
-  binary: 'Arquivo binário. O Specula só mostra texto.',
+} as const
+
+const NOTICE_CODES: Record<NoticeReason, ErrorCode | undefined> = {
+  'too-large': 'file_too_large',
+  binary: 'binary_file',
+  error: undefined,
 }
 
-const text = computed(() =>
-  props.kind === 'error' ? errorMessageFor(props.code ?? 'unknown') : TEXTS[props.kind],
-)
+const text = computed(() => {
+  if (props.kind === 'none' || props.kind === 'empty') return TEXTS[props.kind]
+  return errorMessageFor(NOTICE_CODES[props.kind] ?? props.code ?? 'unknown')
+})
 </script>
 
 <template>
