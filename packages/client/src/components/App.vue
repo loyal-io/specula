@@ -1,4 +1,166 @@
-<!-- Página provisória: os componentes de verdade entram depois do tema. -->
+<script setup lang="ts">
+import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
+import { useAppInfo } from '#composables/use-app-info.ts'
+import { useFileTree } from '#composables/use-file-tree.ts'
+import { useFontSize } from '#composables/use-font-size.ts'
+import { useImageUrl } from '#composables/use-image-url.ts'
+import { useMarkdownMode } from '#composables/use-markdown-mode.ts'
+import { useOpenFile } from '#composables/use-open-file.ts'
+import { useTheme } from '#composables/use-theme.ts'
+import { useViewState } from '#composables/use-view-state.ts'
+import { readerView } from '#domain/reader.ts'
+import { initialFile } from '#domain/view.ts'
+import CodeView from './CodeView.vue'
+import FileBar from './FileBar.vue'
+import FileNotice from './FileNotice.vue'
+import FileTree from './FileTree.vue'
+import MarkdownView from './MarkdownView.vue'
+import StatusBar from './StatusBar.vue'
+
+// Só monta e liga (spec 001, "Estrutura da tela"): as regras moram nos composables e em `domain`.
+// A janela: árvore fixa de 260 px à esquerda; à direita, a barra do arquivo, o conteúdo e, embaixo
+// de tudo, o rodapé.
+
+// O contrato da API (`SpeculaApi`) vem dos composables: componente não importa `data/` direto.
+type SpeculaApi = Parameters<typeof useViewState>[0]
+
+const props = defineProps<{ api: SpeculaApi }>()
+
+const store = useViewState(props.api)
+const { choice: themeChoice, cycle: cycleTheme } = useTheme(store)
+const { fontSize } = useFontSize(store)
+const { mode: markdownMode, select: selectMarkdownMode } = useMarkdownMode(store)
+const {
+  tree,
+  loading: treeLoading,
+  expanded: openFolders,
+  load: loadTree,
+  setExpanded,
+  reveal,
+} = useFileTree(props.api, store)
+const { version, load: loadVersion } = useAppInfo(props.api)
+const { path, file, error, slow, open } = useOpenFile(props.api, store)
+
+const imageUrl = useImageUrl()
+
+const view = computed(() =>
+  readerView({ file: file.value, error: error.value, mode: markdownMode.value }),
+)
+// `useFileTree` entrega a lista como somente leitura; o componente da árvore quer uma lista comum.
+const expandedFolders = computed(() => [...openFolders.value])
+
+// Enquanto o estado, a árvore e o arquivo inicial não chegaram, o conteúdo fica em branco (sem
+// piscar "Escolha um arquivo na árvore" antes de o README abrir).
+const ready = ref(false)
+
+onMounted(async () => {
+  // O estado vem primeiro: ele diz qual foi o último arquivo e quais pastas estavam abertas.
+  await store.load()
+  await Promise.all([loadTree(), loadVersion()])
+  if (tree.value !== null) {
+    const target = initialFile(tree.value, store.view.value.folder.lastFile)
+    if (target !== null) {
+      await reveal(target)
+      await open(target)
+    }
+  }
+  ready.value = true
+})
+
+function onSelectFile(target: string): void {
+  void open(target)
+}
+
+// Rolagem (spec 001, decisão 7): volta ao topo quando muda o arquivo mostrado ou o modo
+// Renderizado/Código, e só então. Ler de novo o mesmo arquivo (passo 7) não mexe na posição.
+const scroller = useTemplateRef<HTMLElement>('scroller')
+const scrollKey = computed(() => {
+  const current = view.value
+  return current.kind === 'markdown' || current.kind === 'code'
+    ? `${current.kind}:${current.path}`
+    : current.kind
+})
+watch(
+  scrollKey,
+  () => {
+    const element = scroller.value
+    if (element === null) return
+    element.scrollTop = 0
+    element.scrollLeft = 0
+  },
+  { flush: 'post' },
+)
+
+/** Rola até o título com esse id (já com o prefixo `md-`); id que não existe: não faz nada. */
+function scrollToAnchor(id: string): void {
+  for (const element of scroller.value?.querySelectorAll('[id]') ?? []) {
+    if (element.id === id) {
+      element.scrollIntoView({ block: 'start' })
+      return
+    }
+  }
+}
+
+/** Link relativo do `.md`: abre as pastas do arquivo, abre o arquivo e rola até o título. */
+async function openLink(target: string, anchor: string): Promise<void> {
+  await reveal(target)
+  await open(target)
+  // Depois que o conteúdo novo aparece (e a rolagem ao topo acima já aconteceu).
+  await nextTick()
+  if (anchor !== '') scrollToAnchor(anchor)
+}
+
+function onOpenLink(target: string, anchor: string): void {
+  void openLink(target, anchor)
+}
+</script>
+
 <template>
-  <main class="p-8 font-sans">Specula</main>
+  <div class="flex h-screen flex-col bg-canvas text-fg">
+    <div class="flex min-h-0 flex-1">
+      <aside class="w-65 shrink-0 overflow-hidden border-r border-border">
+        <FileTree
+          :tree="tree"
+          :loading="treeLoading"
+          :selected="path"
+          :expanded="expandedFolders"
+          @update:expanded="setExpanded"
+          @select="onSelectFile"
+        />
+      </aside>
+
+      <div class="flex min-w-0 flex-1 flex-col">
+        <FileBar
+          :path="path"
+          :markdown-mode="markdownMode"
+          :theme-choice="themeChoice"
+          :slow="slow"
+          @select-mode="selectMarkdownMode"
+          @cycle-theme="cycleTheme"
+        />
+        <main
+          ref="scroller"
+          role="region"
+          aria-label="Conteúdo"
+          tabindex="0"
+          class="min-h-0 flex-1 overflow-auto bg-canvas focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+        >
+          <template v-if="ready">
+            <FileNotice v-if="view.kind === 'none' || view.kind === 'empty'" :kind="view.kind" />
+            <FileNotice v-else-if="view.kind === 'notice'" :kind="view.reason" :code="view.code" />
+            <MarkdownView
+              v-else-if="view.kind === 'markdown'"
+              :text="view.text"
+              :path="view.path"
+              :image-url="imageUrl"
+              @open-file="onOpenLink"
+            />
+            <CodeView v-else :text="view.text" :path="view.path" :font-size="fontSize" />
+          </template>
+        </main>
+      </div>
+    </div>
+
+    <StatusBar :folder-path="tree?.folder.path ?? null" :version="version" />
+  </div>
 </template>

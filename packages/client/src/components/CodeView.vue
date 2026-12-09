@@ -28,11 +28,16 @@ const style = computed(() => {
 </script>
 
 <template>
-  <div data-code-view :style="style">
-    <div v-for="(line, index) in lines" :key="index" data-code-line>
+  <div
+    data-code-view
+    class="min-w-max py-3 font-mono leading-normal [tab-size:4] text-fg [font-variant-ligatures:none]"
+    :style="style"
+  >
+    <div v-for="(line, index) in lines" :key="index" data-code-line class="pr-6 whitespace-pre">
       <span
         v-for="(token, tokenIndex) in line.tokens"
         :key="tokenIndex"
+        class="[color:var(--shiki-light,var(--sp-fg))] dark:[color:var(--shiki-dark,var(--sp-fg))]"
         :style="{ '--shiki-light': token.light, '--shiki-dark': token.dark }"
         v-text="token.text"
       />
@@ -41,20 +46,9 @@ const style = computed(() => {
 </template>
 
 <style>
-/* Cores sempre de variável CSS com par light/dark (main.css e os pares do Shiki). */
+/* Só o que o Tailwind não faz: os números de linha (contador CSS em pseudo-elemento). */
 [data-code-view] {
-  min-width: max-content;
-  padding: 0.75rem 0;
-  color: var(--sp-fg);
-  font-family: var(--font-mono);
-  font-variant-ligatures: none;
-  line-height: 1.5;
-  tab-size: 4;
   counter-reset: code-line;
-}
-[data-code-view] [data-code-line] {
-  padding-right: 1.5rem;
-  white-space: pre;
 }
 [data-code-view] [data-code-line]::before {
   display: inline-block;
@@ -65,11 +59,5 @@ const style = computed(() => {
   counter-increment: code-line;
   text-align: right;
   user-select: none;
-}
-[data-code-view] [data-code-line] span {
-  color: var(--shiki-light, var(--sp-fg));
-}
-[data-theme='dark'] [data-code-view] [data-code-line] span {
-  color: var(--shiki-dark, var(--sp-fg));
 }
 </style>
