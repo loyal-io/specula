@@ -372,7 +372,8 @@ Nenhuma dependência nova.
 
 ### Resumo
 
-O server observa a pasta com **um** `fs.watch` recursivo (nativo no Node 24, sem pacote extra),
+O server observa a pasta com `fs.watch` (nativo no Node 24, sem pacote extra): a raiz sem
+recursão e um watcher recursivo por subpasta de 1º nível não ignorada (ver "Watchers"). Ele
 junta os eventos em lotes e avisa a tela por SSE. O aviso diz só **o que mudou** (caminho e tipo);
 a tela decide o que buscar por REST. O server não guarda lista de arquivos nem histórico: o que
 sobra de memória no server é o lote em andamento. Parado, nada roda e nada trafega.
@@ -398,8 +399,10 @@ Já existe `shared/src/events/types.ts` (`ChangeBatch`, `FileChange`, `CHANGES_E
 
 - `FileChange.changedFromCommit` **sai** do contrato por ora: depende do git (passo 8, `0.2.0`) e,
   no passo 7, seria um campo sempre falso. Volta no passo 8, como campo novo.
-- Um `FileChange` por caminho, com o **estado final** no fim do lote (salvamento atômico, que
-  apaga e recria, chega como `modified`, não como dois avisos).
+- Um `FileChange` por caminho, com o **estado final** no fim do lote: nunca dois avisos para o
+  mesmo caminho. Salvamento atômico (grava um temporário e renomeia por cima) chega como
+  `created`, não como `modified`: o server não guarda o que existia, e o Windows só manda `rename`
+  (medido no 7.3). Para a tela dá no mesmo: o arquivo aberto em `created` ou `modified` é relido.
 - Eventos do fluxo (`event:` do SSE), todos com `data:` em JSON de uma linha:
 
 | Evento    | Quando                                                         | `data`                       | A tela faz                                    |
@@ -429,7 +432,7 @@ Regra de dependência igual à de sempre (`domain` → `data` → `http`).
 | `domain` | `change-accumulator.ts`   | acumula caminhos do lote com a dica de tipo, sem timer nem I/O; passou do limite = estouro                                                        |
 | `data`   | `ChangeSource` (contrato) | `subscribe(listener) → cancelar`; mensagens `changes`, `resync`, `failure`                                                                        |
 | `data`   | `memory-change-source.ts` | versão de teste, com `emit()` e contagem de ouvintes                                                                                              |
-| `data`   | `disk-change-source.ts`   | `fs.watch` + relógio + `lstat`; liga no 1º ouvinte e desliga no último                                                                            |
+| `data`   | `disk-change-source.ts`   | watchers (ver "Watchers") + relógio + `lstat`; liga no 1º ouvinte e desliga no último                                                             |
 | `http`   | `events-routes.ts`        | `GET /api/events` com `streamSSE`; manda `ready`, repassa mensagens, cancela ao fechar                                                            |
 
 - O filtro de ignorados é **o mesmo** de `listEntries`: se hoje ele mora em `data`, sobe para
@@ -441,7 +444,10 @@ Regra de dependência igual à de sempre (`domain` → `data` → `http`).
 
 - **Debounce de 100 ms** (como na spec), mas com **espera máxima de 1 s**: sem ela, uma rajada
   contínua (`git checkout`, build, o Claude reescrevendo arquivos) adiaria o aviso para sempre.
-  Resultado: no máximo **1 lote por segundo**.
+- **Intervalo mínimo de 1 s entre lotes** (decisão do mantenedor no 7.3): o debounce sozinho não
+  limita quantos lotes saem (eventos esparsos, com mais de 100 ms entre eles, fecham um lote cada;
+  medido: 13 a 31 `resync` em ~10 s numa rajada). Com o intervalo, sai no máximo **1 lote por
+  segundo**. O 1º lote depois de um período quieto não espera: sai em ~100 ms.
 - **Limite de 500 caminhos distintos por lote.** Passou, o acumulador descarta o lote e o server
   manda um único `resync`. Barato para o server e para a tela, e correto.
 - **Ignorados saem antes de tudo:** o filtro roda no primeiro passo do callback do `fs.watch`, sem
@@ -452,10 +458,35 @@ Regra de dependência igual à de sempre (`domain` → `data` → `http`).
   data da pasta); existe e a dica traz `rename` → `created`; existe e só `change` → `modified`.
   Erro de `lstat` diferente de "não existe" (arquivo travado por outro programa no Windows) →
   `modified`: a tela relê e o erro, se houver, aparece com código.
-- **Estouro do buffer do Windows:** o evento chega sem nome. Hipótese (a **confirmar** no 7.3, não
-  está verificada): o Node entrega `filename` nulo. Qualquer evento sem nome vira `resync`.
+- **Estouro do buffer do Windows:** o evento chega sem nome (`filename` nulo, **confirmado** no 7.3).
+  Qualquer evento sem nome vira `resync`.
 - Sem `setInterval` em lugar nenhum do ao vivo. O lint barra `setInterval` em `server/src` e
   `client/src` (regra no passo 7.2).
+
+### Watchers (medido no 7.3, decisão do mantenedor)
+
+Medido no Windows com Node 24 antes de codar:
+
+| Medida                                                      | Um watcher recursivo na pasta toda | Raiz sem recursão + 1 recursivo por subpasta |
+| ----------------------------------------------------------- | ---------------------------------- | -------------------------------------------- |
+| RAM extra, pasta de 10 000 arquivos                         | ~0,1 MB                            | idem (poucos watchers)                       |
+| Do salvar ao evento                                         | 2,5–4 ms                           | idem                                         |
+| `pnpm install` de 10 000 arquivos em `node_modules` da raiz | ~4 s de CPU de sistema no server   | ~15 ms (a pasta não é observada)             |
+
+O custo de um watcher recursivo é por evento, dentro do próprio watcher, mesmo com o filtro de
+ignorados rodando no 1º passo do callback. Por isso (opção B, aprovada pelo mantenedor):
+
+- A **raiz** é observada **sem recursão**. Cada **subpasta de 1º nível** que não é ignorada nem
+  link/junção tem o seu watcher **recursivo**. `node_modules`, `.git` e as outras ignoradas da raiz
+  nunca são observadas. Ignorados mais fundo (ex.: `packages/x/node_modules`) ainda passam pelo
+  filtro de texto e continuam caros; o intervalo de 1 s limita os avisos.
+- **Pasta de 1º nível criada, apagada ou renomeada:** todo `rename` de um nome da raiz fecha o
+  watcher daquele nome e reabre se ainda for pasta (medido: pasta renomeada continua observada com o
+  nome antigo). Evento sem nome na raiz refaz a lista de subpastas.
+- **Pasta observada que some:** o Windows não emite `error`; o watcher dela entra em laço com o
+  caminho **absoluto** dela como nome (dezenas de milhares por segundo). Na raiz: `failure` e tudo
+  fecha. Numa subpasta: fecha só o watcher dela; o evento da raiz conta o que sumiu.
+- Erro de qualquer watcher: `failure` e tudo fecha. Uma nova inscrição tenta de novo.
 
 ### Reconexão
 
@@ -522,7 +553,7 @@ passarem pela medição.
 | Parado (nada muda)                           | 0 timers, 0 bytes no SSE, CPU ≈ 0                                       | teste com timers falsos (`getTimerCount() === 0`) + medição             |
 | RAM extra do server                          | ≤ 5 MB (RSS) numa pasta de 10 000 arquivos                              | medição no 7.9                                                          |
 | RAM extra da tela                            | ≤ 2 MB                                                                  | medição no 7.9                                                          |
-| Rajada só em ignorados (10 000 eventos)      | 0 avisos; CPU total < 200 ms                                            | teste de estresse (7.3)                                                 |
+| Rajada só em ignorados (10 000 eventos)      | 0 avisos; CPU total < 200 ms (ignorados da raiz; ver "Watchers")        | teste de estresse (7.3)                                                 |
 | Rajada em arquivos reais                     | ≤ 1 lote por segundo; ≤ 500 caminhos por lote; acima disso, 1 `resync`  | teste de unidade + estresse                                             |
 | Pedidos da tela por lote                     | ≤ 1 de árvore e ≤ 1 de arquivo, nunca em paralelo com o mesmo tipo      | teste de composable com API em memória                                  |
 | Do salvar ao ver na tela                     | ≤ 500 ms no caso comum (arquivo pequeno)                                | E2E mede e registra (não falha por tempo)                               |
@@ -598,6 +629,9 @@ limparia sozinha. O passo 8 terá de observar `.git/HEAD` e `.git/index` como ex
 4. **Janela oculta:** juntar os planos e aplicar ao voltar, **de forma gradual** (desempenho e
    velocidade andam juntos).
 5. **Aviso de conexão:** só quando há problema, detalhado só no modo de desenvolvimento.
+6. **Watchers e ritmo dos lotes (7.3):** raiz sem recursão + um watcher recursivo por subpasta de
+   1º nível (opção B, ver "Watchers"); intervalo mínimo de 1 s entre lotes; salvamento atômico
+   chega como `created`.
 
 ## Fase B: instalador (depois)
 
