@@ -88,7 +88,18 @@ const serverBase = [parentFolder, clientPackage, vueAndUi]
 const clientBase = [parentFolder, serverCodeFromClient, nodeBuiltins, honoServer]
 
 export default defineConfig(
-  { name: 'specula/ignores', ignores: ['**/node_modules/', '**/dist/', '**/coverage/'] },
+  {
+    name: 'specula/ignores',
+    // `packages/e2e/fixtures`: pasta de exemplo que os testes E2E abrem; é conteúdo, não código.
+    // `.e2e-output`: o que a última execução gerou (cópias da fixture, evidência).
+    ignores: [
+      '**/node_modules/',
+      '**/dist/',
+      '**/coverage/',
+      'packages/e2e/fixtures/',
+      'packages/e2e/.e2e-output/',
+    ],
+  },
 
   ...tseslint.configs.strictTypeChecked,
   ...pluginVue.configs['flat/recommended'],
@@ -162,6 +173,9 @@ export default defineConfig(
     [...clientBase, layers(['data'], 'Componente usa composables, nunca `data/` direto.')],
   ),
 
+  // E2E: caixa-preta. Fala com o app só pelo navegador e pelo processo do server, então só
+  // conhece o contrato (`@specula/shared`): nunca `server` nem `client`, nem `../`.
+  forbid('e2e', ['packages/e2e/**/*.ts'], [parentFolder, clientPackage, serverPackage]),
   {
     // Classes do Tailwind: só as que existem e sem conflito (`p-2 p-4`). A ordem e as quebras de
     // linha ficam com o Prettier (`prettier-plugin-tailwindcss`), por isso só as de correção.
@@ -212,6 +226,16 @@ export default defineConfig(
         },
       ],
     },
+  },
+
+  {
+    // Exceção de verdade, com o motivo: o auxiliar de teste (subir o server, esperar a linha de
+    // pronto) falha com `Error` e a mensagem inteira, que vai para o relatório do Playwright.
+    // `AppError` com código é regra do código de produto (a tela mostra a mensagem pelo código).
+    // Fica depois de `specula/app-error`: a última config que casa com o arquivo é a que vale.
+    name: 'specula/e2e-errors',
+    files: ['packages/e2e/**/*.ts'],
+    rules: { 'no-restricted-syntax': 'off' },
   },
 
   skipFormatting,

@@ -9,6 +9,9 @@ dist
 *.tsbuildinfo
 coverage
 
+# Testes E2E: evidência (imagens, trace, vídeo, estado de teste). Mostra caminhos da máquina.
+packages/e2e/.e2e-output/
+
 # Logs
 *.log
 
