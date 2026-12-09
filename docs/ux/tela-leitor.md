@@ -108,3 +108,12 @@ Respondidas em 2026-12-08 na spec 001, seção "Estrutura da tela (passo 5)". It
 8. **Ícone por tipo de arquivo** (SVGs próprios): quem desenha o conjunto?
 9. **Largura de leitura do markdown** (~80 caracteres): confirmar.
 10. **Rodapé "● Ao vivo"** antes do passo 7 existir: some até o ao vivo ficar pronto?
+
+## 8. Decisões do CodeView (2026-12-09, ux-designer)
+
+Detalhes que a spec não definia; o `CodeView.vue` do subpasso 5.4 já está de acordo.
+
+1. **Tabulação de 4 espaços** (`tab-size: 4`). Vale para todas as linguagens; sem ajuste por arquivo.
+2. **Só cor do tema**, sem negrito nem itálico. Mantém a leitura limpa e o código leve; contraste AA nos dois temas.
+3. **Quebra de linha final não cria linha vazia.** Um texto que termina em `\n` mostra tantas linhas quanto as que têm conteúdo (sem número "fantasma" no fim).
+4. **Rolagem do conteúdo:** volta ao topo ao mudar o caminho ou o modo (Renderizado/Código); **não** volta ao mudar só o texto (ao vivo, passo 7), para não tirar o leitor do lugar. Ver decisão 7 da seção 7 e o subpasso 5.7 da spec.

@@ -274,7 +274,8 @@ rápido) e mostra "Carregando…" só depois de ~300 ms. É também o ponto onde
 6. `FileBar.vue` (caminho, `MarkdownModeToggle` só em `.md`, `ThemeButton`), `FileNotice.vue`
    (vazio, grande, binário, erro) e `StatusBar.vue` (pasta e versão).
 7. `App.vue` + `main.ts`: liga tudo; arquivo inicial (`initialFile`), links do `.md`, `Ctrl +/−/0`,
-   tema; verificação no navegador em dark e light e com um `.md` de 1 MB.
+   tema; rolar o contêiner do conteúdo ao topo ao mudar o caminho ou o modo, mas não ao mudar só
+   o texto (decisão 7); verificação no navegador em dark e light e com um `.md` de 1 MB.
 
 ## Comando `specula`
 
