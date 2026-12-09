@@ -58,6 +58,16 @@ describe('FileNotice', () => {
     expect(paragraph.text()).not.toContain('undefined')
   })
 
+  test.each<[Kind, ErrorCode]>([
+    ['too-large', 'file_too_large'],
+    ['binary', 'binary_file'],
+  ])('"%s" mostra exatamente a mensagem de errorMessageFor(%s)', (kind, code) => {
+    // Pegaria: o aviso e a mensagem do erro divergirem de novo (dois textos para a mesma situação).
+    expect(notice(kind).text()).toBe(errorMessageFor(code))
+    // E o código que vier junto não troca o texto do tipo.
+    expect(notice(kind, 'not_found').text()).toBe(errorMessageFor(code))
+  })
+
   test('o código é ignorado quando o tipo não é erro', () => {
     // Pegaria: aviso de "grande demais" trocado pela mensagem do erro só porque veio um código junto.
     expect(notice('too-large', 'file_too_large').text()).toBe(TOO_LARGE)
