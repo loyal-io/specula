@@ -38,6 +38,27 @@ describe('imageMimeType', () => {
   })
 })
 
+describe('imageMimeType: caixa das letras da extensão', () => {
+  test.each([
+    ['LOGO.PNG', 'image/png'],
+    ['fotos/Ferias.JPG', 'image/jpeg'],
+    ['fotos/ferias.JpEg', 'image/jpeg'],
+    ['anim.GIF', 'image/gif'],
+    ['capa.WebP', 'image/webp'],
+  ])('%s → %s', (filePath, mimeType) => {
+    // Pegaria: captura de tela "Foto.PNG" (comum no Windows) não aparecer no .md por comparar a extensão sem normalizar.
+    expect(imageMimeType(filePath)).toBe(mimeType)
+  })
+
+  test.each(['vetor.SVG', 'Vetor.Svg', 'vetor.SVGZ', 'app.EXE'])(
+    '%s continua recusado',
+    (filePath) => {
+      // Pegaria: SVG em maiúscula escapando da recusa e sendo servido (pode levar script).
+      expect(imageMimeType(filePath)).toBeNull()
+    },
+  )
+})
+
 describe('MAX_IMAGE_BYTES', () => {
   test('existe um limite positivo (a rota recusa imagem acima dele)', () => {
     // Pegaria: limite 0 ou indefinido, que recusaria toda imagem ou nenhuma.

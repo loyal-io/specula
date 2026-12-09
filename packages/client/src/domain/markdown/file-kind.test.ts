@@ -19,4 +19,20 @@ describe('isMarkdownFile', () => {
     // Pegaria: `.mdx`/`.html` renderizados (podem carregar código), ou "md" no meio do nome.
     expect(isMarkdownFile(filePath)).toBe(false)
   })
+
+  test.each(['README.MD', 'docs/Guia.Md', 'notas.mD'])(
+    '%s (extensão com maiúscula) é Markdown',
+    (filePath) => {
+      // Pegaria: README.MD (comum no Windows) abrindo como código por comparar a extensão sem normalizar.
+      expect(isMarkdownFile(filePath)).toBe(true)
+    },
+  )
+
+  test.each(['pagina.HTML', 'artigo.MDX', 'analise.IPYNB', 'notas.MD.txt', 'pasta.MD/leia'])(
+    '%s (maiúscula) NÃO é Markdown',
+    (filePath) => {
+      // Pegaria: normalizar a caixa de um jeito que passe a renderizar .MDX/.HTML (HTML cru) como Markdown.
+      expect(isMarkdownFile(filePath)).toBe(false)
+    },
+  )
 })

@@ -157,12 +157,15 @@ describe('App: ao abrir', () => {
     expect(content(wrapper).text()).toBe('Escolha um arquivo na árvore')
   })
 
-  test('o conteúdo é uma região nomeada e focável (rola com o teclado)', async () => {
-    // Pegaria: conteúdo fora da ordem de tab ou sem nome para o leitor de tela.
+  test('o conteúdo é o <main> nomeado e focável (rola com o teclado)', async () => {
+    // Pegaria: conteúdo fora da ordem de tab, sem nome para o leitor de tela, ou com `role="region"`
+    // no <main> (esconde o marco "principal" da página).
     const { wrapper } = await openApp()
-    const region = content(wrapper)
-    expect(region.attributes('role')).toBe('region')
-    expect(region.attributes('tabindex')).toBe('0')
+    const main = content(wrapper)
+    expect(main.element.tagName).toBe('MAIN')
+    expect(main.attributes('aria-label')).toBe('Conteúdo')
+    expect(main.attributes('tabindex')).toBe('0')
+    expect(main.attributes('role')).toBeUndefined()
   })
 })
 

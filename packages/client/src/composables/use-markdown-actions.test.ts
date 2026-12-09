@@ -162,6 +162,56 @@ describe('link externo: só mostra e copia', () => {
     expect(button.textContent).not.toBe(failureLabel)
   })
 
+  test('clique duplo em Copiar: o botão sempre volta a "Copiar"', async () => {
+    // Pegaria: o 2º clique guardar "Copiado" como texto original e o botão ficar preso em "Copiado".
+    const { container } = mount(EXTERNAL)
+    const button = find(container, 'button')
+
+    click(button)
+    await vi.advanceTimersByTimeAsync(0)
+    click(button)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(button.textContent).not.toBe('Copiar')
+
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(button.textContent).toBe('Copiar')
+  })
+
+  test('clique novo reinicia a contagem: o temporizador antigo não devolve "Copiar" antes da hora', async () => {
+    // Pegaria: temporizador do 1º clique restaurando o texto no meio do aviso do 2º clique.
+    const { container } = mount(EXTERNAL)
+    const button = find(container, 'button')
+
+    click(button)
+    await vi.advanceTimersByTimeAsync(1000)
+    click(button)
+    await vi.advanceTimersByTimeAsync(0)
+    const feedback = button.textContent
+    expect(feedback).not.toBe('Copiar')
+
+    // Passou da hora do 1º clique (1,5 s), mas não da do 2º: o aviso continua na tela.
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(button.textContent).toBe(feedback)
+
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(button.textContent).toBe('Copiar')
+  })
+
+  test('falha seguida de sucesso: o botão não fica preso em "Não copiou"', async () => {
+    // Pegaria: o texto original ser lido do botão já trocado pelo aviso de falha.
+    writeText.mockRejectedValueOnce(new Error('negado'))
+    const { container } = mount(EXTERNAL)
+    const button = find(container, 'button')
+
+    click(button)
+    await vi.advanceTimersByTimeAsync(0)
+    click(button)
+    await vi.advanceTimersByTimeAsync(0)
+
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(button.textContent).toBe('Copiar')
+  })
+
   test('clicar na URL ou no texto não faz nada (nunca abre o navegador)', () => {
     const { container, openFile } = mount(EXTERNAL)
     const event = click(find(container, '.md-url'))
