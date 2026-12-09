@@ -1,0 +1,12 @@
+{
+  // Testes E2E: rodam no Node (Playwright) e escrevem funções que rodam no navegador (`evaluate`),
+  // por isso os tipos do Node e do DOM.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "lib": ["ES2024", "DOM"],
+    "types": ["node"]
+  },
+  "include": ["src", "tests", "playwright.config.ts", "playwright.evidence.config.ts"]
+}

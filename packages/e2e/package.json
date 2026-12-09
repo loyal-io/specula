@@ -1,0 +1,23 @@
+{
+  "name": "@specula/e2e",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#support/*": "./src/*"
+  },
+  "scripts": {
+    "type-check": "tsc --noEmit",
+    "test": "playwright test",
+    "test:evidence": "playwright test --config=playwright.evidence.config.ts",
+    "trace": "playwright show-trace"
+  },
+  "dependencies": {
+    "@specula/shared": "workspace:*"
+  },
+  "devDependencies": {
+    "@playwright/test": "catalog:",
+    "@types/node": "catalog:",
+    "typescript": "catalog:"
+  }
+}

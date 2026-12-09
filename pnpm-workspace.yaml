@@ -42,6 +42,7 @@ catalog:
   '@shikijs/markdown-it': 4.6.0
   '@shikijs/themes': 4.6.0
   markdown-it: ^15.0.3
+  '@playwright/test': ^1.65.2
 
 # Segurança da cadeia de pacotes (mesmas regras do vuejs/core):
 # versão publicada há menos de 1 dia (1440 min) não entra; pacote que perdeu a assinatura de

@@ -76,3 +76,6 @@ Para atualizar:
   na hora de instalar (respeitando `minimumReleaseAge`). Por quê: poucas dependências, HTML cru
   nunca é interpretado e reaproveita o Shiki que já existe. Alternativas: micromark/unified
   (mais seguro de fábrica, mais pacotes e peso) e `marked` + DOMPurify (o `marked` não sanitiza).
+- **2026-12-09 · `@playwright/test` `^1.65.2` (Apache-2.0), só no `packages/e2e`.** Por quê: E2E
+  no Edge do Windows (`channel: 'msedge'`), sem baixar navegador. Aprovado pelo mantenedor
+  junto com o pacote `packages/e2e` (`docs/e2e.md`).
