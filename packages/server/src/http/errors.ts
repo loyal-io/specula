@@ -15,5 +15,6 @@ export const STATUS_BY_CODE = {
   not_a_git_repository: 409,
   git_failed: 502,
   connection_lost: 503,
+  watch_failed: 503,
   unknown: 500,
 } as const satisfies Record<ErrorCode, ContentfulStatusCode>

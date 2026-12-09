@@ -56,6 +56,19 @@ const honoAll: ForbiddenImport = {
   message: 'O Hono fica só na camada `http`.',
 }
 
+const rawErrorThrow = {
+  selector: "ThrowStatement > NewExpression[callee.name=/Error$/][callee.name!='AppError']",
+  message: 'Erro é `AppError` com código (`@specula/shared`).',
+}
+const setIntervalCall = {
+  selector: "CallExpression[callee.name='setInterval']",
+  message: 'Sem `setInterval`: parado, nada roda. Use `setTimeout` de uso único e cancele.',
+}
+const setIntervalMember = {
+  selector: "CallExpression[callee.property.name='setInterval']",
+  message: 'Sem `setInterval`: parado, nada roda. Use `setTimeout` de uso único e cancele.',
+}
+
 function layers(names: string[], message: string): ForbiddenImport {
   return { regex: `^#(${names.join('|')})/`, message }
 }
@@ -217,14 +230,16 @@ export default defineConfig(
     // Erro que sai do código é sempre `AppError` com código (`@specula/shared`): a tela depende disso.
     name: 'specula/app-error',
     files: [`packages/*/src/${CODE}`],
+    rules: { 'no-restricted-syntax': ['error', rawErrorThrow] },
+  },
+  {
+    // Ao vivo sem `setInterval` (spec 001, passo 7): parado, nada roda e nada trafega. Só
+    // `setTimeout` de uso único, que se cancela. Repete o `throw` porque a regra substitui a
+    // lista inteira da config anterior (a última que casa com o arquivo vale).
+    name: 'specula/no-set-interval',
+    files: [`${server}/${CODE}`, `${client}/${CODE}`],
     rules: {
-      'no-restricted-syntax': [
-        'error',
-        {
-          selector: "ThrowStatement > NewExpression[callee.name=/Error$/][callee.name!='AppError']",
-          message: 'Erro é `AppError` com código (`@specula/shared`).',
-        },
-      ],
+      'no-restricted-syntax': ['error', rawErrorThrow, setIntervalCall, setIntervalMember],
     },
   },
 
