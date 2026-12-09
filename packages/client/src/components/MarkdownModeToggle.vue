@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ToggleGroupItem, ToggleGroupRoot } from 'reka-ui'
-import type { MarkdownMode } from '#composables/use-markdown-mode.ts'
+import type { MarkdownMode } from '@specula/shared'
 
 defineProps<{ mode: MarkdownMode }>()
 
@@ -17,18 +17,18 @@ function onUpdate(value: unknown): void {
     type="single"
     :model-value="mode"
     aria-label="Como mostrar o arquivo Markdown"
-    class="border-border inline-flex overflow-hidden rounded-md border"
+    class="inline-flex overflow-hidden rounded-md border border-border"
     @update:model-value="onUpdate"
   >
     <ToggleGroupItem
       value="rendered"
-      class="text-muted hover:bg-hover data-[state=on]:bg-selected data-[state=on]:text-fg focus-visible:outline-accent cursor-pointer px-2 py-1 text-xs focus-visible:outline-2"
+      class="cursor-pointer px-2 py-1 text-xs text-muted hover:bg-hover focus-visible:outline-2 focus-visible:outline-accent data-[state=on]:bg-selected data-[state=on]:text-fg"
     >
       Renderizado
     </ToggleGroupItem>
     <ToggleGroupItem
       value="source"
-      class="text-muted hover:bg-hover data-[state=on]:bg-selected data-[state=on]:text-fg focus-visible:outline-accent border-border cursor-pointer border-l px-2 py-1 text-xs focus-visible:outline-2"
+      class="cursor-pointer border-l border-border px-2 py-1 text-xs text-muted hover:bg-hover focus-visible:outline-2 focus-visible:outline-accent data-[state=on]:bg-selected data-[state=on]:text-fg"
     >
       Código
     </ToggleGroupItem>

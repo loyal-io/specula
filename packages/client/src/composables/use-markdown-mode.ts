@@ -1,18 +1,19 @@
-import { readonly, ref } from 'vue'
-
-/** Como um `.md` aparece: renderizado (padrão) ou como código cru (spec 001, passo 5b). */
-export type MarkdownMode = 'rendered' | 'source'
+import type { MarkdownMode } from '@specula/shared'
+import { computed } from 'vue'
+import type { ViewStateStore } from './use-view-state.ts'
 
 /**
- * Alternância "Renderizado / Código" da barra do arquivo. Separada de "Inteiro / Mudanças".
- * Por enquanto vive só na tela; guardar a escolha no estado do server depende da spec.
+ * Alternância "Renderizado / Código" da barra do arquivo (spec 001, passo 5b). Separada de
+ * "Inteiro / Mudanças". A escolha vale para todas as pastas e fica no estado do server: este
+ * composable só lê e grava pelo `useViewState`, o dono único do estado.
  */
-export function useMarkdownMode() {
-  const mode = ref<MarkdownMode>('rendered')
+export function useMarkdownMode(store: ViewStateStore) {
+  const mode = computed<MarkdownMode>(() => store.view.value.global.markdownMode)
 
-  function select(next: MarkdownMode): void {
-    mode.value = next
+  function select(next: MarkdownMode): Promise<void> {
+    if (next === mode.value) return Promise.resolve()
+    return store.update((view) => ({ ...view, global: { ...view.global, markdownMode: next } }))
   }
 
-  return { mode: readonly(mode), select }
+  return { mode, select }
 }
