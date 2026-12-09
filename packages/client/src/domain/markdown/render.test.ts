@@ -18,7 +18,17 @@ function render(text: string, filePath = 'README.md'): HTMLElement {
   return root
 }
 
-const ACTIVE_TAGS = new Set(['SCRIPT', 'IFRAME', 'OBJECT', 'EMBED', 'STYLE', 'LINK', 'META', 'FORM', 'SVG'])
+const ACTIVE_TAGS = new Set([
+  'SCRIPT',
+  'IFRAME',
+  'OBJECT',
+  'EMBED',
+  'STYLE',
+  'LINK',
+  'META',
+  'FORM',
+  'SVG',
+])
 const URL_ATTRIBUTES = new Set(['href', 'src', 'action', 'formaction', 'xlink:href'])
 
 /** Tudo que poderia executar algo ou carregar algo de fora; o esperado é a lista vazia. */
@@ -46,10 +56,9 @@ describe('estrutura básica', () => {
     expect(root.querySelector('h1')?.textContent).toBe('A')
     expect(root.querySelector('h2')?.textContent).toBe('B')
     expect(root.querySelector('h3')?.textContent).toBe('C')
-    expect(Array.from(root.querySelectorAll('ul > li')).map((li) => li.textContent.trim())).toEqual([
-      'um',
-      'dois',
-    ])
+    expect(Array.from(root.querySelectorAll('ul > li')).map((li) => li.textContent.trim())).toEqual(
+      ['um', 'dois'],
+    )
     expect(root.querySelectorAll('ol > li')).toHaveLength(2)
   })
 
@@ -89,7 +98,9 @@ describe('títulos e âncoras', () => {
 
   test('o link #âncora aponta para o id que o título realmente recebeu', () => {
     // Pegaria: slug do título e slug do link calculados de formas diferentes (âncora que não rola).
-    const root = render('# Instalação rápida\n\n[ir](#instalação-rápida) [ir2](#instala%C3%A7%C3%A3o-r%C3%A1pida)\n')
+    const root = render(
+      '# Instalação rápida\n\n[ir](#instalação-rápida) [ir2](#instala%C3%A7%C3%A3o-r%C3%A1pida)\n',
+    )
     const id = root.querySelector('h1')?.id ?? ''
     expect(id).not.toBe('')
     for (const link of Array.from(root.querySelectorAll('a'))) {
@@ -123,7 +134,8 @@ describe('tabelas e checklists', () => {
     const divider = `|${'---|'.repeat(15)}`
     const rows = Array.from(
       { length: 300 },
-      (_, r) => `| ${Array.from({ length: 15 }, (_, c) => `r${String(r)}c${String(c)}`).join(' | ')} |`,
+      (_, r) =>
+        `| ${Array.from({ length: 15 }, (_, c) => `r${String(r)}c${String(c)}`).join(' | ')} |`,
     )
     const root = render([header, divider, ...rows].join('\n'))
     expect(root.querySelectorAll('tbody tr')).toHaveLength(300)
@@ -222,7 +234,9 @@ describe('links', () => {
 
   test('aspas e atributos na URL não escapam do atributo', () => {
     // Pegaria: URL com `"` quebrando o atributo e injetando `onmouseover`.
-    const root = render('[x](https://exemplo.com/"onmouseover="alert(1))\n\n<https://exemplo.com/"x>')
+    const root = render(
+      '[x](https://exemplo.com/"onmouseover="alert(1))\n\n<https://exemplo.com/"x>',
+    )
     expect(activeContent(root)).toEqual([])
   })
 

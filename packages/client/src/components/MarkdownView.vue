@@ -18,9 +18,7 @@ const emit = defineEmits<{
 }>()
 
 const renderer = useMarkdownRenderer()
-const html = computed(() =>
-  renderer.render(props.text, props.path, { imageUrl: props.imageUrl }),
-)
+const html = computed(() => renderer.render(props.text, props.path, { imageUrl: props.imageUrl }))
 
 const container = useTemplateRef<HTMLElement>('container')
 const { onClick, onImageError } = useMarkdownActions(container, {

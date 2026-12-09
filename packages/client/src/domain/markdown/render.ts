@@ -151,7 +151,8 @@ function createMarkdown(codeHighlighting: CodeHighlightingPlugin): MarkdownItIns
     const alt = self.renderInlineAsText(token?.children ?? [], options, env)
     const path = localImagePath(String(token?.attrGet('src') ?? ''), context.filePath)
     // Imagem externa, fora da pasta ou de tipo fora da lista: só o texto alternativo.
-    if (path === null) return `<span class="md-image-alt">${escape(alt === '' ? 'imagem' : alt)}</span>`
+    if (path === null)
+      return `<span class="md-image-alt">${escape(alt === '' ? 'imagem' : alt)}</span>`
     return `<img class="md-image" src="${escape(context.imageUrl(path))}" alt="${escape(alt)}" loading="lazy" decoding="async">`
   }
 

@@ -104,7 +104,9 @@ describe('classifyLink', () => {
   })
 
   test('âncora codificada e em maiúsculas chega no mesmo id', () => {
-    expect(classifyLink('#se%C3%A7%C3%A3o', 'README.md')).toEqual(classifyLink('#Seção', 'README.md'))
+    expect(classifyLink('#se%C3%A7%C3%A3o', 'README.md')).toEqual(
+      classifyLink('#Seção', 'README.md'),
+    )
   })
 
   test('"#" sozinho aponta para o topo e âncora malformada não derruba', () => {

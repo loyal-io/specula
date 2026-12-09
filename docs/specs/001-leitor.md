@@ -171,13 +171,13 @@ Combinada com o mantenedor em 2026-12-06. Detalhes visuais (cores, espaçamentos
 
 ### O que o Specula lembra
 
-| O quê                       | Vale para       |
-| --------------------------- | --------------- |
-| tema (sistema/claro/escuro) | todas as pastas |
-| tamanho da fonte            | todas as pastas |
+| O quê                        | Vale para       |
+| ---------------------------- | --------------- |
+| tema (sistema/claro/escuro)  | todas as pastas |
+| tamanho da fonte             | todas as pastas |
 | `.md`: renderizado ou código | todas as pastas |
-| pastas abertas na árvore    | cada pasta      |
-| último arquivo visto        | cada pasta      |
+| pastas abertas na árvore     | cada pasta      |
+| último arquivo visto         | cada pasta      |
 
 - Fica num arquivo do próprio Specula: `%APPDATA%\Specula\state.json`. Não no `localStorage`:
   ele é separado por porta, e a porta de uma pasta muda (4317, 4318…; na fase B, sorteada).
@@ -199,18 +199,18 @@ foram aprovados pelo mantenedor no mesmo dia.
 
 **Decisões sobre o desenho**
 
-| #   | Tema                      | Decisão                                                                                                                                                                                              |
-| --- | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | Inteiro/Mudanças e ponto  | Saem da `0.1.0` (git é o passo 8). Sem botão desabilitado. Texto da spec corrigido acima.                                                                                                            |
-| 2   | Árvore redimensionável    | **Decidido pelo mantenedor (2026-12-08).** Cortada: largura fixa de 260 px, sem recolher. Menos código e menos estado; entra depois se fizer falta.                                                                   |
-| 3   | Atalhos novos             | **Decidido pelo mantenedor (2026-12-08).** Nenhum atalho novo na `0.1.0`: ficam só `Ctrl +`, `Ctrl −`, `Ctrl 0` (da spec) e o teclado da árvore.                                                                       |
-| 4   | Acessibilidade            | Alvo AA (contraste 4,5:1, foco visível, árvore ARIA via Reka UI, `aria-live` na situação).                                                                                                           |
-| 5   | Apagado e sem conexão     | Dependem do ao vivo: ficam no passo 7. No passo 5 só existe o erro ao ler (`not_found` etc.) mostrado como aviso no conteúdo.                                                                        |
-| 6   | Imagem pela árvore        | Mesmo aviso de binário, sem prometer suporte futuro.                                                                                                                                                 |
-| 7   | Rolagem                   | Volta ao topo ao trocar de arquivo e ao alternar Renderizado/Código. Manter a posição entre os dois modos não é confiável (as alturas são diferentes) e custaria estado.                             |
-| 8   | Ícones por tipo           | Sem desenho próprio: `@lucide/vue` (já no catálogo) com poucos ícones escolhidos por extensão (pasta, pasta aberta, arquivo, texto/md, código, dados). Sem dependência nova.                        |
-| 9   | Coluna do markdown        | `max-width: 80ch`, alinhada à esquerda.                                                                                                                                                              |
-| 10  | `● Ao vivo` antes do 7    | Some até o passo 7. O rodapé mostra só a pasta e a versão.                                                                                                                                           |
+| #   | Tema                     | Decisão                                                                                                                                                                      |
+| --- | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Inteiro/Mudanças e ponto | Saem da `0.1.0` (git é o passo 8). Sem botão desabilitado. Texto da spec corrigido acima.                                                                                    |
+| 2   | Árvore redimensionável   | **Decidido pelo mantenedor (2026-12-08).** Cortada: largura fixa de 260 px, sem recolher. Menos código e menos estado; entra depois se fizer falta.                          |
+| 3   | Atalhos novos            | **Decidido pelo mantenedor (2026-12-08).** Nenhum atalho novo na `0.1.0`: ficam só `Ctrl +`, `Ctrl −`, `Ctrl 0` (da spec) e o teclado da árvore.                             |
+| 4   | Acessibilidade           | Alvo AA (contraste 4,5:1, foco visível, árvore ARIA via Reka UI, `aria-live` na situação).                                                                                   |
+| 5   | Apagado e sem conexão    | Dependem do ao vivo: ficam no passo 7. No passo 5 só existe o erro ao ler (`not_found` etc.) mostrado como aviso no conteúdo.                                                |
+| 6   | Imagem pela árvore       | Mesmo aviso de binário, sem prometer suporte futuro.                                                                                                                         |
+| 7   | Rolagem                  | Volta ao topo ao trocar de arquivo e ao alternar Renderizado/Código. Manter a posição entre os dois modos não é confiável (as alturas são diferentes) e custaria estado.     |
+| 8   | Ícones por tipo          | Sem desenho próprio: `@lucide/vue` (já no catálogo) com poucos ícones escolhidos por extensão (pasta, pasta aberta, arquivo, texto/md, código, dados). Sem dependência nova. |
+| 9   | Coluna do markdown       | `max-width: 80ch`, alinhada à esquerda.                                                                                                                                      |
+| 10  | `● Ao vivo` antes do 7   | Some até o passo 7. O rodapé mostra só a pasta e a versão.                                                                                                                   |
 
 **Lacunas do contrato (sem base na spec até aqui, resolvidas abaixo)**
 
@@ -223,13 +223,13 @@ foram aprovados pelo mantenedor no mesmo dia.
 
 **Estado: quem é dono de quê**
 
-| O quê                              | Dono                                                                   | Guardado?                    |
-| ---------------------------------- | ---------------------------------------------------------------------- | ---------------------------- |
-| tema, fonte, `markdownMode`        | `useViewState` (dono único, como hoje)                                 | sim, `GlobalState`           |
-| pastas abertas, último arquivo     | `useViewState` (`FolderState`)                                         | sim, por pasta               |
-| árvore carregada                   | `useFileTree` (novo)                                                   | não (vem do server)          |
-| arquivo aberto: caminho, conteúdo, carregando, erro | `useOpenFile` (novo)                                  | só o caminho (`lastFile`)    |
-| versão do rodapé                   | `useAppInfo` (novo)                                                    | não                          |
+| O quê                                               | Dono                                   | Guardado?                 |
+| --------------------------------------------------- | -------------------------------------- | ------------------------- |
+| tema, fonte, `markdownMode`                         | `useViewState` (dono único, como hoje) | sim, `GlobalState`        |
+| pastas abertas, último arquivo                      | `useViewState` (`FolderState`)         | sim, por pasta            |
+| árvore carregada                                    | `useFileTree` (novo)                   | não (vem do server)       |
+| arquivo aberto: caminho, conteúdo, carregando, erro | `useOpenFile` (novo)                   | só o caminho (`lastFile`) |
+| versão do rodapé                                    | `useAppInfo` (novo)                    | não                       |
 
 `useMarkdownMode` deixa de ser um `ref` solto: lê e grava `markdownMode` pelo `useViewState`.
 `useOpenFile` mantém o conteúdo anterior até o novo chegar, ignora resposta atrasada (clique

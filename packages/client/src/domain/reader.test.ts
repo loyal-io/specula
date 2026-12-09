@@ -50,9 +50,11 @@ describe('readerView: erro vale mais que o arquivo', () => {
 
   test('unsupported_image_type mostra o aviso de binário (decisão 6) e mantém o código', () => {
     // Pegaria: imagem aberta pela árvore virar "erro" ou prometer suporte futuro.
-    expect(
-      readerView({ file: null, error: 'unsupported_image_type', mode: 'rendered' }),
-    ).toEqual({ kind: 'notice', reason: 'binary', code: 'unsupported_image_type' })
+    expect(readerView({ file: null, error: 'unsupported_image_type', mode: 'rendered' })).toEqual({
+      kind: 'notice',
+      reason: 'binary',
+      code: 'unsupported_image_type',
+    })
   })
 
   test.each<ErrorCode>([
@@ -118,9 +120,9 @@ describe('readerView: markdown ou código', () => {
 
   test('extensão maiúscula .MD é markdown', () => {
     // Pegaria: README.MD tratado como código por comparar a extensão sem normalizar.
-    expect(readerView({ file: content('README.MD', '# Oi'), error: null, mode: 'rendered' }).kind).toBe(
-      'markdown',
-    )
+    expect(
+      readerView({ file: content('README.MD', '# Oi'), error: null, mode: 'rendered' }).kind,
+    ).toBe('markdown')
   })
 
   test.each(['a.mdx', 'a.html', 'a.ipynb', 'a.markdown', 'md', 'a.md.bak'])(

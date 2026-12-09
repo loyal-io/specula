@@ -75,7 +75,8 @@ export function useMarkdownActions(
     if (!(image instanceof HTMLImageElement)) return
     const notice = document.createElement('span')
     notice.className = 'md-image-missing'
-    notice.textContent = image.alt === '' ? 'Imagem indisponível' : `Imagem indisponível: ${image.alt}`
+    notice.textContent =
+      image.alt === '' ? 'Imagem indisponível' : `Imagem indisponível: ${image.alt}`
     image.replaceWith(notice)
   }
 

@@ -7,11 +7,16 @@ describe('isMarkdownFile', () => {
     expect(isMarkdownFile(filePath)).toBe(true)
   })
 
-  test.each(['pagina.html', 'artigo.mdx', 'analise.ipynb', 'notas.md.txt', 'md', 'app.ts', 'pasta.md/leia'])(
-    '%s NÃO é Markdown (aparece como código)',
-    (filePath) => {
-      // Pegaria: `.mdx`/`.html` renderizados (podem carregar código), ou "md" no meio do nome.
-      expect(isMarkdownFile(filePath)).toBe(false)
-    },
-  )
+  test.each([
+    'pagina.html',
+    'artigo.mdx',
+    'analise.ipynb',
+    'notas.md.txt',
+    'md',
+    'app.ts',
+    'pasta.md/leia',
+  ])('%s NÃO é Markdown (aparece como código)', (filePath) => {
+    // Pegaria: `.mdx`/`.html` renderizados (podem carregar código), ou "md" no meio do nome.
+    expect(isMarkdownFile(filePath)).toBe(false)
+  })
 })

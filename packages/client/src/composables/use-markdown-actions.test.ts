@@ -174,7 +174,9 @@ describe('link externo: só mostra e copia', () => {
 describe('imagem que não carrega', () => {
   test('é trocada por um aviso com o texto alternativo, sem quebrar a página', () => {
     // Pegaria: ícone de imagem quebrada e layout estourado quando o arquivo some.
-    const { container } = mount('<p>antes <img class="md-image" src="/x.png" alt="Logo"> depois</p>')
+    const { container } = mount(
+      '<p>antes <img class="md-image" src="/x.png" alt="Logo"> depois</p>',
+    )
     find(container, 'img').dispatchEvent(new Event('error'))
 
     expect(container.querySelector('img')).toBeNull()
