@@ -3,7 +3,9 @@
 Status: **aprovada** (2026-12-06). Revisões aprovadas em 2026-12-06: passo 5 (comando, versão,
 modo de desenvolvimento), tela (desenho e memória) e app (Tauri já na fase A). Revisão aprovada
 em 2026-12-06: componentes da tela com Reka UI e Tailwind. Revisão aprovada em 2026-12-07:
-roteiro (ao vivo entra na `0.1.0`; Git e diff formam a `0.2.0`).
+roteiro (ao vivo entra na `0.1.0`; Git e diff formam a `0.2.0`). Revisão aprovada em 2026-12-09: passo 7, ao vivo
+(canal, contrato, orçamento, atualização gradual, aviso de conexão) e requisitos de ciclo de vida do
+app, que ficam no passo 6.
 
 ## Objetivo
 
@@ -331,6 +333,29 @@ abaixo pode mudar sem quebra (como a API HTTP).
 5. Se o server sair antes de ficar pronto, a janela mostra a mensagem de erro dele.
 6. Fechou a janela: desliga o server.
 
+### Ciclo de vida (requisitos aprovados em 2026-12-09, pedido do mantenedor)
+
+Origem: um app anterior do mantenedor deixava o servidor aberto quando o processo do app morria.
+Vale para o passo 6; o passo 7 só entrega o `stop()` do server (7.4).
+
+1. **Supervisão:** o app acompanha o processo do server. Se ele cair com a janela aberta, o app o
+   religa (na mesma porta, se estiver livre; senão em outra, e leva a janela ao novo endereço),
+   com espera crescente e teto de 3 religações em 60 s (proposto). Passou do teto, a janela mostra o
+   erro e um botão para tentar de novo. Enquanto religa, a tela mostra o aviso de conexão (passo 7).
+2. **Sem processo órfão, por qualquer caminho:** fechar a janela, sair pelo menu, o app travar ou
+   ser finalizado à força (Gerenciador de Tarefas). Em camadas: (a) o server sai quando a entrada
+   padrão fecha (já na spec; no Windows o sistema fecha o pipe quando o app morre); (b) se o teste do
+   passo 6 mostrar que (a) não basta em finalização forçada, o app põe o server num **Job Object**
+   do Windows com "matar ao fechar" (precisaria de um crate Rust, p. ex. `windows-sys`, licença
+   MIT ou Apache-2.0, versão a conferir no crates.io; **só com o ok do mantenedor**, ver "Dependências").
+3. **Encerramento sem travar:** fechar o app mostra na hora uma **tela de encerramento**
+   ("Encerrando o Specula…"), pede ao server que saia (fecha a entrada padrão; o server chama o
+   `stop()`), espera até 3 s (proposto) e, se ele não sair, encerra o processo à força. A espera
+   nunca roda na thread da janela.
+4. **Teste obrigatório do passo 6:** matar o app à força e conferir que o server sumiu e a porta
+   fechou em até 2 s (proposto); fechar a janela e conferir o mesmo; derrubar o server e conferir
+   que o app o religa.
+
 - **Sem ponte com o Rust:** a tela não usa a API do Tauri (nenhuma permissão concedida à página).
   É uma página HTML, como a tela do VS Code, desenhada pelo WebView2 dentro da janela.
 - **Compilar:** `pnpm desktop:build` gera o `.exe` (só precisa de novo quando o Rust muda; mudanças
@@ -338,19 +363,241 @@ abaixo pode mudar sem quebra (como a API HTTP).
   de desenvolvimento.
 - **Em desenvolvimento** o app usa o Node da máquina; o Node embutido vem com o instalador (fase B).
 
-## Ao vivo: como funciona
+## Ao vivo: como funciona (passo 7)
 
-1. O servidor usa `fs.watch` recursivo (nativo no Node 24 no Windows, sem pacote extra).
-2. No Windows, um salvamento pode gerar eventos repetidos, ou um "rename" no lugar de "change". Por isso:
-   - os eventos são agrupados em 100 ms;
-   - a cada lote, o servidor relê o que mudou, sem confiar no tipo do evento.
-3. Manda um aviso curto por SSE (`changed`, com o caminho, o tipo — criado, alterado, apagado — e
-   se o arquivo está diferente do último commit, já conferido no `git` pelo servidor).
-4. A tela busca **só o necessário**:
-   - arquivo aberto mudou → busca o conteúdo novo (e o diff, se estiver no modo diff);
-   - arquivo criado, apagado ou renomeado → busca a árvore;
-   - qualquer outra mudança → só atualiza a marcação de "alterado", sem buscar nada.
-5. Parado, nada trafega: a conexão SSE fica aberta e em silêncio.
+Planejado em 2026-12-09 pelo software-architect. **Status: aprovado pelo mantenedor em 2026-12-09**
+(decisões em "Ao vivo: decisões do mantenedor", no fim desta seção). O foco do passo é
+**desempenho e velocidade, juntos**.
+Nenhuma dependência nova.
+
+### Resumo
+
+O server observa a pasta com **um** `fs.watch` recursivo (nativo no Node 24, sem pacote extra),
+junta os eventos em lotes e avisa a tela por SSE. O aviso diz só **o que mudou** (caminho e tipo);
+a tela decide o que buscar por REST. O server não guarda lista de arquivos nem histórico: o que
+sobra de memória no server é o lote em andamento. Parado, nada roda e nada trafega.
+
+### Canal: SSE ou WebSocket
+
+| Critério                   | SSE (recomendado)                                           | WebSocket                                                     |
+| -------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------- |
+| Direção                    | só server → tela, que é tudo que o ao vivo precisa          | nos dois sentidos (a tela não tem nada a mandar)              |
+| Dependência                | nenhuma: `streamSSE` já vem no `hono`                       | `@hono/node-ws` (MIT; versão a conferir no npm antes de usar) |
+| Reconexão                  | `EventSource` nativo; a tela ainda controla a espera        | escrita à mão (espera, nova conexão, ressincronia)            |
+| Passa pelo `localHostOnly` | sim, é um GET comum (Host e Origin conferidos como hoje)    | o _upgrade_ exige tratar Host e Origin à parte                |
+| Peso por conexão           | uma conexão HTTP aberta e calada                            | uma conexão aberta, mais quadros de controle (ping/pong)      |
+| Testes                     | `app.request()` lê o corpo como fluxo                       | exige servidor real nos testes de `http`                      |
+| Quando trocar              | se a tela precisar mandar muito ao server (spec, seção API) | —                                                             |
+
+**Decisão proposta: SSE**, como a spec já previa. A troca para WebSocket continua presa em
+`server/http` e `client/data`.
+
+### Contrato (`shared/events`)
+
+Já existe `shared/src/events/types.ts` (`ChangeBatch`, `FileChange`, `CHANGES_EVENT`). Mudanças:
+
+- `FileChange.changedFromCommit` **sai** do contrato por ora: depende do git (passo 8, `0.2.0`) e,
+  no passo 7, seria um campo sempre falso. Volta no passo 8, como campo novo.
+- Um `FileChange` por caminho, com o **estado final** no fim do lote (salvamento atômico, que
+  apaga e recria, chega como `modified`, não como dois avisos).
+- Eventos do fluxo (`event:` do SSE), todos com `data:` em JSON de uma linha:
+
+| Evento    | Quando                                                         | `data`                       | A tela faz                                    |
+| --------- | -------------------------------------------------------------- | ---------------------------- | --------------------------------------------- |
+| `ready`   | logo que a conexão abre (o server já está escutando o watcher) | `{}`                         | marca "Ao vivo"; refaz tudo, **exceto** no 1º |
+| `changes` | fim de cada lote                                               | `ChangeBatch`                | planeja a busca (ver "A tela busca só…")      |
+| `resync`  | lote grande demais ou o Windows perdeu eventos                 | `{}`                         | refaz árvore e arquivo aberto                 |
+| `failure` | o watcher parou (pasta sumiu ou o sistema recusou)             | `ErrorBody` (`watch_failed`) | mostra "ao vivo indisponível"                 |
+
+- O `ready` existe porque o `EventSource` só avisa "abriu" quando o server escreve algo; ele é
+  também o ponto de ressincronia depois de uma queda.
+- Sem `Last-Event-ID` e sem fila de reenvio: depois de reconectar, a tela refaz o estado (barato,
+  e o server não guarda nada).
+- Sem batimento (_heartbeat_): conexão local, e o server cai junto com o app. Mantém a regra "parado, nada trafega".
+- `shared` ganha `parseLiveEvent(name, data)` (valida o formato; dado fora do formato vira `null`,
+  nunca exceção) e o código de erro novo **`watch_failed`** (chave e mensagem em `app-error.ts` +
+  caso no teste). `connection_lost` já existe e continua para a queda da conexão.
+- Caminhos no aviso: relativos, com `/`, nunca absolutos, nunca de pasta ignorada.
+
+### Server: camadas e peças
+
+Regra de dependência igual à de sempre (`domain` → `data` → `http`).
+
+| Camada   | Peça                      | Responsabilidade                                                                                                                                  |
+| -------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `domain` | `watch-path.ts`           | texto cru do evento → caminho relativo com `/` (`null` = sem nome = perda de eventos); `isIgnoredPath` (qualquer trecho em `IGNORED_DIRECTORIES`) |
+| `domain` | `change-accumulator.ts`   | acumula caminhos do lote com a dica de tipo, sem timer nem I/O; passou do limite = estouro                                                        |
+| `data`   | `ChangeSource` (contrato) | `subscribe(listener) → cancelar`; mensagens `changes`, `resync`, `failure`                                                                        |
+| `data`   | `memory-change-source.ts` | versão de teste, com `emit()` e contagem de ouvintes                                                                                              |
+| `data`   | `disk-change-source.ts`   | `fs.watch` + relógio + `lstat`; liga no 1º ouvinte e desliga no último                                                                            |
+| `http`   | `events-routes.ts`        | `GET /api/events` com `streamSSE`; manda `ready`, repassa mensagens, cancela ao fechar                                                            |
+
+- O filtro de ignorados é **o mesmo** de `listEntries`: se hoje ele mora em `data`, sobe para
+  `domain` (sem mudar o comportamento) e as duas partes usam a mesma função.
+- `createApp` ganha `changes: ChangeSource` em `AppDependencies`; `main.ts` liga a versão em disco.
+- `http` continua fina: sem regra de lote nem de ignorados.
+
+### Rajadas e debounce
+
+- **Debounce de 100 ms** (como na spec), mas com **espera máxima de 1 s**: sem ela, uma rajada
+  contínua (`git checkout`, build, o Claude reescrevendo arquivos) adiaria o aviso para sempre.
+  Resultado: no máximo **1 lote por segundo**.
+- **Limite de 500 caminhos distintos por lote.** Passou, o acumulador descarta o lote e o server
+  manda um único `resync`. Barato para o server e para a tela, e correto.
+- **Ignorados saem antes de tudo:** o filtro roda no primeiro passo do callback do `fs.watch`, sem
+  alocar objeto, para que uma rajada dentro de `node_modules` (um `pnpm install`) custe quase nada
+  e não gere aviso nenhum.
+- **Tipo do evento é só dica.** Para cada caminho do lote, o server faz `lstat` e decide:
+  não existe → `deleted`; é link → ignora; é pasta e a dica é só `change` → ignora (mudança de
+  data da pasta); existe e a dica traz `rename` → `created`; existe e só `change` → `modified`.
+  Erro de `lstat` diferente de "não existe" (arquivo travado por outro programa no Windows) →
+  `modified`: a tela relê e o erro, se houver, aparece com código.
+- **Estouro do buffer do Windows:** o evento chega sem nome. Hipótese (a **confirmar** no 7.3, não
+  está verificada): o Node entrega `filename` nulo. Qualquer evento sem nome vira `resync`.
+- Sem `setInterval` em lugar nenhum do ao vivo. O lint barra `setInterval` em `server/src` e
+  `client/src` (regra no passo 7.2).
+
+### Reconexão
+
+- A conexão é da tela (`client/data`). O `EventSource` nativo reconecta, mas desiste se o server
+  responder com erro; por isso a tela **controla a espera**: ao cair, fecha e reabre com espera
+  crescente (1 s, 2 s, 4 s, 8 s, teto de 10 s), sem parar de tentar.
+- **Aviso só quando há problema** (decisão do mantenedor). Com tudo certo, a tela não mostra
+  aviso de conexão. Com problema (conexão caída, tentando de novo, ou `failure` do watcher), o
+  rodapé mostra um aviso curto e simples, na região `aria-live="polite"`: `○ Sem conexão` ou
+  `○ Ao vivo indisponível` (a leitura manual continua). O detalhe (número da tentativa, próxima
+  espera, código do erro) aparece **só no modo de desenvolvimento**. Texto e cores finais: UX, no 7.7.
+  O `● Ao vivo` do desenho de UX deixa de existir como texto fixo (o UX decide se sobra um ponto
+  discreto).
+- Em todos os casos o conteúdo anterior continua visível (UX, seção 3). Ao voltar (`ready`), a
+  tela refaz tudo uma vez.
+- Se o app fechar, o server sai junto (já é assim); a tela some com ele.
+
+### Erros
+
+Sem `Error` solto, como sempre. Um código novo, `watch_failed` (acima). Falha de `lstat`, de
+leitura ou de busca na tela segue os códigos que já existem (`not_found`, `connection_lost`…).
+A rota `GET /api/events` passa pelo `localHostOnly` e pelo `onError` como as outras.
+
+### A tela busca só o necessário
+
+Função pura no `client/domain` (`live-plan.ts`): lote + caminho aberto + árvore carregada →
+`{ reloadFile, fileGone, reloadTree }`.
+
+| Aviso                                                        | Efeito                                          |
+| ------------------------------------------------------------ | ----------------------------------------------- |
+| o arquivo aberto está em `created` ou `modified`             | relê o conteúdo                                 |
+| o arquivo aberto, ou uma pasta acima dele, está em `deleted` | mostra "Este arquivo foi apagado." (sem buscar) |
+| `deleted` de caminho que está na árvore carregada            | busca a árvore                                  |
+| `created` de caminho que **não** está na árvore carregada    | busca a árvore                                  |
+| `modified` de qualquer outro arquivo                         | nada (até o passo 8, que atualiza a marcação)   |
+| `resync` ou `ready` depois de uma queda                      | busca a árvore e relê o arquivo aberto          |
+
+- **Sem fila infinita:** no máximo uma busca em andamento por tipo e um pedido pendente (os
+  planos se fundem). A releitura do arquivo aberto espera pelo menos 250 ms entre uma e outra.
+- **Texto igual não repinta:** se o conteúdo novo é idêntico ao atual, o estado não muda (nem o
+  Shiki roda de novo). A rolagem não mexe (decisão 7).
+- **Janela oculta:** com `document.hidden`, a tela só junta os planos; ao ficar visível, aplica
+  um só, **de forma gradual** (próximo item). A conexão SSE continua aberta.
+- **Atualização gradual (decisão do mantenedor):** nenhuma atualização, nem a de voltar da janela
+  oculta, nem `resync`, nem a primeira depois de reconectar, roda de uma vez. O trabalho da tela é
+  dividido em passos pequenos, um por quadro (`requestAnimationFrame`/tempo ocioso), na ordem do que
+  o usuário vê: 1º o arquivo aberto, 2º a árvore. Teto proposto: **8 ms de trabalho por quadro**,
+  nenhum quadro acima de 50 ms. O trabalho pesado (colorir arquivo grande, montar árvore grande) é
+  fatiado; a técnica (fatias do Shiki com `grammarState`, limite de linhas com aviso, montagem da
+  árvore em partes) **sai da medição no 7.6**, não de palpite. O agendador é injetável, para testar.
+- **Sem laço:** reler ou refazer a árvore nunca grava o estado do Specula (só abrir um arquivo
+  grava `lastFile`), então o ao vivo não gera eventos por conta própria. O `state.json` fica fora
+  da pasta observada.
+- Na árvore, as pastas abertas ficam como estão (o estado é por caminho).
+
+### Orçamento de leveza (valores propostos, a aprovar; medidos no 7.9)
+
+A spec ainda não fixa a meta de memória do produto (pendente: medir). Estes números valem só
+para o **acréscimo do passo 7** sobre a medida anterior, e não prometem nada ao usuário até
+passarem pela medição.
+
+| Item                                         | Orçamento                                                               | Como se confere                                                         |
+| -------------------------------------------- | ----------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Parado (nada muda)                           | 0 timers, 0 bytes no SSE, CPU ≈ 0                                       | teste com timers falsos (`getTimerCount() === 0`) + medição             |
+| RAM extra do server                          | ≤ 5 MB (RSS) numa pasta de 10 000 arquivos                              | medição no 7.9                                                          |
+| RAM extra da tela                            | ≤ 2 MB                                                                  | medição no 7.9                                                          |
+| Rajada só em ignorados (10 000 eventos)      | 0 avisos; CPU total < 200 ms                                            | teste de estresse (7.3)                                                 |
+| Rajada em arquivos reais                     | ≤ 1 lote por segundo; ≤ 500 caminhos por lote; acima disso, 1 `resync`  | teste de unidade + estresse                                             |
+| Pedidos da tela por lote                     | ≤ 1 de árvore e ≤ 1 de arquivo, nunca em paralelo com o mesmo tipo      | teste de composable com API em memória                                  |
+| Do salvar ao ver na tela                     | ≤ 500 ms no caso comum (arquivo pequeno)                                | E2E mede e registra (não falha por tempo)                               |
+| Conexões                                     | 1 SSE por janela; 0 ao fechar (sem ouvinte vazado)                      | teste de `http` conta ouvintes                                          |
+| Janela oculta                                | 0 buscas enquanto oculta                                                | teste de composable                                                     |
+| Voltar da janela oculta, `resync`, reconexão | trabalho fatiado: ≤ 8 ms por quadro e nenhum quadro > 50 ms (propostos) | teste de composable (passos separados) + medição de _long tasks_ no 7.9 |
+| Rajada com a tela visível                    | a tela nunca congela: arquivo aberto a cada ≥ 250 ms; nada em paralelo  | E2E (rajada de 50) + medição no 7.9                                     |
+
+### Testes por camada
+
+| Camada               | O que testa                                                                                                                                                                                                                                                                             |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `shared`             | `parseLiveEvent` (formato certo, errado, caminho absoluto recusado) e o código `watch_failed`                                                                                                                                                                                           |
+| `server/domain`      | `watch-path` (barra invertida, `null`, ignorados em qualquer nível, `.git` e `node_modules`) e acumulador (mesmo caminho várias vezes, estouro, dica `rename` vence)                                                                                                                    |
+| `server/data`        | teste de contrato do `ChangeSource` contra a memória e contra o disco (pasta temporária; espera por condição, nunca por tempo fixo). Estresse: 10 000 arquivos em ignorados; 2 000 em lote; sem nome → `resync`. Ouvinte cancelado = watcher fechado                                    |
+| `server/http`        | `app.request()` lê o fluxo: `ready` primeiro, formato dos eventos, `failure`, cancelar ao abortar, `Host` e `Origin` de fora recusados                                                                                                                                                  |
+| `client/domain`      | `live-plan.ts`: cada linha da tabela acima, inclusive pasta apagada acima do arquivo aberto                                                                                                                                                                                             |
+| `client/data`        | contrato do `subscribeChanges` (memória e HTTP com `EventSource` falso): espera crescente, teto, `ready`, cancelar                                                                                                                                                                      |
+| `client/composables` | `use-live-updates` com API em memória e timers falsos: fusão de planos, 250 ms, janela oculta, atualização em passos pequenos (agendador falso: cada passo é uma tarefa separada, arquivo antes da árvore), estados da situação; `use-open-file.reload` (texto igual, apagado, corrida) |
+| `client/components`  | `StatusBar` (4 estados, `aria-live`), `FileNotice` (apagado), `App` ligando tudo                                                                                                                                                                                                        |
+| E2E (`packages/e2e`) | ver passo 7.8                                                                                                                                                                                                                                                                           |
+
+### Subpassos do passo 7
+
+Um por vez; cada um termina com `pnpm lint`, `pnpm type-check` e `pnpm test` verdes e é mostrado
+ao mantenedor antes de seguir. Ciclo: quem implementa → QA (testes por outro agente, a partir
+desta seção) → verificador → commit, só com o ok do mantenedor.
+
+| #   | O que entra                                                                                                                                                                                                                                                                                        | Quem faz                                                               |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| 7.1 | `shared`: ajustar `events/types.ts` (sai `changedFromCommit`; entram `resync`, `failure`, nomes dos eventos), `parseLiveEvent`, código `watch_failed`, testes                                                                                                                                      | Back-end                                                               |
+| 7.2 | `server/domain`: `watch-path`, `change-accumulator`, filtro de ignorados compartilhado com `listEntries`; regra de lint contra `setInterval`; testes unitários                                                                                                                                     | Back-end                                                               |
+| 7.3 | `server/data`: contrato `ChangeSource`, versão em memória, versão em disco (debounce 100 ms + espera máxima 1 s, `lstat`, liga/desliga por ouvinte); testes de contrato e de estresse; **confirma** o comportamento do estouro de buffer no Windows                                                | Back-end; Segurança revisa links e junções                             |
+| 7.4 | `server/http`: `events-routes.ts`, `AppDependencies.changes`, ligação em `main.ts`; `stop()` do server: fecha as conexões SSE e o watcher e devolve em até 1 s (proposto), para o passo 6 ligar ao encerramento (um SSE aberto segura o `server.close()`); testes de `http`, inclusive do `stop()` | Back-end; Segurança revisa a rota (Host, Origin, vazamento de ouvinte) |
+| 7.5 | `client/data` + `domain`: `subscribeChanges` (HTTP com espera crescente e memória), `live-plan.ts`; confere que a CSP do `index.html` permite `connect-src 'self'`                                                                                                                                 | Front-end                                                              |
+| 7.6 | `client/composables`: `use-live-updates`, `reload()` e "apagado" no `use-open-file`, `reload()` no `use-file-tree`; fusão, 250 ms, janela oculta; **atualização gradual** (passos por quadro, teto de 8 ms; a técnica de fatiar sai da medição)                                                    | Front-end                                                              |
+| 7.7 | UX define os 4 estados da situação e o aviso de apagado (textos e cores light/dark, AA) em `docs/ux/tela-leitor.md`; depois `StatusBar`, `FileNotice`, `App.vue`                                                                                                                                   | UX, depois Front-end                                                   |
+| 7.8 | E2E `ao-vivo.e2e.ts` em `packages/e2e`; `startServer` ganha porta fixa e reinício; atualiza `docs/e2e.md`                                                                                                                                                                                          | QA                                                                     |
+| 7.9 | Medição do orçamento (RAM, CPU, latência, _long tasks_ da tela com rajada e com volta da janela oculta), verificação manual em dark e light, docs (`docs/versioning.md`: `0.1.0`), fecha o passo 7                                                                                                 | Verificador; Gerente de Produto confere o aceite                       |
+
+**E2E do 7.8** (caixa-preta; o teste grava na cópia da fixture com a tela aberta): (1) editar o
+arquivo aberto → texto novo na tela; (2) criar arquivo → aparece na árvore; (3) apagar o arquivo
+aberto → "Este arquivo foi apagado." e some da árvore; (4) gravar dentro de `node_modules` → a tela
+não pede a árvore (conta as requisições da página); (5) rajada de 50 arquivos → árvore final
+correta e poucas requisições; (6) derrubar e religar o server na mesma porta → `◌ Reconectando…`,
+depois `● Ao vivo` e o estado refeito. Esses seis são só o que o usuário vê; o resto fica no Vitest.
+
+**O desktop (Tauri) não é preciso** no passo 7: a tela fala com o server por HTTP, igual no
+desenvolvimento e nos testes. O que o mantenedor pediu sobre ciclo de vida (supervisão, sem processo
+orfão, tela de encerramento) é **requisito do passo 6** (seção "O app (Tauri)"); do lado do passo 7
+fica só o `stop()` do 7.4 e o aviso de conexão da tela, que cobre a janela em que o server reinicia.
+
+### Para o passo 8 (anotação, fora do escopo agora)
+
+`.git` está nos ignorados, então um `git commit` não gera aviso, e a marcação de "alterado" não
+limparia sozinha. O passo 8 terá de observar `.git/HEAD` e `.git/index` como exceção ao filtro.
+
+### Lacunas da spec apontadas (nada inventado)
+
+- A seção antiga dizia que o aviso traz "se o arquivo está diferente do último commit": isso é do
+  passo 8; aqui fica fora (ver "Contrato").
+- "A cada lote, o servidor relê o que mudou": entendido como conferir a existência com `lstat`. O
+  conteúdo nunca viaja pelo SSE.
+- Texto de reconexão: o desenho de UX diz "Feche e abra a janela de novo", mas a reconexão é
+  automática. Proposta acima (4 estados); o UX confirma no 7.7.
+- Meta de memória do produto: ainda não existe; o orçamento acima é só do passo 7.
+
+### Ao vivo: decisões do mantenedor (2026-12-09)
+
+1. **Canal:** SSE.
+2. **Contrato:** `changedFromCommit` sai agora e volta no passo 8.
+3. **Orçamento:** aprovado como proposto, **medido no 7.9**; passa a incluir o fatiamento por quadro.
+4. **Janela oculta:** juntar os planos e aplicar ao voltar, **de forma gradual** (desempenho e
+   velocidade andam juntos).
+5. **Aviso de conexão:** só quando há problema, detalhado só no modo de desenvolvimento.
 
 ## Fase B: instalador (depois)
 
@@ -526,7 +773,8 @@ arquivo: SVGs próprios, sem pacote; ícones dos botões da tela: `@lucide/vue`.
    imagens, tela e testes.
 6. App: `apps/desktop` (Tauri) e o comando `specula` abrindo o app (ver "O app" e "Comando
    `specula`").
-7. Ao vivo: `fs.watch` + grupo `events` (SSE). Com os passos 5, 5b, 6 e 7 prontos sai a `0.1.0`.
+7. Ao vivo: `fs.watch` + grupo `events` (SSE), em subpassos 7.1 a 7.9 (ver "Ao vivo: como
+   funciona"). Com os passos 5, 5b, 6 e 7 prontos sai a `0.1.0`.
 8. Git: grupo `git`, marcação de mudança e diff. Pronto, sai a `0.2.0`.
 9. Acabamento visual.
 10. Build de produção: `pnpm build` gera `dist/` (ver "Modos de execução").
