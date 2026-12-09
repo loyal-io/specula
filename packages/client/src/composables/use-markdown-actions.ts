@@ -35,19 +35,32 @@ export function useMarkdownActions(
     }
   }
 
+  /** Por botão: o texto original e o temporizador que o devolve (um clique novo reinicia a contagem). */
+  const feedback = new WeakMap<
+    HTMLElement,
+    { label: string | null; timer: ReturnType<typeof setTimeout> }
+  >()
+
   async function copy(button: HTMLElement): Promise<void> {
     const url = button.dataset.mdCopy
     if (url === undefined) return
-    const label = button.textContent
+    const labelBefore = button.textContent
     try {
       await navigator.clipboard.writeText(url)
       button.textContent = 'Copiado'
     } catch {
       button.textContent = 'Não copiou'
     }
-    setTimeout(() => {
+    // Se um clique anterior ainda espera para restaurar, o texto de verdade é o dele (o do botão agora
+    // é o aviso); cancela a espera antiga e começa outra.
+    const previous = feedback.get(button)
+    if (previous !== undefined) clearTimeout(previous.timer)
+    const label = previous?.label ?? labelBefore
+    const timer = setTimeout(() => {
       button.textContent = label
+      feedback.delete(button)
     }, FEEDBACK_MS)
+    feedback.set(button, { label, timer })
   }
 
   function onClick(event: MouseEvent): void {

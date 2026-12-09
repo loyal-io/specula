@@ -53,7 +53,11 @@ export function highlightLines(
   // Texto simples não passa pelo Shiki: o tema daria a cor padrão a tudo, e aqui "sem cor" é sem cor.
   const lines =
     language === PLAIN_TEXT_LANGUAGE ? plainLines(text) : coloredLines(highlighter, text, language)
-  // Texto que termina em quebra de linha não ganha uma última linha vazia.
+  return withoutTrailingBlank(lines, text)
+}
+
+/** Texto que termina em quebra de linha não ganha uma última linha vazia. */
+function withoutTrailingBlank(lines: CodeLine[], text: string): CodeLine[] {
   const last = lines.at(-1)
   const lastIsEmpty = last !== undefined && last.tokens.every((token) => token.text === '')
   if (lines.length > 1 && lastIsEmpty && /[\r\n]$/.test(text)) lines.pop()
@@ -65,5 +69,13 @@ export function useCodeLines(
   text: MaybeRefOrGetter<string>,
   path: MaybeRefOrGetter<string>,
 ): ComputedRef<CodeLine[]> {
-  return computed(() => highlightLines(useHighlighter(), toValue(text), toValue(path)))
+  return computed(() => {
+    const value = toValue(text)
+    try {
+      return highlightLines(useHighlighter(), value, toValue(path))
+    } catch {
+      // O Shiki falhou: o arquivo continua legível, só sem cor (a tela não some).
+      return withoutTrailingBlank(plainLines(value), value)
+    }
+  })
 }

@@ -140,7 +140,6 @@ function onOpenLink(target: string, anchor: string): void {
         />
         <main
           ref="scroller"
-          role="region"
           aria-label="Conteúdo"
           tabindex="0"
           class="min-h-0 flex-1 overflow-auto bg-canvas focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"

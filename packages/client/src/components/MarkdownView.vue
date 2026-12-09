@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import { AppError, type ErrorCode } from '@specula/shared'
 import { computed, useTemplateRef } from 'vue'
 import { useMarkdownActions } from '#composables/use-markdown-actions.ts'
 import { useMarkdownRenderer } from '#composables/use-markdown-renderer.ts'
+import FileNotice from './FileNotice.vue'
 
 const props = defineProps<{
   /** Texto do `.md`. */
@@ -17,8 +19,17 @@ const emit = defineEmits<{
   openFile: [path: string, anchor: string]
 }>()
 
-const renderer = useMarkdownRenderer()
-const html = computed(() => renderer.render(props.text, props.path, { imageUrl: props.imageUrl }))
+// Se o conversor (ou o Shiki dos blocos de código) falhar, mostra o aviso de erro de leitura em vez
+// de derrubar a tela; a causa fica no `AppError`.
+const rendered = computed<{ html: string; code: null } | { html: null; code: ErrorCode }>(() => {
+  try {
+    const html = useMarkdownRenderer().render(props.text, props.path, { imageUrl: props.imageUrl })
+    return { html, code: null }
+  } catch (cause) {
+    const error = cause instanceof AppError ? cause : new AppError('unknown', { cause })
+    return { html: null, code: error.code }
+  }
+})
 
 const container = useTemplateRef<HTMLElement>('container')
 const { onClick, onImageError } = useMarkdownActions(container, {
@@ -34,12 +45,14 @@ const { onClick, onImageError } = useMarkdownActions(container, {
     só do `renderMarkdown`: HTML escrito no documento vira texto, link e imagem passam por filtro
     e todo atributo é escapado. O teste de XSS cobre isto. Não passe aqui HTML de outra origem.
   -->
+  <FileNotice v-if="rendered.code !== null" kind="error" :code="rendered.code" />
   <article
+    v-else
     ref="container"
     data-markdown-view
     @click="onClick"
     @error.capture="onImageError"
-    v-html="html"
+    v-html="rendered.html"
   />
 </template>
 
