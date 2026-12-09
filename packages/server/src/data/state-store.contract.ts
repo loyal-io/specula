@@ -48,6 +48,42 @@ export function runStateStoreContract(name: string, create: () => Promise<OpenSt
       expect((await b.read()).folder).toEqual({ expanded: ['docs'], lastFile: null })
     })
 
+    // Pegaria: cliente que não manda `markdownMode` desfazendo a escolha do usuário a cada gravação.
+    test('gravar sem markdownMode mantém o modo gravado e grava o resto', async () => {
+      const open = await create()
+      const a = open('C:\\projetos\\a')
+      await a.write(VIEW)
+      await a.write({
+        global: { theme: 'light', fontSize: 12 },
+        folder: { expanded: ['docs'], lastFile: null },
+      })
+      expect(await a.read()).toEqual({
+        global: { theme: 'light', fontSize: 12, markdownMode: 'source' },
+        folder: { expanded: ['docs'], lastFile: null },
+      })
+    })
+
+    test('gravar sem markdownMode numa pasta mantém o modo escolhido em outra', async () => {
+      const open = await create()
+      await open('C:\\projetos\\a').write(VIEW)
+      const b = open('C:\\projetos\\b')
+      await b.write({
+        global: { theme: 'dark', fontSize: 14 },
+        folder: { expanded: [], lastFile: null },
+      })
+      expect((await b.read()).global.markdownMode).toBe('source')
+    })
+
+    test('gravar sem markdownMode com nada guardado assume rendered', async () => {
+      const open = await create()
+      const a = open('C:\\projetos\\a')
+      await a.write({
+        global: { theme: 'dark', fontSize: 14 },
+        folder: { expanded: [], lastFile: null },
+      })
+      expect((await a.read()).global.markdownMode).toBe('rendered')
+    })
+
     test('gravar uma pasta não apaga a outra (relê antes de gravar)', async () => {
       const open = await create()
       const a = open('C:\\projetos\\a')

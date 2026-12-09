@@ -9,6 +9,7 @@ import {
   parseViewState,
   viewOf,
   withView,
+  type ViewInput,
 } from './state.ts'
 
 const VIEW: ViewState = {
@@ -25,6 +26,15 @@ describe('parseViewState', () => {
   test.each(['rendered', 'source'] as const)('aceita markdownMode %s', (markdownMode) => {
     const view = { ...VIEW, global: { ...VIEW.global, markdownMode } }
     expect(parseViewState(view)?.global.markdownMode).toBe(markdownMode)
+  })
+
+  // Pegaria: o parser preencher "rendered" quando o campo falta, e o `PUT` de um cliente antigo
+  // apagar a escolha "Código" do usuário (o `withView` não teria como saber que faltou).
+  test('global sem markdownMode continua sem markdownMode (quem decide é o withView)', () => {
+    const view = { ...VIEW, global: { theme: 'dark', fontSize: 14 } }
+    const parsed = parseViewState(view)
+    expect(parsed?.global).toEqual({ theme: 'dark', fontSize: 14 })
+    expect(parsed?.global).not.toHaveProperty('markdownMode')
   })
 
   test.each([
@@ -151,6 +161,56 @@ describe('viewOf e withView', () => {
     const stored = withView(emptyStoredState(), 'a', source, 1)
     expect(viewOf(stored, 'a').global.markdownMode).toBe('source')
     expect(viewOf(stored, 'outra-pasta').global.markdownMode).toBe('source')
+  })
+
+  describe('markdownMode ausente no PUT', () => {
+    /** O que um cliente que não manda `markdownMode` grava (tema, fonte e pasta mudam). */
+    const WITHOUT_MODE: ViewInput = {
+      global: { theme: 'light', fontSize: 20 },
+      folder: { expanded: ['docs'], lastFile: 'docs/a.md' },
+    }
+
+    test.each(['source', 'rendered'] as const)('mantém o modo gravado (%s)', (markdownMode) => {
+      // Pegaria: PUT sem o campo voltando o modo ao padrão (o usuário perderia "Código" ou "Renderizado").
+      const saved = withView(
+        emptyStoredState(),
+        'a',
+        { ...VIEW, global: { ...VIEW.global, markdownMode } },
+        1,
+      )
+      const next = withView(saved, 'a', WITHOUT_MODE, 2)
+      expect(viewOf(next, 'a').global.markdownMode).toBe(markdownMode)
+    })
+
+    test('o resto do PUT é gravado normalmente', () => {
+      // Pegaria: manter o modo mas ignorar o tema, a fonte ou a pasta do mesmo PUT.
+      const saved = withView(emptyStoredState(), 'a', VIEW, 1)
+      expect(viewOf(withView(saved, 'a', WITHOUT_MODE, 2), 'a')).toEqual({
+        global: { theme: 'light', fontSize: 20, markdownMode: 'source' },
+        folder: WITHOUT_MODE.folder,
+      })
+    })
+
+    test('o modo mantido é o do geral, mesmo gravando outra pasta', () => {
+      // Pegaria: modo lido da pasta errada (ou perdido) quando o PUT vem de outra pasta.
+      const saved = withView(emptyStoredState(), 'a', VIEW, 1)
+      const next = withView(saved, 'b', WITHOUT_MODE, 2)
+      expect(viewOf(next, 'a').global.markdownMode).toBe('source')
+      expect(viewOf(next, 'b').global.markdownMode).toBe('source')
+    })
+
+    test('sem nada gravado, assume o padrão rendered', () => {
+      // Pegaria: modo `undefined` no estado quando é a primeira gravação e o cliente não manda o campo.
+      const next = withView(emptyStoredState(), 'a', WITHOUT_MODE, 1)
+      expect(viewOf(next, 'a').global.markdownMode).toBe('rendered')
+    })
+
+    test('com o campo presente, ele troca o modo gravado', () => {
+      // Pegaria: "manter o gravado" valendo também quando o cliente manda o modo novo.
+      const saved = withView(emptyStoredState(), 'a', VIEW, 1)
+      const rendered: ViewInput = { ...VIEW, global: { ...VIEW.global, markdownMode: 'rendered' } }
+      expect(viewOf(withView(saved, 'a', rendered, 2), 'a').global.markdownMode).toBe('rendered')
+    })
   })
 
   test('a tela não consegue mexer no que guardou (cópias)', () => {

@@ -1,4 +1,3 @@
-import { MARKDOWN_MODES } from '@specula/shared'
 import { testClient } from 'hono/testing'
 import { describe, expect, test } from 'vitest'
 import { CONTRACT_FILES } from '#data/file-source.contract.ts'
@@ -8,9 +7,10 @@ import { createMemoryVersionSource } from '#data/memory-version-source.ts'
 import { createApp } from './app.ts'
 
 // Spec 001, "Tela" (estado): `GlobalState.markdownMode` ('rendered' | 'source', padrão `rendered`,
-// vale para todas as pastas); `PUT /api/state` confere o formato inteiro. O caminho feliz
-// (gravar `source` e ler de volta) e o valor `xyz` já estão em `app.test.ts`; aqui entram o que
-// falta: cliente sem o campo e `PUT` recusado que não pode mexer no que já estava gravado.
+// vale para todas as pastas); `PUT /api/state` confere o formato inteiro; `PUT` sem o campo mantém
+// o modo gravado; valor inválido é 400. O caminho feliz (gravar `source` e ler de volta) e o valor
+// `xyz` já estão em `app.test.ts`; aqui entram o cliente sem o campo e o `PUT` recusado que não
+// pode mexer no que já estava gravado.
 
 function buildApp() {
   return createApp({
@@ -34,18 +34,48 @@ function put(app: ReturnType<typeof buildApp>, body: unknown) {
 }
 
 describe('PUT /api/state e markdownMode', () => {
-  test('cliente que ainda não manda markdownMode grava o resto e lê um modo válido', async () => {
-    // Pegaria: `markdownMode` ausente gravado como `undefined` (a tela receberia um modo que não
-    // existe) ou o `PUT` recusado e o tema e as pastas desse cliente perdidos.
+  test.each(['source', 'rendered'] as const)(
+    'PUT sem markdownMode mantém o modo gravado (%s) e grava o resto',
+    async (markdownMode) => {
+      // Pegaria: cliente que não manda o campo desfazendo a escolha do usuário (voltando ao padrão),
+      // ou `markdownMode` `undefined` indo parar no arquivo.
+      const app = buildApp()
+      const first = { global: { theme: 'dark', fontSize: 14, markdownMode }, folder: FOLDER }
+      expect((await put(app, first)).status).toBe(204)
+
+      const second = {
+        global: { theme: 'light', fontSize: 18 },
+        folder: { ...FOLDER, lastFile: null },
+      }
+      expect((await put(app, second)).status).toBe(204)
+
+      expect(await (await testClient(app).api.state.$get()).json()).toEqual({
+        global: { theme: 'light', fontSize: 18, markdownMode },
+        folder: { expanded: ['src'], lastFile: null },
+      })
+    },
+  )
+
+  test('PUT sem markdownMode e nada gravado antes lê o padrão rendered', async () => {
+    // Pegaria: primeira gravação de um cliente sem o campo deixando o modo indefinido para a tela.
     const app = buildApp()
     const saved = await put(app, { global: { theme: 'dark', fontSize: 14 }, folder: FOLDER })
     expect(saved.status).toBe(204)
-
     const view = await (await testClient(app).api.state.$get()).json()
-    expect(MARKDOWN_MODES).toContain(view.global.markdownMode)
-    expect(view.global.theme).toBe('dark')
-    expect(view.global.fontSize).toBe(14)
+    expect(view.global.markdownMode).toBe('rendered')
     expect(view.folder).toEqual(FOLDER)
+  })
+
+  test('PUT com o campo troca o modo, e um PUT inválido depois não o desfaz', async () => {
+    // Pegaria: "manter o gravado" ignorando o valor novo enviado pelo cliente.
+    const app = buildApp()
+    const global = { theme: 'dark', fontSize: 14 }
+    await put(app, { global: { ...global, markdownMode: 'source' }, folder: FOLDER })
+    await put(app, { global: { ...global, markdownMode: 'rendered' }, folder: FOLDER })
+    const invalid = await put(app, { global: { ...global, markdownMode: 'xyz' }, folder: FOLDER })
+    expect(invalid.status).toBe(400)
+    const view = await (await testClient(app).api.state.$get()).json()
+    expect(view.global.markdownMode).toBe('rendered')
   })
 
   test.each([
