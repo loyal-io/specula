@@ -1,4 +1,5 @@
 import type { ViewState } from '@specula/shared'
+import type { ViewInput } from '#domain/state.ts'
 
 /**
  * Contrato do que o Specula lembra, já preso a uma pasta: lê e grava o geral e só a parte dela.
@@ -8,6 +9,6 @@ import type { ViewState } from '@specula/shared'
 export interface StateStore {
   /** Nunca falha por arquivo ausente ou estragado: devolve o padrão. */
   read(): Promise<ViewState>
-  /** Relê o que já está guardado e troca só o geral e a parte desta pasta. */
-  write(view: ViewState): Promise<void>
+  /** Relê o que já está guardado e troca só o geral e a parte desta pasta (`markdownMode` ausente mantém o gravado). */
+  write(view: ViewInput): Promise<void>
 }

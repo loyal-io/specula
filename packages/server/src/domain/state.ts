@@ -39,6 +39,16 @@ export const DEFAULT_GLOBAL: GlobalState = {
   fontSize: FONT_SIZE.default,
   markdownMode: 'rendered',
 }
+
+/**
+ * O que a tela manda no `PUT`: igual a `ViewState`, mas `markdownMode` pode faltar (cliente que
+ * ainda não o manda). Ausente = manter o modo já gravado, não voltar ao padrão.
+ */
+export interface ViewInput {
+  global: Omit<GlobalState, 'markdownMode'> & { markdownMode?: MarkdownMode }
+  folder: FolderState
+}
+
 export const DEFAULT_FOLDER: FolderState = { expanded: [], lastFile: null }
 
 export function emptyStoredState(): StoredState {
@@ -102,10 +112,19 @@ function parseFolder(value: unknown): FolderState | null {
   return { expanded: [...new Set(expanded)], lastFile }
 }
 
-/** O que a tela mandou no `PUT`. `null` se qualquer parte estiver fora do formato. */
-export function parseViewState(value: unknown): ViewState | null {
+/** `PUT`: `markdownMode` ausente fica ausente (o `withView` mantém o gravado); inválido recusa. */
+function parseGlobalInput(value: unknown): ViewInput['global'] | null {
   if (!isRecord(value)) return null
-  const global = parseGlobal(value['global'])
+  const { theme, fontSize, markdownMode } = value
+  if (!isThemeChoice(theme) || !isFontSize(fontSize)) return null
+  if (markdownMode === undefined) return { theme, fontSize }
+  return isMarkdownMode(markdownMode) ? { theme, fontSize, markdownMode } : null
+}
+
+/** O que a tela mandou no `PUT`. `null` se qualquer parte estiver fora do formato. */
+export function parseViewState(value: unknown): ViewInput | null {
+  if (!isRecord(value)) return null
+  const global = parseGlobalInput(value['global'])
   const folder = parseFolder(value['folder'])
   return global && folder ? { global, folder } : null
 }
@@ -147,12 +166,13 @@ export function viewOf(stored: StoredState, key: string): ViewState {
 
 /**
  * Junta o que a tela gravou ao que já estava no arquivo: troca o geral e só a pasta `key`.
+ * `markdownMode` ausente no `view` mantém o modo que já estava gravado.
  * As outras pastas ficam como estavam; acima de `MAX_FOLDERS`, saem as usadas há mais tempo.
  */
 export function withView(
   stored: StoredState,
   key: string,
-  view: ViewState,
+  view: ViewInput,
   now: number,
 ): StoredState {
   const folders: Record<string, StoredFolder> = {
@@ -162,5 +182,12 @@ export function withView(
   const kept = Object.entries(folders)
     .sort(([, a], [, b]) => b.usedAt - a.usedAt)
     .slice(0, MAX_FOLDERS)
-  return { format: STATE_FORMAT, global: { ...view.global }, folders: Object.fromEntries(kept) }
+  return {
+    format: STATE_FORMAT,
+    global: {
+      ...view.global,
+      markdownMode: view.global.markdownMode ?? stored.global.markdownMode,
+    },
+    folders: Object.fromEntries(kept),
+  }
 }

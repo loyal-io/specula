@@ -131,7 +131,9 @@ Rotas separadas em grupos desde o começo (mantém os tipos do Hono rápidos qua
 - Arquivos acima de 1 MB e arquivos binários não são abertos: o Specula mostra um aviso.
 - `PUT /api/state` é a única rota que grava, e só no arquivo de estado do Specula. O corpo tem
   formato conferido e limite de tamanho; todo caminho dentro dele passa pela mesma conferência
-  de `../` das outras rotas. A tela nunca vê o estado de outras pastas.
+  de `../` das outras rotas. `markdownMode` é opcional no corpo: ausente, o server mantém o modo
+  já gravado (não volta ao padrão); presente e inválido, o `PUT` é recusado. A tela nunca vê o
+  estado de outras pastas.
 
 ## Tela
 
