@@ -16,6 +16,8 @@ Monorepo pnpm: `packages/server` (Hono, Node 24), `packages/client` (Vue + Shiki
 | `pnpm type-check`         | `tsc`/`vue-tsc` em cada pacote                 |
 | `pnpm test`               | Vitest, um projeto por pacote                  |
 | `pnpm format`             | Prettier em tudo                               |
+| `pnpm test:e2e`           | E2E no Edge (`packages/e2e`), fora do `test`   |
+| `pnpm test:e2e:evidence`  | E2E com imagens, ARIA, trace e vídeo           |
 | `pnpm start <pasta>`      | liga só o server (desenvolvimento e testes)    |
 | `pnpm dev:server <pasta>` | liga o server e reinicia ao mudar o código     |
 | `pnpm dev:client`         | liga só a tela (Vite), sem proxy para o server |
@@ -46,6 +48,9 @@ Monorepo pnpm: `packages/server` (Hono, Node 24), `packages/client` (Vue + Shiki
 
 - Ficam ao lado do arquivo testado: `nome.test.ts`.
 - `domain/`: unitário puro. `data/`: teste de contrato (memória e real). `http/`: `app.request()` do Hono.
+- E2E (Playwright): `packages/e2e`, caixa-preta (só importa `@specula/shared`), só o que o usuário vê.
+  Não repete o Vitest, não entra no `pnpm test` nem nos hooks. Evidência em `.e2e-output/` (fora do
+  git). Auxiliares de teste podem lançar `Error` (exceção do lint, só nesse pacote). Ver `docs/e2e.md`.
 
 ## Travas automáticas (hooks em `.claude/settings.json`)
 

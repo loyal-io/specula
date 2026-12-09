@@ -164,6 +164,7 @@ janela:
 | `packages/server` | servidor [Hono](https://hono.dev), roda direto no Node 24                       |
 | `packages/client` | interface em [Vue](https://vuejs.org) + Shiki                                   |
 | `packages/shared` | contrato entre o servidor e a interface: tipos de dados e erros                 |
+| `packages/e2e`    | testes de ponta a ponta com [Playwright](https://playwright.dev)                |
 
 | Comando                   | O que faz                                      |
 | ------------------------- | ---------------------------------------------- |
@@ -171,6 +172,7 @@ janela:
 | `pnpm type-check`         | checagem de tipos de todos os pacotes          |
 | `pnpm test`               | testes ([Vitest](https://vitest.dev))          |
 | `pnpm format`             | Prettier                                       |
+| `pnpm test:e2e`           | testes de ponta a ponta no navegador (Edge)    |
 | `pnpm start <pasta>`      | liga só o servidor, para desenvolvimento       |
 | `pnpm dev:server <pasta>` | liga o server e reinicia ao mudar o código     |
 | `pnpm dev:client`         | liga só a tela (Vite), sem proxy para o server |
@@ -181,6 +183,7 @@ Documentação:
   vivo, diff) e como ela é feita
 - [`docs/versioning.md`](docs/versioning.md): versões, commits e releases
 - [`docs/dependencies.md`](docs/dependencies.md): como entram e mudam as dependências
+- [`docs/e2e.md`](docs/e2e.md): testes de ponta a ponta e evidência para revisão
 - [`CLAUDE.md`](CLAUDE.md): regras de arquitetura, camadas e testes
 
 Os commits seguem [Conventional Commits](https://www.conventionalcommits.org/pt-br/), em
