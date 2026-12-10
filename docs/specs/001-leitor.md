@@ -405,12 +405,12 @@ Já existe `shared/src/events/types.ts` (`ChangeBatch`, `FileChange`, `CHANGES_E
   (medido no 7.3). Para a tela dá no mesmo: o arquivo aberto em `created` ou `modified` é relido.
 - Eventos do fluxo (`event:` do SSE), todos com `data:` em JSON de uma linha:
 
-| Evento    | Quando                                                         | `data`                       | A tela faz                                    |
-| --------- | -------------------------------------------------------------- | ---------------------------- | --------------------------------------------- |
-| `ready`   | logo que a conexão abre (o server já está escutando o watcher) | `{}`                         | marca "Ao vivo"; refaz tudo, **exceto** no 1º |
-| `changes` | fim de cada lote                                               | `ChangeBatch`                | planeja a busca (ver "A tela busca só…")      |
-| `resync`  | lote grande demais ou o Windows perdeu eventos                 | `{}`                         | refaz árvore e arquivo aberto                 |
-| `failure` | o watcher parou (pasta sumiu ou o sistema recusou)             | `ErrorBody` (`watch_failed`) | mostra "ao vivo indisponível"                 |
+| Evento    | Quando                                                     | `data`                       | A tela faz                                    |
+| --------- | ---------------------------------------------------------- | ---------------------------- | --------------------------------------------- |
+| `ready`   | quando a raiz e **todas** as subpastas já estão observadas | `{}`                         | marca "Ao vivo"; refaz tudo, **exceto** no 1º |
+| `changes` | fim de cada lote                                           | `ChangeBatch`                | planeja a busca (ver "A tela busca só…")      |
+| `resync`  | lote grande demais ou o Windows perdeu eventos             | `{}`                         | refaz árvore e arquivo aberto                 |
+| `failure` | o watcher parou (pasta sumiu ou o sistema recusou)         | `ErrorBody` (`watch_failed`) | mostra "ao vivo indisponível"                 |
 
 - O `ready` existe porque o `EventSource` só avisa "abriu" quando o server escreve algo; ele é
   também o ponto de ressincronia depois de uma queda.
@@ -430,7 +430,7 @@ Regra de dependência igual à de sempre (`domain` → `data` → `http`).
 | -------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `domain` | `watch-path.ts`           | texto cru do evento → caminho relativo com `/` (`null` = sem nome = perda de eventos); `isIgnoredPath` (qualquer trecho em `IGNORED_DIRECTORIES`) |
 | `domain` | `change-accumulator.ts`   | acumula caminhos do lote com a dica de tipo, sem timer nem I/O; passou do limite = estouro                                                        |
-| `data`   | `ChangeSource` (contrato) | `subscribe(listener) → cancelar`; mensagens `changes`, `resync`, `failure`                                                                        |
+| `data`   | `ChangeSource` (contrato) | `subscribe(listener, onReady) → cancelar`; mensagens `changes`, `resync`, `failure`                                                               |
 | `data`   | `memory-change-source.ts` | versão de teste, com `emit()` e contagem de ouvintes                                                                                              |
 | `data`   | `disk-change-source.ts`   | watchers (ver "Watchers") + relógio + `lstat`; liga no 1º ouvinte e desliga no último                                                             |
 | `http`   | `events-routes.ts`        | `GET /api/events` com `streamSSE`; manda `ready`, repassa mensagens, cancela ao fechar                                                            |
@@ -486,7 +486,35 @@ ignorados rodando no 1º passo do callback. Por isso (opção B, aprovada pelo m
 - **Pasta observada que some:** o Windows não emite `error`; o watcher dela entra em laço com o
   caminho **absoluto** dela como nome (dezenas de milhares por segundo). Na raiz: `failure` e tudo
   fecha. Numa subpasta: fecha só o watcher dela; o evento da raiz conta o que sumiu.
-- Erro de qualquer watcher: `failure` e tudo fecha. Uma nova inscrição tenta de novo.
+- Erro do watcher da **raiz** (ou da leitura da raiz): `failure` e tudo fecha. Uma nova inscrição
+  tenta de novo.
+- Erro do watcher de **uma subpasta** (7.4, pedido do mantenedor): fecha só o dela e manda
+  `resync`; o ao vivo do resto continua. A subpasta é **reaberta com espera crescente** (pedido do
+  mantenedor): 1 s, 2 s, 4 s, 8 s, 16 s e depois a cada 30 s (teto), sem limite de tentativas
+  enquanto ela for pasta. Reaberta, sai outro `resync` (o que mudou enquanto estava fechada não
+  chegou). Se ela não é mais pasta, desiste (o evento da raiz conta o que sumiu). Um `rename` dela
+  na raiz, ou uma nova inscrição, também a reabre e cancela a tentativa marcada.
+  - Erro logo depois de reabrir continua dobrando a espera; depois de 30 s sem erro, a próxima
+    espera volta a 1 s.
+  - O timer da tentativa só existe enquanto a subpasta espera; ao desligar (`stop()` ou último
+    ouvinte), é cancelado: com o app parado, **nenhum timer**. Testado com relógio falso.
+- **Cobertura (conferida no 7.4):** arquivos soltos na raiz são do watcher da raiz; cada subpasta
+  de 1º nível tem watcher **recursivo**, que cobre todos os níveis abaixo dela. Pasta de 1º nível
+  criada depois abre o dela pelo `rename` da raiz (o que for gravado dentro dela antes disso chega
+  como o `created` da própria pasta, e a tela busca a árvore).
+
+### Fluxo SSE no server (7.4)
+
+- `ChangeSource.subscribe(listener, onReady)`: `onReady` sai uma vez, quando a raiz e todas as
+  subpastas já estão abertas. A rota manda `ready` só nessa hora; o que chegar antes espera e sai
+  logo depois dele, na ordem.
+- Depois de `failure`, o fluxo **termina**: a tela reabre com a espera crescente, e a nova
+  inscrição tenta ligar o watcher de novo.
+- O fluxo termina também quando a tela fecha e quando o server para; nos três casos o ouvinte é
+  cancelado, e o último desliga os watchers.
+- `stop()` (`http/server-stop.ts`): encerra os fluxos SSE, fecha o server e devolve em até 1 s
+  (o que sobra no prazo é cortado). Em desenvolvimento, `Ctrl+C` já usa o `stop()`; o passo 6
+  liga o mesmo `stop()` ao fim da entrada padrão (`--app`).
 
 ### Reconexão
 
