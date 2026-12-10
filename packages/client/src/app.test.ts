@@ -214,7 +214,10 @@ describe('App: Markdown', () => {
 
     await toggle('Código').trigger('click')
     await flushPromises()
-    expect(content(wrapper).find('[data-markdown-view]').exists()).toBe(false)
+    // O renderizado continua montado, escondido, convertendo em segundo plano.
+    expect(content(wrapper).find('[data-markdown-view]').attributes('style')).toContain(
+      'display: none',
+    )
     expect(content(wrapper).find('[data-code-view]').text()).toContain('# Exemplo')
 
     await toggle('Renderizado').trigger('click')

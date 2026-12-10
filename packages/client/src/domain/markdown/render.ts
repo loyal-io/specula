@@ -1,8 +1,9 @@
 import { AppError } from '@specula/shared'
 import MarkdownIt from 'markdown-it'
-import type { MarkdownIt as MarkdownItInstance, StateCore, Token } from 'markdown-it'
+import type { Env, MarkdownIt as MarkdownItInstance, StateCore, Token } from 'markdown-it'
 import { ANCHOR_ID_PREFIX, classifyLink, isAllowedLink, localImagePath, slugify } from './links.ts'
 import type { LinkTarget } from './links.ts'
+import { mayDefineReference, splitMarkdown, type SplitOptions } from './blocks.ts'
 
 // Markdown → HTML seguro (spec 001, "Arquivos Markdown"). Função pura: texto + caminho do arquivo
 // entram, HTML sai; nada de DOM, rede ou disco. Por isso testa sem navegador.
@@ -20,11 +21,18 @@ export type CodeHighlightingPlugin = (markdown: MarkdownItInstance) => void
 export interface RenderOptions {
   /** Caminho (relativo à pasta, com `/`) → endereço da imagem (`GET /api/files/raw`). */
   imageUrl: (path: string) => string
+  /** Tamanho dos pedaços de `renderParts` (padrão em `blocks.ts`; aqui só para teste). */
+  split?: SplitOptions
 }
 
 export interface MarkdownRenderer {
   /** `filePath`: caminho do `.md` aberto, relativo à pasta; os links relativos partem dele. */
   render(text: string, filePath: string, options: RenderOptions): string
+  /**
+   * O mesmo HTML de `render`, em pedaços (cada `next()` converte um trecho do arquivo): quem chama
+   * decide quando converter o próximo. Juntar todos dá o resultado de `render`.
+   */
+  renderParts(text: string, filePath: string, options: RenderOptions): Iterator<string, void>
 }
 
 type RenderContext = {
@@ -32,6 +40,10 @@ type RenderContext = {
   imageUrl: (path: string) => string
   /** Pilha dos links abertos: o `link_close` precisa saber o que o `link_open` decidiu. */
   openLinks: LinkTarget[]
+  /** Ids de título já usados no arquivo (vale entre pedaços): o repetido ganha `-1`, `-2`… */
+  headingIds: Map<string, number>
+  /** Definições `[nome]: url` (o markdown-it lê e grava aqui; vale entre pedaços). */
+  references?: NonNullable<Env['references']>
 }
 
 function isRenderContext(value: unknown): value is RenderContext {
@@ -40,7 +52,8 @@ function isRenderContext(value: unknown): value is RenderContext {
     value !== null &&
     'filePath' in value &&
     'imageUrl' in value &&
-    'openLinks' in value
+    'openLinks' in value &&
+    'headingIds' in value
   )
 }
 
@@ -65,7 +78,7 @@ function textOf(token: Token): string {
 
 /** Todo título ganha `id="md-<texto>"` (repetido: `-1`, `-2`…), para `#âncora` rolar até ele. */
 function headingIds(state: StateCore): void {
-  const used = new Map<string, number>()
+  const used = contextOf(state.env).headingIds
   state.tokens.forEach((token, index) => {
     if (token.type !== 'heading_open') return
     const inline = state.tokens[index + 1]
@@ -176,10 +189,33 @@ function createMarkdown(codeHighlighting: CodeHighlightingPlugin): MarkdownItIns
  */
 export function createMarkdownRenderer(codeHighlighting: CodeHighlightingPlugin): MarkdownRenderer {
   const markdown = createMarkdown(codeHighlighting)
+
+  function newContext(filePath: string, options: RenderOptions): RenderContext {
+    return { filePath, imageUrl: options.imageUrl, openLinks: [], headingIds: new Map() }
+  }
+
+  function* renderParts(text: string, filePath: string, options: RenderOptions) {
+    const context = newContext(filePath, options)
+    const parts = splitMarkdown(text, options.split)
+    // 1ª volta: as definições de link (`[x]: url`) do arquivo todo, porque um link num pedaço pode
+    // usar a definição de outro. Só a leitura de blocos (é ela que acha as definições, com a regra
+    // exata do markdown-it), e só nos pedaços que podem ter uma. Um pedaço por vez: `''` não é HTML,
+    // só devolve a vez a quem chama.
+    for (const part of parts) {
+      if (!mayDefineReference(part)) continue
+      markdown.block.parse(part.replace(/\r\n?/g, '\n'), markdown, context, [])
+      yield ''
+    }
+    // 2ª volta: o HTML, pedaço por pedaço.
+    for (const part of parts) {
+      yield markdown.renderer.render(markdown.parse(part, context), markdown.options, context)
+    }
+  }
+
   return {
     render(text, filePath, options) {
-      const context: RenderContext = { filePath, imageUrl: options.imageUrl, openLinks: [] }
-      return markdown.render(text, context)
+      return [...renderParts(text, filePath, options)].join('')
     },
+    renderParts,
   }
 }

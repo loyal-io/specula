@@ -12,3 +12,22 @@ export const animationFrame: FrameScheduler = (task) => {
     cancelAnimationFrame(id)
   }
 }
+
+/**
+ * Segundo plano: quando o navegador está ocioso (`requestIdleCallback`), depois de desenhar e de
+ * atender a entrada. Sem ele (ambiente de teste), cai num `setTimeout`.
+ */
+export const idleTime: FrameScheduler = (task) => {
+  if (typeof requestIdleCallback === 'function') {
+    const id = requestIdleCallback(() => {
+      task()
+    })
+    return () => {
+      cancelIdleCallback(id)
+    }
+  }
+  const id = setTimeout(task, 0)
+  return () => {
+    clearTimeout(id)
+  }
+}

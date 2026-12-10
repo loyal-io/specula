@@ -1,0 +1,207 @@
+import { AppError, type ErrorCode } from '@specula/shared'
+import {
+  getCurrentScope,
+  onScopeDispose,
+  ref,
+  shallowRef,
+  toValue,
+  watch,
+  type MaybeRefOrGetter,
+} from 'vue'
+import { animationFrame, idleTime, type FrameScheduler } from './frame-scheduler.ts'
+import { useMarkdownRenderer } from './use-markdown-renderer.ts'
+
+// Markdown renderizado convertido em segundo plano, em pedaços (paliativo aprovado em 2026-12-10).
+// Com o modo Código na tela, o `.md` vai sendo convertido nas folgas do navegador; ao trocar para
+// Renderizado ele já está pronto. Na tela (ou se a pessoa troca antes de terminar), a conversão
+// passa para os quadros, com mais tempo por quadro, e o que já foi convertido aparece.
+
+/** Um pedaço do HTML. A chave vem do conteúdo: pedaço igual ao de antes não é redesenhado. */
+export interface MarkdownPart {
+  key: string
+  html: string
+}
+
+/** Texto + caminho → o HTML em pedaços (o padrão é o conversor da tela). */
+export type PartsRenderer = (text: string, path: string) => Iterator<string, void>
+
+export interface MarkdownPartsOptions {
+  /** Endereço de cada imagem local (usado pelo conversor padrão). */
+  imageUrl: (path: string) => string
+  /** Padrão: `useMarkdownRenderer().renderParts`. */
+  render?: PartsRenderer
+  /** Na tela. Padrão: `requestAnimationFrame`. */
+  scheduleFrame?: FrameScheduler
+  /** Fora da tela. Padrão: `requestIdleCallback`. */
+  scheduleIdle?: FrameScheduler
+  /** Tempo de conversão por quadro com o renderizado na tela, em ms. */
+  activeBudgetMs?: number
+  /** Tempo de conversão por folga com o renderizado fora da tela, em ms. */
+  idleBudgetMs?: number
+  /** Relógio (ms). Padrão: `performance.now`. */
+  now?: () => number
+}
+
+const ACTIVE_BUDGET_MS = 10
+const IDLE_BUDGET_MS = 5
+
+/** FNV-1a de 32 bits, em base 36. */
+function hash(text: string): string {
+  let value = 0x811c9dc5
+  for (let index = 0; index < text.length; index++) {
+    value ^= text.charCodeAt(index)
+    value = Math.imul(value, 0x01000193)
+  }
+  return (value >>> 0).toString(36)
+}
+
+/**
+ * - Arquivo novo: começa do zero e mostra os pedaços conforme ficam prontos. Na tela, o 1º pedaço
+ *   sai na hora (arquivo pequeno aparece inteiro, sem esperar quadro).
+ * - Mesmo arquivo com texto novo (ao vivo) e a versão anterior completa: a anterior fica na tela
+ *   até a nova terminar; só os pedaços que mudaram são trocados.
+ * - Texto novo do mesmo arquivo no meio de uma conversão: ela termina (e aparece) e depois vem só o
+ *   texto mais recente, sem fila. Recomeçar a cada mudança faria a tela nunca chegar à versão nova
+ *   quando o arquivo muda mais rápido do que a conversão termina.
+ * - Caminho novo cancela a conversão em andamento.
+ * - Falha do conversor: `error` com o código; a tela mostra o aviso.
+ */
+export function useMarkdownParts(
+  text: MaybeRefOrGetter<string>,
+  path: MaybeRefOrGetter<string>,
+  active: MaybeRefOrGetter<boolean>,
+  options: MarkdownPartsOptions,
+) {
+  const render =
+    options.render ??
+    ((value: string, filePath: string) =>
+      useMarkdownRenderer().renderParts(value, filePath, { imageUrl: options.imageUrl }))
+  const scheduleFrame = options.scheduleFrame ?? animationFrame
+  const scheduleIdle = options.scheduleIdle ?? idleTime
+  const activeBudgetMs = options.activeBudgetMs ?? ACTIVE_BUDGET_MS
+  const idleBudgetMs = options.idleBudgetMs ?? IDLE_BUDGET_MS
+  const now = options.now ?? (() => performance.now())
+
+  const parts = shallowRef<MarkdownPart[]>([])
+  /** Todo o arquivo mostrado está convertido. */
+  const done = ref(false)
+  const error = ref<ErrorCode | null>(null)
+
+  let cancel: (() => void) | null = null
+  let job: (() => void) | null = null
+  let shownPath: string | null = null
+  /** O texto mais recente do mesmo arquivo, que chegou durante uma conversão (só o último vale). */
+  let queued: string | null = null
+
+  function stop(): void {
+    cancel?.()
+    cancel = null
+    job = null
+  }
+
+  function schedule(): void {
+    cancel?.()
+    const step = job
+    cancel = step === null ? null : (toValue(active) ? scheduleFrame : scheduleIdle)(step)
+  }
+
+  function start(value: string, filePath: string): void {
+    stop()
+    queued = null
+    // Ao vivo com a versão anterior completa: ela fica na tela até a nova terminar.
+    const keepShown = filePath === shownPath && done.value && error.value === null
+    shownPath = filePath
+    error.value = null
+    if (!keepShown) {
+      parts.value = []
+      done.value = false
+    }
+
+    let iterator: Iterator<string, void>
+    try {
+      iterator = render(value, filePath)
+    } catch (cause) {
+      fail(cause)
+      return
+    }
+    const built: MarkdownPart[] = []
+    const seen = new Map<string, number>()
+
+    function step(): void {
+      cancel = null
+      const began = now()
+      const budget = toValue(active) ? activeBudgetMs : idleBudgetMs
+      let finished = false
+      try {
+        do {
+          const next = iterator.next()
+          if (next.done === true) {
+            finished = true
+            break
+          }
+          // `''` é só a vez devolvida pelo conversor (lendo as definições de link), sem HTML.
+          if (next.value === '') continue
+          const base = hash(next.value)
+          const count = seen.get(base) ?? 0
+          seen.set(base, count + 1)
+          built.push({ key: `${base}-${String(count)}`, html: next.value })
+        } while (now() - began < budget)
+      } catch (cause) {
+        fail(cause)
+        return
+      }
+      if (finished) {
+        job = null
+        parts.value = built.slice()
+        done.value = true
+        startQueued()
+        return
+      }
+      if (!keepShown) parts.value = built.slice()
+      schedule()
+    }
+
+    job = step
+    if (toValue(active)) step()
+    else schedule()
+  }
+
+  function startQueued(): void {
+    const next = queued
+    if (next !== null && shownPath !== null) start(next, shownPath)
+  }
+
+  function fail(cause: unknown): void {
+    const next = queued
+    stop()
+    const appError = cause instanceof AppError ? cause : new AppError('unknown', { cause })
+    error.value = appError.code
+    parts.value = []
+    done.value = false
+    // Um texto mais novo pode não ter o problema.
+    queued = next
+    startQueued()
+  }
+
+  watch(
+    () => [toValue(text), toValue(path)] as const,
+    ([value, filePath]) => {
+      if (job !== null && filePath === shownPath) queued = value
+      else start(value, filePath)
+    },
+    { immediate: true },
+  )
+
+  // Trocou de Código para Renderizado (ou o contrário) no meio: o resto vai para os quadros (ou
+  // volta para as folgas).
+  watch(
+    () => toValue(active),
+    () => {
+      if (job !== null) schedule()
+    },
+  )
+
+  if (getCurrentScope()) onScopeDispose(stop)
+
+  return { parts, done, error }
+}

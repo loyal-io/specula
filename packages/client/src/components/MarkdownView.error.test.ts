@@ -10,8 +10,14 @@ import MarkdownView from './MarkdownView.vue'
 
 const render = vi.hoisted(() => vi.fn<(text: string, path: string) => string>())
 
+// A tela converte em pedaços (`renderParts`): aqui, um pedaço só, com o resultado do `render` falso.
 vi.mock('#composables/use-markdown-renderer.ts', () => ({
-  useMarkdownRenderer: () => ({ render }),
+  useMarkdownRenderer: () => ({
+    render,
+    *renderParts(text: string, path: string) {
+      yield render(text, path)
+    },
+  }),
 }))
 
 const UNKNOWN_MESSAGE = 'Algo deu errado.'

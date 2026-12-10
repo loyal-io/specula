@@ -57,6 +57,12 @@ const imageUrl = useImageUrl()
 const view = computed(() =>
   readerView({ file: file.value, error: error.value, mode: markdownMode.value }),
 )
+// O `.md` aberto, também no modo Código: o renderizado vai sendo convertido em segundo plano (fora
+// da tela) e está pronto quando a pessoa troca para Renderizado.
+const markdownDoc = computed(() => {
+  const rendered = readerView({ file: file.value, error: error.value, mode: 'rendered' })
+  return rendered.kind === 'markdown' ? rendered : null
+})
 // `useFileTree` entrega a lista como somente leitura; o componente da árvore quer uma lista comum.
 const expandedFolders = computed(() => [...openFolders.value])
 
@@ -102,23 +108,34 @@ watch(
   { flush: 'post' },
 )
 
-/** Rola até o título com esse id (já com o prefixo `md-`); id que não existe: não faz nada. */
-function scrollToAnchor(id: string): void {
-  for (const element of scroller.value?.querySelectorAll('[id]') ?? []) {
+/** Rola até o título com esse id (já com o prefixo `md-`); devolve se achou. */
+function scrollToAnchor(id: string): boolean {
+  for (const element of scroller.value?.querySelectorAll('[data-markdown-view] [id]') ?? []) {
     if (element.id === id) {
       element.scrollIntoView({ block: 'start' })
-      return
+      return true
     }
   }
+  return false
 }
+
+// Título que ainda não foi convertido (o `.md` grande chega em pedaços): rola quando terminar.
+let pendingAnchor: { path: string; id: string } | null = null
 
 /** Link relativo do `.md`: abre as pastas do arquivo, abre o arquivo e rola até o título. */
 async function openLink(target: string, anchor: string): Promise<void> {
+  pendingAnchor = null
   await reveal(target)
   await open(target)
   // Depois que o conteúdo novo aparece (e a rolagem ao topo acima já aconteceu).
   await nextTick()
-  if (anchor !== '') scrollToAnchor(anchor)
+  if (anchor !== '' && !scrollToAnchor(anchor)) pendingAnchor = { path: target, id: anchor }
+}
+
+function onMarkdownReady(): void {
+  const pending = pendingAnchor
+  pendingAnchor = null
+  if (pending !== null && pending.path === path.value) scrollToAnchor(pending.id)
 }
 
 function onOpenLink(target: string, anchor: string): void {
@@ -163,14 +180,26 @@ function onOpenLink(target: string, anchor: string): void {
               :kind="view.kind"
             />
             <FileNotice v-else-if="view.kind === 'notice'" :kind="view.reason" :code="view.code" />
-            <MarkdownView
-              v-else-if="view.kind === 'markdown'"
-              :text="view.text"
-              :path="view.path"
-              :image-url="imageUrl"
-              @open-file="onOpenLink"
-            />
-            <CodeView v-else :text="view.text" :path="view.path" :font-size="fontSize" />
+            <template v-else>
+              <!-- No modo Código, o renderizado fica montado e escondido, convertendo aos poucos. -->
+              <MarkdownView
+                v-if="markdownDoc !== null"
+                v-show="view.kind === 'markdown'"
+                :text="markdownDoc.text"
+                :path="markdownDoc.path"
+                :image-url="imageUrl"
+                :active="view.kind === 'markdown'"
+                @open-file="onOpenLink"
+                @ready="onMarkdownReady"
+              />
+              <CodeView
+                v-if="view.kind === 'code'"
+                :text="view.text"
+                :path="view.path"
+                :font-size="fontSize"
+                :scroller="scroller"
+              />
+            </template>
           </template>
         </main>
       </div>

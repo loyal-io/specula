@@ -1,35 +1,50 @@
 <script setup lang="ts">
-import { AppError, type ErrorCode } from '@specula/shared'
-import { computed, useTemplateRef } from 'vue'
+import { useTemplateRef, watch } from 'vue'
+import { useCopyAll } from '#composables/use-copy-all.ts'
 import { useMarkdownActions } from '#composables/use-markdown-actions.ts'
-import { useMarkdownRenderer } from '#composables/use-markdown-renderer.ts'
+import { useMarkdownParts } from '#composables/use-markdown-parts.ts'
 import FileNotice from './FileNotice.vue'
 
-const props = defineProps<{
-  /** Texto do `.md`. */
-  text: string
-  /** Caminho do `.md` aberto, relativo à pasta, com `/`: os links relativos partem dele. */
-  path: string
-  /** Caminho da imagem → endereço dela (`GET /api/files/raw`). */
-  imageUrl: (path: string) => string
-}>()
+const props = withDefaults(
+  defineProps<{
+    /** Texto do `.md`. */
+    text: string
+    /** Caminho do `.md` aberto, relativo à pasta, com `/`: os links relativos partem dele. */
+    path: string
+    /** Caminho da imagem → endereço dela (`GET /api/files/raw`). */
+    imageUrl: (path: string) => string
+    /**
+     * Na tela? Fora dela (modo Código), a conversão segue em segundo plano, nas folgas do
+     * navegador, para o renderizado estar pronto quando a pessoa trocar de modo.
+     */
+    active?: boolean
+  }>(),
+  { active: true },
+)
 
 const emit = defineEmits<{
   /** Link para outro arquivo da pasta (e, se houver, o id do título: vazio = nenhum). */
   openFile: [path: string, anchor: string]
+  /** O arquivo todo está convertido (os títulos do fim já existem para as âncoras). */
+  ready: []
 }>()
 
-// Se o conversor (ou o Shiki dos blocos de código) falhar, mostra o aviso de erro de leitura em vez
-// de derrubar a tela; a causa fica no `AppError`.
-const rendered = computed<{ html: string; code: null } | { html: null; code: ErrorCode }>(() => {
-  try {
-    const html = useMarkdownRenderer().render(props.text, props.path, { imageUrl: props.imageUrl })
-    return { html, code: null }
-  } catch (cause) {
-    const error = cause instanceof AppError ? cause : new AppError('unknown', { cause })
-    return { html: null, code: error.code }
-  }
-})
+// Convertido em pedaços (`use-markdown-parts`). Se o conversor (ou o Shiki dos blocos de código)
+// falhar, mostra o aviso de erro de leitura em vez de derrubar a tela; a causa fica no `AppError`.
+const { parts, done, error } = useMarkdownParts(
+  () => props.text,
+  () => props.path,
+  () => props.active,
+  { imageUrl: (path) => props.imageUrl(path) },
+)
+
+watch(
+  done,
+  (value) => {
+    if (value) emit('ready')
+  },
+  { flush: 'post' },
+)
 
 const container = useTemplateRef<HTMLElement>('container')
 const { onClick, onImageError } = useMarkdownActions(container, {
@@ -37,23 +52,34 @@ const { onClick, onImageError } = useMarkdownActions(container, {
     emit('openFile', path, anchor)
   },
 })
+
+// Ctrl+A seleciona só o documento, não a árvore e as barras (spec 002, "Cópia"). Com tudo
+// convertido, a cópia fica com o navegador (o texto copiado é o que se vê); antes disso, copia o
+// texto-fonte inteiro, e não só a parte que já apareceu.
+useCopyAll({
+  root: () => (props.active ? container.value : null),
+  text: () => (done.value ? null : props.text),
+})
 </script>
 
 <template>
   <!--
     Único `v-html` do Specula (regra da spec 001, "Arquivos Markdown"). É seguro porque o HTML vem
-    só do `renderMarkdown`: HTML escrito no documento vira texto, link e imagem passam por filtro
-    e todo atributo é escapado. O teste de XSS cobre isto. Não passe aqui HTML de outra origem.
+    só do `renderMarkdown` (em pedaços): HTML escrito no documento vira texto, link e imagem passam
+    por filtro e todo atributo é escapado. O teste de XSS cobre isto. Não passe aqui HTML de outra
+    origem.
   -->
-  <FileNotice v-if="rendered.code !== null" kind="error" :code="rendered.code" />
+  <FileNotice v-if="error !== null" kind="error" :code="error" />
   <article
     v-else
     ref="container"
     data-markdown-view
+    :data-markdown-ready="done ? '' : undefined"
     @click="onClick"
     @error.capture="onImageError"
-    v-html="rendered.html"
-  />
+  >
+    <div v-for="part in parts" :key="part.key" data-md-part v-html="part.html" />
+  </article>
 </template>
 
 <style>
@@ -64,6 +90,26 @@ const { onClick, onImageError } = useMarkdownActions(container, {
   color: var(--sp-fg);
   line-height: 1.6;
   overflow-wrap: anywhere;
+}
+
+/*
+  Cada pedaço fora da vista não é calculado nem desenhado: ao trocar para Renderizado, o navegador
+  só monta a parte visível (documento grande aparece sem travar). O tamanho estimado vira o real
+  depois que o pedaço aparece uma vez.
+*/
+[data-markdown-view] [data-md-part] {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 2000px;
+}
+/*
+  Com isso, a margem de um pedaço não se junta mais à do vizinho (somariam). O pedaço começa em
+  parágrafo, lista, tabela etc. (sem margem em cima): vale a de baixo do anterior, como antes.
+  Começa em título ou linha: vale a de cima dele, e a de baixo do anterior sai.
+*/
+[data-markdown-view]
+  [data-md-part]:has(+ [data-md-part] > :is(h1, h2, h3, h4, h5, h6, hr):first-child)
+  > :last-child {
+  margin-bottom: 0;
 }
 
 [data-markdown-view] :is(h1, h2, h3, h4, h5, h6) {
