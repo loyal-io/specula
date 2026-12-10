@@ -56,13 +56,26 @@ function hash(text: string): string {
 }
 
 /**
+ * Os pedaços novos já convertidos e, embaixo, o resto da versão anterior: a partir do último pedaço
+ * novo que também existe na anterior (o corte pelo conteúdo deixa os pedaços sem mudança iguais).
+ */
+function withOldTail(built: readonly MarkdownPart[], old: readonly MarkdownPart[]): MarkdownPart[] {
+  for (let index = built.length - 1; index >= 0; index--) {
+    const key = built[index]?.key
+    const match = old.findIndex((part) => part.key === key)
+    if (match !== -1) return [...built, ...old.slice(match + built.length - index)]
+  }
+  return [...built, ...old.slice(built.length)]
+}
+
+/**
  * - Arquivo novo: começa do zero e mostra os pedaços conforme ficam prontos. Na tela, o 1º pedaço
  *   sai na hora (arquivo pequeno aparece inteiro, sem esperar quadro).
- * - Mesmo arquivo com texto novo (ao vivo) e a versão anterior completa: a anterior fica na tela
- *   até a nova terminar; só os pedaços que mudaram são trocados.
- * - Texto novo do mesmo arquivo no meio de uma conversão: ela termina (e aparece) e depois vem só o
- *   texto mais recente, sem fila. Recomeçar a cada mudança faria a tela nunca chegar à versão nova
- *   quando o arquivo muda mais rápido do que a conversão termina.
+ * - Mesmo arquivo com texto novo (ao vivo): a conversão em andamento é cancelada e a nova começa na
+ *   hora, sem fila. A tela não esvazia: os pedaços novos entram de cima para baixo no lugar dos
+ *   antigos, e o resto da versão anterior fica embaixo até ser alcançado. Por isso, mesmo com o
+ *   arquivo mudando mais rápido do que a conversão termina, o começo já mostra a versão nova. O
+ *   conversor guarda os pedaços que não mudaram (`part-cache`): recomeçar custa pouco.
  * - Caminho novo cancela a conversão em andamento.
  * - Falha do conversor: `error` com o código; a tela mostra o aviso.
  */
@@ -90,8 +103,6 @@ export function useMarkdownParts(
   let cancel: (() => void) | null = null
   let job: (() => void) | null = null
   let shownPath: string | null = null
-  /** O texto mais recente do mesmo arquivo, que chegou durante uma conversão (só o último vale). */
-  let queued: string | null = null
 
   function stop(): void {
     cancel?.()
@@ -107,9 +118,9 @@ export function useMarkdownParts(
 
   function start(value: string, filePath: string): void {
     stop()
-    queued = null
-    // Ao vivo com a versão anterior completa: ela fica na tela até a nova terminar.
-    const keepShown = filePath === shownPath && done.value && error.value === null
+    // Ao vivo: a versão anterior (completa ou não) fica na tela até os pedaços novos a alcançarem.
+    const previous = parts.value
+    const keepShown = filePath === shownPath && previous.length > 0 && error.value === null
     shownPath = filePath
     error.value = null
     if (!keepShown) {
@@ -154,10 +165,9 @@ export function useMarkdownParts(
         job = null
         parts.value = built.slice()
         done.value = true
-        startQueued()
         return
       }
-      if (!keepShown) parts.value = built.slice()
+      parts.value = keepShown ? withOldTail(built, previous) : built.slice()
       schedule()
     }
 
@@ -166,28 +176,18 @@ export function useMarkdownParts(
     else schedule()
   }
 
-  function startQueued(): void {
-    const next = queued
-    if (next !== null && shownPath !== null) start(next, shownPath)
-  }
-
   function fail(cause: unknown): void {
-    const next = queued
     stop()
     const appError = cause instanceof AppError ? cause : new AppError('unknown', { cause })
     error.value = appError.code
     parts.value = []
     done.value = false
-    // Um texto mais novo pode não ter o problema.
-    queued = next
-    startQueued()
   }
 
   watch(
     () => [toValue(text), toValue(path)] as const,
     ([value, filePath]) => {
-      if (job !== null && filePath === shownPath) queued = value
-      else start(value, filePath)
+      start(value, filePath)
     },
     { immediate: true },
   )

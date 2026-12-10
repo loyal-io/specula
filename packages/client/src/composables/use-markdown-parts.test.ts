@@ -111,54 +111,58 @@ describe('useMarkdownParts: na tela (modo Renderizado)', () => {
     expect(s.frames.tasks).toHaveLength(0)
   })
 
-  test('ao vivo: a versão completa fica na tela até a nova terminar; pedaço igual mantém a chave', async () => {
+  test('ao vivo: os pedaços novos entram no lugar dos antigos, sem piscar; pedaço igual mantém a chave', async () => {
     const s = setup({ text: NINE, active: true })
     while (s.frames.tasks.length > 0) s.frames.runOne()
     const before = s.parts.value
     s.text.value = 'a|b|c|d|E|f|g|h|i'
     await nextTick()
-    // Sem piscar: nada muda até a nova versão inteira ficar pronta.
-    expect(s.parts.value).toBe(before)
+    // Sem piscar: o começo novo é igual ao antigo e o resto da versão anterior fica embaixo.
+    expect(s.html()).toBe('abcdefghi')
     expect(s.done.value).toBe(true)
+    s.frames.runOne()
+    // O pedaço mudado já aparece, sem esperar o fim; nada some nem se repete.
+    expect(s.html()).toBe('abcdEfghi')
     while (s.frames.tasks.length > 0) s.frames.runOne()
     expect(s.html()).toBe('abcdEfghi')
     const keys = (list: typeof before) => list.map((part) => part.key)
     expect(keys(s.parts.value).filter((key) => !keys(before).includes(key))).toHaveLength(1)
   })
 
-  test('ao vivo mais rápido que a conversão: a atual termina e aparece, depois só a mais recente', async () => {
-    // Pegaria: recomeçar a cada mudança e a tela nunca chegar à versão nova (ou piscar vazia).
+  test('ao vivo mais rápido que a conversão: cancela a antiga e começa a nova na hora, sem fila', async () => {
+    // Pegaria: a versão nova esperando a antiga terminar (ou uma fila de versões velhas).
     const s = setup({ text: NINE, active: true })
     expect(s.html()).toBe('abc')
     s.text.value = '1|2|3|4|5|6'
     await nextTick()
+    expect(s.html()).toBe('123')
     s.text.value = 'x|y|z|w'
     await nextTick()
-    // A conversão em andamento não foi jogada fora nem esvaziou a tela.
-    expect(s.html()).toBe('abc')
+    // A nova aparece já no mesmo quadro, sem a tela esvaziar.
+    expect(s.html()).toBe('xyz')
+    expect(s.frames.tasks).toHaveLength(1)
     s.frames.runOne()
-    s.frames.runOne()
-    expect(s.html()).toBe('abcdefghi')
-    // Depois dela, só o texto mais recente (o do meio nunca é convertido).
-    while (s.frames.tasks.length > 0) s.frames.runOne()
     expect(s.html()).toBe('xyzw')
-    expect(s.rendered).toEqual([NINE, 'x|y|z|w'])
+    expect(s.done.value).toBe(true)
+    expect(s.frames.tasks).toHaveLength(0)
+    // Nenhuma versão velha é retomada depois.
+    expect(s.rendered).toEqual([NINE, '1|2|3|4|5|6', 'x|y|z|w'])
   })
 
-  test('mudanças sem parar ainda mostram versões novas', async () => {
+  test('mudanças sem parar: cada versão nova aparece no começo na hora, sem a tela esvaziar', async () => {
     // Pegaria: a versão antiga presa na tela enquanto o arquivo não para de mudar.
     const s = setup({ text: NINE, active: true })
-    const shown = new Set<string>()
+    while (s.frames.tasks.length > 0) s.frames.runOne()
     for (let round = 0; round < 12; round++) {
-      s.text.value = `${NINE}|v${String(round)}`
+      s.text.value = `v${String(round)}|${NINE}`
       await nextTick()
+      expect(s.html().startsWith(`v${String(round)}ab`)).toBe(true)
+      expect(s.html()).toContain('ghi')
       s.frames.runOne()
-      shown.add(s.html())
     }
-    expect([...shown].some((html) => html.includes('v'))).toBe(true)
   })
 
-  test('o conversor pode devolver a vez sem HTML (`\'\'`): não vira pedaço', () => {
+  test("o conversor pode devolver a vez sem HTML (`''`): não vira pedaço", () => {
     const s = setup({ text: 'a||b', active: true })
     expect(s.parts.value.map((part) => part.html)).toEqual(['a', 'b'])
   })

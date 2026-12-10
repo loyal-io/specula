@@ -6,6 +6,11 @@
 // já terminou: parágrafo, tabela, citação e código indentado acabam na linha em branco, e um texto
 // na coluna 0 não continua item de lista. O item de lista fica de fora para não partir uma lista em
 // duas. O que atravessa pedaços (ids de título e definições `[x]: url`) é tratado em `render.ts`.
+//
+// Limite conhecido: um bloco sem corte possível (lista sem linha em branco entre os itens,
+// parágrafo enorme, bloco de código cercado) fica num pedaço só, por maior que seja. Cortar dentro
+// dele mudaria o HTML (duas listas, a numeração, dois `<pre>`). Medido: ~0,4 ms por KB de lista
+// (300 KB ≈ 130 ms, uma vez). O caro é colorir código, e isso tem teto: `MAX_HIGHLIGHTED_LINES`.
 
 /** Abaixo disto o pedaço não termina (exceto no fim do arquivo). */
 const MIN_PART = 4 * 1024

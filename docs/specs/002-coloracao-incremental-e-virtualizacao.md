@@ -10,10 +10,10 @@ Ao vivo, cada salvar do arquivo aberto refaz a coloração **do arquivo inteiro*
 todas as linhas. Medição do 7.6 (2026-12-10, Edge, Windows, server de desenvolvimento), depois de
 fatiar o Shiki em pedaços (lote de 4 linhas, teto de 6 ms por quadro):
 
-| Arquivo (`.ts`) | Pior _long task_ durante as edições | Quadros de script (Shiki e Vue)     |
-| --------------- | ----------------------------------- | ----------------------------------- |
-| 300 linhas      | nenhuma                             | não medido                          |
-| 1000 linhas     | nenhuma                             | não medido                          |
+| Arquivo (`.ts`) | Pior _long task_ durante as edições | Quadros de script (Shiki e Vue)                               |
+| --------------- | ----------------------------------- | ------------------------------------------------------------- |
+| 300 linhas      | nenhuma                             | não medido                                                    |
+| 1000 linhas     | nenhuma                             | não medido                                                    |
 | 3000 linhas     | 52 a 76 ms                          | 8 a 15 ms, mais ~10 ms de desenho (quadros de **13 a 29 ms**) |
 
 O teto da spec 001 é **8 ms de trabalho por quadro**. Com 3000 linhas fica acima. Há duas causas
@@ -70,12 +70,12 @@ O arquivo aberto pode ter até 1 MB (spec 001), então o pior caso real é bem m
 
 ### Opções
 
-| Opção                                                                       | Prós                                                      | Contras                                                                                |
-| --------------------------------------------------------------------------- | --------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| **A. Estado por linha + parar quando coincide** (recomendada)               | Edição comum custa poucas linhas; resultado idêntico ao completo | Mais código no `use-code-lines`; depende de comparar estados; um vetor a mais na memória |
-| B. Só estado por pedaço (a cada N linhas) e recolorir do pedaço da edição   | Menos memória; sem comparar a cada linha                  | Recolore até N linhas a mais; parar exige comparar do mesmo jeito                      |
-| C. Colorir só o que está visível (sem estado guardado)                      | Simples                                                   | Errado: a cor de uma linha depende das de cima (comentário de bloco, crase, heredoc)   |
-| D. Nada (manter o que existe)                                               | Zero risco                                                | 3000 linhas continuam acima do teto                                                    |
+| Opção                                                                     | Prós                                                             | Contras                                                                                  |
+| ------------------------------------------------------------------------- | ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| **A. Estado por linha + parar quando coincide** (recomendada)             | Edição comum custa poucas linhas; resultado idêntico ao completo | Mais código no `use-code-lines`; depende de comparar estados; um vetor a mais na memória |
+| B. Só estado por pedaço (a cada N linhas) e recolorir do pedaço da edição | Menos memória; sem comparar a cada linha                         | Recolore até N linhas a mais; parar exige comparar do mesmo jeito                        |
+| C. Colorir só o que está visível (sem estado guardado)                    | Simples                                                          | Errado: a cor de uma linha depende das de cima (comentário de bloco, crase, heredoc)     |
+| D. Nada (manter o que existe)                                             | Zero risco                                                       | 3000 linhas continuam acima do teto                                                      |
 
 Recomendação: **A**. B é o plano de reserva se a memória por linha passar do orçamento.
 
@@ -105,12 +105,12 @@ Recomendação: **A**. B é o plano de reserva se a memória por linha passar do
 
 ### Opções
 
-| Opção                                                                 | Prós                                                                  | Contras                                                                                  |
-| --------------------------------------------------------------------- | --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| **A. Janela própria** (`visible-range` + composable + espaçador) (recomendada) | Sem dependência; altura fixa deixa a conta simples; encaixa nas camadas | Código nosso para manter; os casos de borda (zoom, rolagem rápida) são nossos           |
-| B. Biblioteca de virtualização (ex.: uma de lista virtual para Vue)   | Casos de borda já resolvidos                                          | Dependência nova (exige ok, pesa no bundle e na RAM); pensada para itens de altura variável, com mais peso do que o preciso |
-| C. `content-visibility: auto` em cada linha, sem JS                   | Quase nenhum código; Ctrl+F e Ctrl+A continuam nativos                | Os 3000 nós continuam no DOM e o Vue ainda os compara; só ataca layout e desenho, não o custo de script; suporte varia |
-| D. Sem virtualização (só a mudança 1)                                 | Mantém Ctrl+F e Ctrl+A nativos                                        | Vue e DOM ainda cuidam de todas as linhas; não sabemos se basta (a medir após a mudança 1) |
+| Opção                                                                          | Prós                                                                    | Contras                                                                                                                     |
+| ------------------------------------------------------------------------------ | ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| **A. Janela própria** (`visible-range` + composable + espaçador) (recomendada) | Sem dependência; altura fixa deixa a conta simples; encaixa nas camadas | Código nosso para manter; os casos de borda (zoom, rolagem rápida) são nossos                                               |
+| B. Biblioteca de virtualização (ex.: uma de lista virtual para Vue)            | Casos de borda já resolvidos                                            | Dependência nova (exige ok, pesa no bundle e na RAM); pensada para itens de altura variável, com mais peso do que o preciso |
+| C. `content-visibility: auto` em cada linha, sem JS                            | Quase nenhum código; Ctrl+F e Ctrl+A continuam nativos                  | Os 3000 nós continuam no DOM e o Vue ainda os compara; só ataca layout e desenho, não o custo de script; suporte varia      |
+| D. Sem virtualização (só a mudança 1)                                          | Mantém Ctrl+F e Ctrl+A nativos                                          | Vue e DOM ainda cuidam de todas as linhas; não sabemos se basta (a medir após a mudança 1)                                  |
 
 Recomendação: **A**, entregue **depois** da mudança 1 e com **um ponto de decisão por medição**:
 se, só com a mudança 1, o quadro de 3000 linhas ficar abaixo de 8 ms e o de 1 MB abrir sem
@@ -119,16 +119,16 @@ atual do mantenedor: planejar as duas; a medição decide quanto da segunda é p
 
 ## O que muda para o usuário
 
-| Ação                          | Hoje                                            | Com a virtualização                                                                                                                 |
-| ----------------------------- | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| **Ctrl+F** (busca do navegador/WebView) | Acha qualquer linha do arquivo                  | Nos arquivos grandes a busca nativa acharia só as linhas montadas, então a **busca própria** a substitui (texto completo, leva a tela à ocorrência). Abaixo do limite: nativa, como hoje. |
-| **Copiar tudo** (Ctrl+A, Ctrl+C) | Copia o arquivo inteiro                         | Pelo DOM, copiaria só as linhas montadas. **Tratado**: ver "Cópia".                                                                  |
-| **Copiar parte** (arrastar o mouse) | Copia o trecho                                  | Dentro da faixa montada: igual. Selecionar além da faixa, rolando: só o montado, até a "Cópia, nível 2"                                |
-| **Rolagem** (roda, barra, PgUp/PgDn, Home/End, setas) | Nativa                                          | Igual: a rolagem continua nativa. Rolagem muito rápida pode mostrar, por um quadro, linhas ainda sem texto (a folga existe para evitar isso) |
-| **Posição ao vivo**           | Não muda ao atualizar o texto (decisão 7)       | Igual: a altura total só muda se o número de linhas mudar; desligar o `overflow-anchor` na tela de código para o navegador não "puxar" a posição |
-| **Ao trocar de arquivo ou de modo** | Volta ao topo                                   | Igual                                                                                                                               |
-| **Tamanho da fonte** (`Ctrl +/−/0`) | Linhas redimensionam                            | Igual; a altura da linha e a largura são recalculadas                                                                               |
-| **Leitor de tela**            | Lê as linhas do DOM                             | Lê só as montadas; o `aria-rowcount`/posição da área descreve o total (a UX confirma o texto)                                       |
+| Ação                                                  | Hoje                                      | Com a virtualização                                                                                                                                                                       |
+| ----------------------------------------------------- | ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Ctrl+F** (busca do navegador/WebView)               | Acha qualquer linha do arquivo            | Nos arquivos grandes a busca nativa acharia só as linhas montadas, então a **busca própria** a substitui (texto completo, leva a tela à ocorrência). Abaixo do limite: nativa, como hoje. |
+| **Copiar tudo** (Ctrl+A, Ctrl+C)                      | Copia o arquivo inteiro                   | Pelo DOM, copiaria só as linhas montadas. **Tratado**: ver "Cópia".                                                                                                                       |
+| **Copiar parte** (arrastar o mouse)                   | Copia o trecho                            | Dentro da faixa montada: igual. Selecionar além da faixa, rolando: só o montado, até a "Cópia, nível 2"                                                                                   |
+| **Rolagem** (roda, barra, PgUp/PgDn, Home/End, setas) | Nativa                                    | Igual: a rolagem continua nativa. Rolagem muito rápida pode mostrar, por um quadro, linhas ainda sem texto (a folga existe para evitar isso)                                              |
+| **Posição ao vivo**                                   | Não muda ao atualizar o texto (decisão 7) | Igual: a altura total só muda se o número de linhas mudar; desligar o `overflow-anchor` na tela de código para o navegador não "puxar" a posição                                          |
+| **Ao trocar de arquivo ou de modo**                   | Volta ao topo                             | Igual                                                                                                                                                                                     |
+| **Tamanho da fonte** (`Ctrl +/−/0`)                   | Linhas redimensionam                      | Igual; a altura da linha e a largura são recalculadas                                                                                                                                     |
+| **Leitor de tela**                                    | Lê as linhas do DOM                       | Lê só as montadas; o `aria-rowcount`/posição da área descreve o total (a UX confirma o texto)                                                                                             |
 
 ### Cópia
 
@@ -172,17 +172,24 @@ acima de 1000 linhas**, a **cópia do nível 1** e a **busca própria no arquivo
 ordem segue decidida (mudança 1, medir, depois a mudança 2). Se a medição do subpasso 4 mostrar
 que a virtualização não é necessária, o mantenedor decide de novo (a 7b só existe por causa dela).
 
+**Tomada (2026-12-10): bloco de código grande no Markdown sai sem cor.** No Markdown renderizado,
+um bloco de código com mais de **500 linhas** sai sem coloração, com o mesmo texto (constante
+`MAX_HIGHLIGHTED_LINES` em `domain/markdown/render.ts`). Colorir é a parte cara da conversão e um
+bloco não se divide em pedaços: um de 8 mil linhas travava a tela por cerca de 2,4 s. É uma
+exceção à regra "blocos de código com Shiki" da spec 001 e um paliativo: o jeito certo (colorir
+o bloco aos poucos, como o código) vem depois.
+
 **Fora desta spec:** busca em todos os arquivos da pasta (assunto levantado em 2026-12-10, ainda
 sem decisão nem spec).
 
 ## Testes
 
-| Camada               | O que testa                                                                                                                                                                                                                                                                                                                                  |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `client/domain`      | `visible-range`: altura, folga, início e fim do arquivo, arquivo menor que a tela, zoom, faixa nunca fora de `[0, n]`. `diff` de linhas (prefixo e sufixo): igual, uma linha, inserir, apagar, trocar tudo, arquivo vazio, `\r\n`.                                                                                                              |
+| Camada               | O que testa                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `client/domain`      | `visible-range`: altura, folga, início e fim do arquivo, arquivo menor que a tela, zoom, faixa nunca fora de `[0, n]`. `diff` de linhas (prefixo e sufixo): igual, uma linha, inserir, apagar, trocar tudo, arquivo vazio, `\r\n`.                                                                                                                                                                                                                                                                                                                                                                                              |
 | `client/composables` | `use-code-lines`: **equivalência** (para cada edição de uma tabela de casos, o resultado incremental é idêntico, linha e cor, a `highlightLines` do texto novo inteiro). Casos: editar no meio, abrir `/*` ou crase (propaga até o fim), fechar (volta a coincidir), inserir e apagar linhas, editar a 1ª e a última linha, rajada de edições (cancelamento), Shiki falhando no meio, linguagem sem cor. Conta de **chamadas** ao Shiki (a edição comum recolore poucas linhas, com agendador e relógio falsos). `use-visible-lines`: rolagem, redimensionar, no máximo uma atualização por quadro, limpeza do ouvinte ao sair. |
-| `client/components`  | `CodeView` acima do limite: monta só a faixa; número de linha correto no meio do arquivo; o espaçador mantém a altura; abaixo do limite: igual a hoje; `Ctrl+A` + `copy` entrega o texto completo; sem `v-html`.                                                                                                                               |
-| E2E (`packages/e2e`) | Caixa-preta, na fixture com arquivo grande: rolar até o fim e ver a última linha com o número certo; `Ctrl+A`, `Ctrl+C` e conferir o texto inteiro na área de transferência; editar uma linha com a tela aberta e ver o texto e a cor novos sem mexer na rolagem; contagem de linhas montadas pequena. Atualiza `docs/e2e.md`. |
+| `client/components`  | `CodeView` acima do limite: monta só a faixa; número de linha correto no meio do arquivo; o espaçador mantém a altura; abaixo do limite: igual a hoje; `Ctrl+A` + `copy` entrega o texto completo; sem `v-html`.                                                                                                                                                                                                                                                                                                                                                                                                                |
+| E2E (`packages/e2e`) | Caixa-preta, na fixture com arquivo grande: rolar até o fim e ver a última linha com o número certo; `Ctrl+A`, `Ctrl+C` e conferir o texto inteiro na área de transferência; editar uma linha com a tela aberta e ver o texto e a cor novos sem mexer na rolagem; contagem de linhas montadas pequena. Atualiza `docs/e2e.md`.                                                                                                                                                                                                                                                                                                  |
 
 Regra de ouro (da equivalência): se um teste de equivalência falha, a mudança 1 não entra.
 
@@ -192,35 +199,35 @@ Mesmo roteiro e mesmo ambiente da medição do 7.6 (Edge, server de desenvolvime
 com 300, 1000 e 3000 linhas, mais um de 1 MB). Registrar antes e depois na spec 001. Valores
 **propostos**, a aprovar:
 
-| Item                                                                     | Meta                                                                       |
-| ------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
-| Quadro com 3000 linhas, editando uma linha no meio                       | script ≤ **8 ms** em todos os quadros; nenhuma _long task_                 |
-| Shiki por edição comum (1 linha, estado volta a coincidir)               | ≤ **2 ms**, medido no composable                                           |
-| Pior caso (edição abre `/*` na linha 1)                                  | não pior que hoje: continua em pedaços de ≤ 6 ms por quadro, sem _long task_ |
-| Abrir arquivo de 1 MB                                                    | nenhum quadro > **50 ms**                                                  |
-| Linhas montadas (arquivo acima do limite)                                | ≤ tela + 2 folgas (ex.: ≲ 100); número medido e registrado                 |
-| Do salvar ao texto na tela (3000 linhas)                                 | não pior que 0,7–1,4 s da medição do 7.6; meta de 0,5 s do orçamento do passo 7 |
-| RAM extra da tela (vetor de estados, 3000 linhas)                        | ≤ **1 MB**; se passar, opção B da mudança 1                                |
-| Rolagem contínua (roda e arrastar a barra) com 3000 linhas               | sem _long task_; nenhum quadro em branco visível no teste manual           |
-| Dark e light                                                             | conferido à mão (regra de ouro 9), nas duas mudanças                       |
-| Ctrl+F (nativo abaixo do limite, próprio acima) e cópia                  | comportamento da tabela "O que muda", conferido à mão e no E2E             |
+| Item                                                       | Meta                                                                            |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| Quadro com 3000 linhas, editando uma linha no meio         | script ≤ **8 ms** em todos os quadros; nenhuma _long task_                      |
+| Shiki por edição comum (1 linha, estado volta a coincidir) | ≤ **2 ms**, medido no composable                                                |
+| Pior caso (edição abre `/*` na linha 1)                    | não pior que hoje: continua em pedaços de ≤ 6 ms por quadro, sem _long task_    |
+| Abrir arquivo de 1 MB                                      | nenhum quadro > **50 ms**                                                       |
+| Linhas montadas (arquivo acima do limite)                  | ≤ tela + 2 folgas (ex.: ≲ 100); número medido e registrado                      |
+| Do salvar ao texto na tela (3000 linhas)                   | não pior que 0,7–1,4 s da medição do 7.6; meta de 0,5 s do orçamento do passo 7 |
+| RAM extra da tela (vetor de estados, 3000 linhas)          | ≤ **1 MB**; se passar, opção B da mudança 1                                     |
+| Rolagem contínua (roda e arrastar a barra) com 3000 linhas | sem _long task_; nenhum quadro em branco visível no teste manual                |
+| Dark e light                                               | conferido à mão (regra de ouro 9), nas duas mudanças                            |
+| Ctrl+F (nativo abaixo do limite, próprio acima) e cópia    | comportamento da tabela "O que muda", conferido à mão e no E2E                  |
 
 ## Subpassos
 
 Um por vez, como no passo 5 e no 7: cada um termina com `pnpm lint`, `pnpm type-check` e `pnpm test`
 verdes e é mostrado ao mantenedor. Ciclo: front-end → QA → verificador → commit só com o ok.
 
-| #   | O que entra                                                                                                                                                                       | Quem faz                  |
-| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
-| 1   | Investigação curta (sem mudar o produto): como obter e comparar o estado por linha no Shiki que já usamos; custo de chamar linha a linha; ajuste da meta de RAM. Resultado escrito aqui | Front-end                 |
-| 2   | `client/domain`: diff de linhas (prefixo e sufixo), testes unitários                                                                                                              | Front-end                 |
-| 3   | `use-code-lines`: estados por linha, recolorir só a faixa, parar ao coincidir; testes de equivalência e de contagem de chamadas                                                   | Front-end, QA nos testes  |
-| 4   | Medição da mudança 1 (mesmo roteiro do 7.6). **Ponto de decisão**: o tamanho da mudança 2 sai daqui                                                                               | Verificador               |
-| 5   | `client/domain/visible-range.ts` + `use-visible-lines`; testes                                                                                                                    | Front-end                 |
-| 6   | `CodeView`: janela, espaçador, largura, número de linha, `overflow-anchor`; limite de linhas                                                                                       | Front-end; UX confere o aviso |
-| 7   | Cópia (nível 1; nível 2 se o mantenedor pedir)                                                                                                                                | Front-end                 |
-| 7b  | Busca própria para arquivos virtualizados: UX desenha e o mantenedor aprova; depois `domain` (achar ocorrências, puro), composable e barra de busca; testes e E2E | UX, depois Front-end      |
-| 8   | E2E, medição final de aceite, verificação manual em dark e light; registra as medições na spec 001; fecha                                                                         | QA, Verificador           |
+| #   | O que entra                                                                                                                                                                             | Quem faz                      |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| 1   | Investigação curta (sem mudar o produto): como obter e comparar o estado por linha no Shiki que já usamos; custo de chamar linha a linha; ajuste da meta de RAM. Resultado escrito aqui | Front-end                     |
+| 2   | `client/domain`: diff de linhas (prefixo e sufixo), testes unitários                                                                                                                    | Front-end                     |
+| 3   | `use-code-lines`: estados por linha, recolorir só a faixa, parar ao coincidir; testes de equivalência e de contagem de chamadas                                                         | Front-end, QA nos testes      |
+| 4   | Medição da mudança 1 (mesmo roteiro do 7.6). **Ponto de decisão**: o tamanho da mudança 2 sai daqui                                                                                     | Verificador                   |
+| 5   | `client/domain/visible-range.ts` + `use-visible-lines`; testes                                                                                                                          | Front-end                     |
+| 6   | `CodeView`: janela, espaçador, largura, número de linha, `overflow-anchor`; limite de linhas                                                                                            | Front-end; UX confere o aviso |
+| 7   | Cópia (nível 1; nível 2 se o mantenedor pedir)                                                                                                                                          | Front-end                     |
+| 7b  | Busca própria para arquivos virtualizados: UX desenha e o mantenedor aprova; depois `domain` (achar ocorrências, puro), composable e barra de busca; testes e E2E                       | UX, depois Front-end          |
+| 8   | E2E, medição final de aceite, verificação manual em dark e light; registra as medições na spec 001; fecha                                                                               | QA, Verificador               |
 
 ## Fora de escopo (por enquanto)
 
@@ -235,10 +242,10 @@ verdes e é mostrado ao mantenedor. Ciclo: front-end → QA → verificador → 
 
 ## Riscos
 
-| Risco                                                              | Resposta                                                                                      |
-| ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------- |
-| Estado não comparável ou caro de guardar                           | Subpasso 1 descobre antes de codar; reserva: opção B (estado a cada N linhas) ou descartar     |
-| Cor errada por parar cedo demais                                   | Teste de equivalência obrigatório; na dúvida, recolore até o fim                              |
-| Ctrl+F nativo incompleto em arquivo grande                         | Limite de linhas e busca própria para esses arquivos (subpasso 7b)                            |
-| Regressão de acessibilidade (leitor de tela só vê as linhas montadas) | UX define o texto; E2E com a árvore ARIA da evidência                                         |
-| Desalinho da janela ao dar zoom ou trocar de fonte                 | Altura da linha medida do elemento, não suposta; teste de zoom                                |
+| Risco                                                                 | Resposta                                                                                   |
+| --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Estado não comparável ou caro de guardar                              | Subpasso 1 descobre antes de codar; reserva: opção B (estado a cada N linhas) ou descartar |
+| Cor errada por parar cedo demais                                      | Teste de equivalência obrigatório; na dúvida, recolore até o fim                           |
+| Ctrl+F nativo incompleto em arquivo grande                            | Limite de linhas e busca própria para esses arquivos (subpasso 7b)                         |
+| Regressão de acessibilidade (leitor de tela só vê as linhas montadas) | UX define o texto; E2E com a árvore ARIA da evidência                                      |
+| Desalinho da janela ao dar zoom ou trocar de fonte                    | Altura da linha medida do elemento, não suposta; teste de zoom                             |

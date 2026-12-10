@@ -4,6 +4,7 @@ import type { Env, MarkdownIt as MarkdownItInstance, StateCore, Token } from 'ma
 import { ANCHOR_ID_PREFIX, classifyLink, isAllowedLink, localImagePath, slugify } from './links.ts'
 import type { LinkTarget } from './links.ts'
 import { mayDefineReference, splitMarkdown, type SplitOptions } from './blocks.ts'
+import { createPartCache, type HeadingCounter } from './part-cache.ts'
 
 // Markdown → HTML seguro (spec 001, "Arquivos Markdown"). Função pura: texto + caminho do arquivo
 // entram, HTML sai; nada de DOM, rede ou disco. Por isso testa sem navegador.
@@ -17,6 +18,20 @@ import { mayDefineReference, splitMarkdown, type SplitOptions } from './blocks.t
 
 /** Quem pinta os blocos de código (o Shiki entra de fora: `domain/` não conhece o Shiki). */
 export type CodeHighlightingPlugin = (markdown: MarkdownItInstance) => void
+
+/**
+ * Bloco de código com mais linhas que isto sai sem cor (o texto é o mesmo). Colorir é a parte cara
+ * da conversão (~0,3 ms por linha) e um bloco não se divide em pedaços: um de 8 mil linhas travaria
+ * a tela por segundos. Vale igual para o arquivo inteiro e em pedaços.
+ */
+export const MAX_HIGHLIGHTED_LINES = 500
+
+/** Linhas do bloco (o markdown-it entrega o código com a quebra da última linha). */
+function lineCount(code: string): number {
+  let breaks = 0
+  for (let index = code.indexOf('\n'); index !== -1; index = code.indexOf('\n', index + 1)) breaks++
+  return code.endsWith('\n') ? breaks : breaks + 1
+}
 
 export interface RenderOptions {
   /** Caminho (relativo à pasta, com `/`) → endereço da imagem (`GET /api/files/raw`). */
@@ -41,7 +56,7 @@ type RenderContext = {
   /** Pilha dos links abertos: o `link_close` precisa saber o que o `link_open` decidiu. */
   openLinks: LinkTarget[]
   /** Ids de título já usados no arquivo (vale entre pedaços): o repetido ganha `-1`, `-2`… */
-  headingIds: Map<string, number>
+  headingIds: HeadingCounter
   /** Definições `[nome]: url` (o markdown-it lê e grava aqui; vale entre pedaços). */
   references?: NonNullable<Env['references']>
 }
@@ -120,6 +135,12 @@ function createMarkdown(codeHighlighting: CodeHighlightingPlugin): MarkdownItIns
   const markdown = MarkdownIt({ html: false, linkify: false, typographer: false, breaks: false })
   markdown.validateLink = isAllowedLink
   codeHighlighting(markdown)
+  const highlight = markdown.options.highlight
+  if (highlight) {
+    // `''` faz o markdown-it escrever o bloco sem cor (texto escapado), como sem realce nenhum.
+    markdown.options.highlight = (code, language, attributes) =>
+      lineCount(code) > MAX_HIGHLIGHTED_LINES ? '' : highlight(code, language, attributes)
+  }
 
   const escape = (value: string): string => markdown.utils.escapeHtml(value)
   const { rules } = markdown.renderer
@@ -189,6 +210,8 @@ function createMarkdown(codeHighlighting: CodeHighlightingPlugin): MarkdownItIns
  */
 export function createMarkdownRenderer(codeHighlighting: CodeHighlightingPlugin): MarkdownRenderer {
   const markdown = createMarkdown(codeHighlighting)
+  // Ao vivo, a conversão seguinte do mesmo arquivo reaproveita os pedaços que não mudaram.
+  const cache = createPartCache()
 
   function newContext(filePath: string, options: RenderOptions): RenderContext {
     return { filePath, imageUrl: options.imageUrl, openLinks: [], headingIds: new Map() }
@@ -206,9 +229,19 @@ export function createMarkdownRenderer(codeHighlighting: CodeHighlightingPlugin)
       markdown.block.parse(part.replace(/\r\n?/g, '\n'), markdown, context, [])
       yield ''
     }
-    // 2ª volta: o HTML, pedaço por pedaço.
+    // 2ª volta: o HTML, pedaço por pedaço (o que não mudou desde a última conversão vem guardado).
+    cache.begin({
+      filePath,
+      imageUrl: options.imageUrl,
+      references: JSON.stringify(context.references ?? {}),
+      partCount: parts.length,
+    })
+    const counts = new Map<string, number>()
     for (const part of parts) {
-      yield markdown.renderer.render(markdown.parse(part, context), markdown.options, context)
+      yield cache.render(part, counts, (counter) => {
+        context.headingIds = counter
+        return markdown.renderer.render(markdown.parse(part, context), markdown.options, context)
+      })
     }
   }
 
