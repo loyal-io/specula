@@ -42,6 +42,7 @@
   --sp-removed-bg: #ffebe9;
   --sp-changed: #9a6700; /* ponto de "alterado" na árvore */
   --sp-live: #1a7f37; /* ● Ao vivo */
+  --sp-warn: #9a6700; /* ◌ Reconectando… */
 }
 
 [data-theme='dark'] {
@@ -60,6 +61,7 @@
   --sp-removed-bg: #25171c;
   --sp-changed: #d29922;
   --sp-live: #3fb950;
+  --sp-warn: #d29922;
 }
 
 /* As cores viram classes do Tailwind (`bg-surface`, `text-muted`…) que trocam com o tema. */
@@ -78,4 +80,5 @@
   --color-removed-bg: var(--sp-removed-bg);
   --color-changed: var(--sp-changed);
   --color-live: var(--sp-live);
+  --color-warn: var(--sp-warn);
 }

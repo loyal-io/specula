@@ -2,10 +2,11 @@
 import type { VersionInfo } from '@specula/shared'
 import { mount } from '@vue/test-utils'
 import { describe, expect, test } from 'vitest'
+import type { LiveSituation } from '#composables/live-situation.ts'
 import StatusBar from './StatusBar.vue'
 
-// Spec 001, "Tela", item 4: rodapé com a pasta à esquerda e a versão curta à direita; a versão por
-// extenso aparece na dica. "Ao vivo" só entra no passo 7.
+// Spec 001, "Tela", item 4, e "Reconexão": rodapé com a situação do ao vivo e a pasta à esquerda e a
+// versão curta à direita; a versão por extenso aparece na dica.
 
 const VERSION: VersionInfo = {
   label: 'Specula 0.1.0 · dev +5 · abc1234',
@@ -13,8 +14,19 @@ const VERSION: VersionInfo = {
   semver: '0.1.0-dev.5+abc1234',
 }
 
-function view(folderPath: string | null, version: VersionInfo | null) {
-  return mount(StatusBar, { props: { folderPath, version } })
+function view(
+  folderPath: string | null,
+  version: VersionInfo | null,
+  situation: LiveSituation | null = null,
+) {
+  return mount(StatusBar, { props: { situation, folderPath, version } })
+}
+
+const OFFLINE: LiveSituation = {
+  kind: 'offline',
+  symbol: '○',
+  text: 'Sem conexão',
+  detail: 'Tentativa 3 · próxima em 4 s',
 }
 
 describe('StatusBar', () => {
@@ -51,9 +63,27 @@ describe('StatusBar', () => {
     expect(view(null, null).text()).toBe('')
   })
 
-  test('não mostra "Ao vivo" (entra só no passo 7)', () => {
-    // Pegaria: situação "Ao vivo" aparecendo antes de existir o canal de eventos.
-    expect(view('/p', VERSION).text()).not.toContain('Ao vivo')
+  test('a situação vem antes da pasta, com símbolo e texto, numa região aria-live', () => {
+    // Pegaria: estado só por cor, ou mudança de conexão que o leitor de tela não anuncia.
+    const wrapper = view('/p', null, OFFLINE)
+    const region = wrapper.get('[data-testid="live-situation"]')
+    expect(region.attributes('aria-live')).toBe('polite')
+    expect(region.text()).toBe('○ Sem conexão')
+    expect(region.get('[aria-hidden="true"]').text()).toBe('○')
+    expect(wrapper.text()).toMatch(/^○ Sem conexão\s*\/p$/)
+  })
+
+  test('o detalhe da situação fica na dica; sem detalhe, sem dica', () => {
+    // Pegaria: tentativa e código escritos no rodapé, ou dica "undefined" fora do modo dev.
+    expect(view('/p', null, OFFLINE).get('[data-kind]').attributes('title')).toBe(OFFLINE.detail)
+    const quiet = view('/p', null, { ...OFFLINE, detail: null })
+    expect(quiet.get('[data-kind]').attributes('title')).toBeUndefined()
+  })
+
+  test('sem situação (conectando), a região existe vazia', () => {
+    // Pegaria: região aria-live criada só depois (o leitor de tela perde o 1º anúncio).
+    const region = view('/p', VERSION).get('[data-testid="live-situation"]')
+    expect(region.text()).toBe('')
   })
 
   test('texto com marcação HTML na pasta aparece como texto', () => {

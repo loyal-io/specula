@@ -37,23 +37,23 @@ Público: devs que usam IA, em máquina limitada. Tela leve, sem enfeite, sem an
 
 ## 3. Estados
 
-| Situação                                       | O que a tela mostra                                                                                                       |
-| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| Nenhuma pasta aberta (só via ícone, sem pasta) | Janela "Selecionar pasta" do Windows (spec, passo 6). Se cancelar, o app fecha. Sem tela própria.                         |
-| Abrindo (app esperando o server)               | Página local "Abrindo…" (spec, passo 6).                                                                                  |
-| Carregando árvore                              | Esqueleto de 5 a 6 linhas cinza na árvore; sem spinner girando.                                                           |
-| Carregando arquivo                             | Mantém o conteúdo anterior até chegar o novo; só aparece "Carregando…" na barra se passar de ~300 ms.                     |
-| Pasta vazia (ou só itens ignorados)            | Na árvore: "Pasta vazia". No conteúdo: "Escolha um arquivo na árvore".                                                    |
-| Nenhum arquivo escolhido                       | "Escolha um arquivo na árvore".                                                                                           |
-| Arquivo acima de 1 MB                          | Aviso no lugar do conteúdo: "Arquivo grande demais para abrir (mais de 1 MB). O Specula não abre arquivos desse tamanho." |
-| Binário / PDF / outros                         | "Arquivo binário. O Specula só mostra texto."                                                                             |
-| Imagem aberta pela árvore                      | Mesmo aviso de binário (spec: imagem direta fica fora). Dentro de um `.md`, a imagem aparece.                             |
-| Imagem do `.md` ausente                        | No lugar da imagem: "Imagem não encontrada: <caminho>". A página continua.                                                |
-| Imagem externa no `.md`                        | Mostra o texto alternativo, sem carregar.                                                                                 |
-| `.md` vazio                                    | "Este arquivo está vazio."                                                                                                |
-| Arquivo apagado enquanto aberto                | "Este arquivo foi apagado." e o último conteúdo some; árvore se atualiza.                                                 |
-| Server caiu / sem conexão                      | Rodapé: "○ Sem conexão". Conteúdo anterior fica visível. Mensagem de erro abaixo.                                         |
-| Erro ao ler arquivo                            | Bloco de erro no conteúdo (ver seção 6).                                                                                  |
+| Situação                                       | ● Ao vivo · ◌ Reconectando… · ○ Sem conexão · ○ Ao vivo indisponível                                                                                               |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Nenhuma pasta aberta (só via ícone, sem pasta) | Janela "Selecionar pasta" do Windows (spec, passo 6). Se cancelar, o app fecha. Sem tela própria.                                                                  |
+| Abrindo (app esperando o server)               | Página local "Abrindo…" (spec, passo 6).                                                                                                                           |
+| Carregando árvore                              | Esqueleto de 5 a 6 linhas cinza na árvore; sem spinner girando.                                                                                                    |
+| Carregando arquivo                             | Mantém o conteúdo anterior até chegar o novo; só aparece "Carregando…" na barra se passar de ~300 ms.                                                              |
+| Pasta vazia (ou só itens ignorados)            | Na árvore: "Pasta vazia". No conteúdo: "Escolha um arquivo na árvore".                                                                                             |
+| Nenhum arquivo escolhido                       | "Escolha um arquivo na árvore".                                                                                                                                    |
+| Arquivo acima de 1 MB                          | Aviso no lugar do conteúdo: "Arquivo grande demais para abrir (mais de 1 MB). O Specula não abre arquivos desse tamanho."                                          |
+| Binário / PDF / outros                         | "Arquivo binário. O Specula só mostra texto."                                                                                                                      |
+| Imagem aberta pela árvore                      | Mesmo aviso de binário (spec: imagem direta fica fora). Dentro de um `.md`, a imagem aparece.                                                                      |
+| Imagem do `.md` ausente                        | No lugar da imagem: "Imagem não encontrada: <caminho>". A página continua.                                                                                         |
+| Imagem externa no `.md`                        | Mostra o texto alternativo, sem carregar.                                                                                                                          |
+| `.md` vazio                                    | "Este arquivo está vazio."                                                                                                                                         |
+| Arquivo apagado enquanto aberto                | "Este arquivo foi apagado." + "Ele não está mais na pasta. Escolha outro arquivo na árvore." (sem botão); árvore se atualiza; se o arquivo voltar, reabre sozinho. |
+| Ao vivo / conexão                              | Rodapé, antes da pasta: um dos 4 estados da seção 9. Conteúdo anterior fica visível.                                                                               |
+| Erro ao ler arquivo                            | Bloco de erro no conteúdo (ver seção 6).                                                                                                                           |
 
 ## 4. Teclado e acessibilidade
 
@@ -117,3 +117,23 @@ Detalhes que a spec não definia; o `CodeView.vue` do subpasso 5.4 já está de 
 2. **Só cor do tema**, sem negrito nem itálico. Mantém a leitura limpa e o código leve; contraste AA nos dois temas.
 3. **Quebra de linha final não cria linha vazia.** Um texto que termina em `\n` mostra tantas linhas quanto as que têm conteúdo (sem número "fantasma" no fim).
 4. **Rolagem do conteúdo:** volta ao topo ao mudar o caminho ou o modo (Renderizado/Código); **não** volta ao mudar só o texto (ao vivo, passo 7), para não tirar o leitor do lugar. Ver decisão 7 da seção 7 e o subpasso 5.7 da spec.
+
+## 9. Ao vivo: rodapé e aviso de apagado (passo 7.7, aprovado pelo mantenedor em 2026-12-10)
+
+| Estado                 | Quando                                          | Símbolo e cor do símbolo      |
+| ---------------------- | ----------------------------------------------- | ----------------------------- |
+| (nada)                 | 1ª conexão, até o server ficar pronto           | —                             |
+| ● Ao vivo              | server pronto (`ready`)                         | `●` verde (`--sp-live`)       |
+| ◌ Reconectando…        | 1ª queda; tenta de novo em 1 s                  | `◌` âmbar (`--sp-warn`)       |
+| ○ Sem conexão          | 2ª queda seguida em diante                      | `○` vermelho (`--sp-removed`) |
+| ○ Ao vivo indisponível | o watcher parou (`failure`); a leitura continua | `○` cinza (`--sp-muted`)      |
+
+- Só o símbolo leva cor; o texto fica na cor do rodapé. Nunca só cor: sempre símbolo e texto.
+- O símbolo é `aria-hidden`; a região da situação é `aria-live="polite"` e existe desde o início.
+- "Ao vivo" aparece também no estado normal (decisão do mantenedor): discreto e anunciado ao
+  leitor de tela quando volta.
+- Detalhe (tentativa, próxima espera, código do erro): só no modo de desenvolvimento, na dica ao
+  passar o mouse.
+- Sem animação. Contraste: o par light/dark de cada cor é conferido em `theme.test.ts`.
+- Arquivo apagado: título "Este arquivo foi apagado." (cor do texto) e apoio "Ele não está mais na
+  pasta. Escolha outro arquivo na árvore." (discreto). É `role="status"`, não alerta.

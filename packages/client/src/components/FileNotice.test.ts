@@ -6,7 +6,7 @@ import FileNotice from './FileNotice.vue'
 
 // Spec 001, subpasso 5.6 + docs/ux/tela-leitor.md (seção 3): aviso no lugar do conteúdo.
 
-type Kind = 'none' | 'empty' | 'too-large' | 'binary' | 'error'
+type Kind = 'none' | 'empty' | 'gone' | 'too-large' | 'binary' | 'error'
 
 function notice(kind: Kind, code?: ErrorCode) {
   const wrapper = mount(FileNotice, { props: code === undefined ? { kind } : { kind, code } })
@@ -23,7 +23,7 @@ const TEXTS: [Kind, string][] = [
   ['binary', 'Arquivo binário. O Specula só mostra texto.'],
 ]
 
-const STATUS_KINDS: Kind[] = ['none', 'empty', 'too-large', 'binary']
+const STATUS_KINDS: Kind[] = ['none', 'empty', 'gone', 'too-large', 'binary']
 
 describe('FileNotice', () => {
   test.each(TEXTS)('"%s" mostra o texto do desenho de UX', (kind, text) => {
@@ -34,6 +34,16 @@ describe('FileNotice', () => {
   test.each(STATUS_KINDS)('"%s" é um aviso de situação (role=status), não um alerta', (kind) => {
     // Pegaria: leitor de tela anunciando como erro uma situação normal (arquivo vazio, nenhum escolhido).
     expect(notice(kind).attributes('role')).toBe('status')
+  })
+
+  test('apagado: título e linha de apoio, sem botão', () => {
+    // Pegaria: aviso sem dizer o que fazer, ou com ação que a tela não tem.
+    const paragraph = notice('gone')
+    expect(paragraph.findAll('span').map((span) => span.text())).toEqual([
+      'Este arquivo foi apagado.',
+      'Ele não está mais na pasta. Escolha outro arquivo na árvore.',
+    ])
+    expect(paragraph.find('button').exists()).toBe(false)
   })
 
   test('erro é um alerta (role=alert) com a mensagem do código', () => {

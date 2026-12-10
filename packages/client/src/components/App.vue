@@ -3,6 +3,7 @@ import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { useAppInfo } from '#composables/use-app-info.ts'
 import { useFileTree } from '#composables/use-file-tree.ts'
 import { useFontSize } from '#composables/use-font-size.ts'
+import { liveSituation } from '#composables/live-situation.ts'
 import { useLiveUpdates } from '#composables/use-live-updates.ts'
 import { useImageUrl } from '#composables/use-image-url.ts'
 import { useMarkdownMode } from '#composables/use-markdown-mode.ts'
@@ -42,10 +43,14 @@ const {
 } = useFileTree(props.api, store)
 const { version, load: loadVersion } = useAppInfo(props.api)
 const openFile = useOpenFile(props.api, store)
-const { path, file, error, slow, open } = openFile
+const { path, file, error, slow, gone, open } = openFile
 
-// Ao vivo (passo 7.6): só a ligação. A situação da conexão e o aviso de apagado entram no 7.7.
-useLiveUpdates(props.feed, { file: openFile, tree: { tree, load: loadTree } })
+// Ao vivo (passo 7): a situação vai para o rodapé; o detalhe técnico, só no modo de desenvolvimento.
+const { status: liveStatus } = useLiveUpdates(props.feed, {
+  file: openFile,
+  tree: { tree, load: loadTree },
+})
+const situation = computed(() => liveSituation(liveStatus.value, import.meta.env.DEV))
 
 const imageUrl = useImageUrl()
 
@@ -151,7 +156,12 @@ function onOpenLink(target: string, anchor: string): void {
           class="min-h-0 flex-1 overflow-auto bg-canvas focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
         >
           <template v-if="ready">
-            <FileNotice v-if="view.kind === 'none' || view.kind === 'empty'" :kind="view.kind" />
+            <!-- Apagado vale mais que o resto; se o arquivo voltar, a releitura desliga o aviso. -->
+            <FileNotice v-if="gone" kind="gone" />
+            <FileNotice
+              v-else-if="view.kind === 'none' || view.kind === 'empty'"
+              :kind="view.kind"
+            />
             <FileNotice v-else-if="view.kind === 'notice'" :kind="view.reason" :code="view.code" />
             <MarkdownView
               v-else-if="view.kind === 'markdown'"
@@ -166,6 +176,6 @@ function onOpenLink(target: string, anchor: string): void {
       </div>
     </div>
 
-    <StatusBar :folder-path="tree?.folder.path ?? null" :version="version" />
+    <StatusBar :situation="situation" :folder-path="tree?.folder.path ?? null" :version="version" />
   </div>
 </template>

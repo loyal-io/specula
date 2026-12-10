@@ -96,10 +96,11 @@ afterEach(() => {
 
 async function openApp(options: Options = {}) {
   const api = createMemorySpeculaApi(makeSeed(options))
-  const wrapper = mount(App, { props: { api, feed: createMemoryLiveFeed().feed } })
+  const { feed, server } = createMemoryLiveFeed()
+  const wrapper = mount(App, { props: { api, feed } })
   mounted.push(wrapper)
   await flushPromises()
-  return { api, wrapper }
+  return { api, wrapper, server }
 }
 
 type Wrapper = Awaited<ReturnType<typeof openApp>>['wrapper']
@@ -283,5 +284,26 @@ describe('App: fonte e tema', () => {
     await flushPromises()
     expect(wrapper.find('[aria-label="Tema: Claro"]').exists()).toBe(true)
     expect((await api.readState()).global.theme).toBe('light')
+  })
+})
+
+describe('App: ao vivo', () => {
+  test('o rodapé mostra "Ao vivo" quando o server fica pronto', async () => {
+    // Pegaria: situação da conexão calculada mas não ligada ao rodapé.
+    const { wrapper, server } = await openApp()
+    server.ready()
+    await flushPromises()
+    expect(wrapper.get('[data-testid="live-situation"]').text()).toBe('● Ao vivo')
+  })
+
+  test('arquivo aberto apagado: o aviso toma o lugar do conteúdo', async () => {
+    // Pegaria: `gone` marcado no composable sem a tela mostrar o aviso.
+    const { wrapper, server } = await openApp({ lastFile: 'src/app.ts' })
+    server.ready()
+    server.changes({ changes: [{ path: 'src/app.ts', kind: 'deleted' }] })
+    await vi.waitFor(() => {
+      expect(content(wrapper).text()).toContain('Este arquivo foi apagado.')
+    })
+    expect(content(wrapper).find('[data-code-view]').exists()).toBe(false)
   })
 })
