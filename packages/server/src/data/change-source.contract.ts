@@ -160,5 +160,97 @@ export function runChangeSourceContract(name: string, create: CreateHarness): vo
       }, WAIT)
       expect(deliveredInside).toEqual([])
     })
+
+    // --- onReady (passo 7.4: a rota SSE só manda `ready` depois dele) ----------------------------
+
+    // Pegaria: `onReady` chamado de dentro do `subscribe` (a rota escreveria `ready` antes de
+    // guardar o cancelar) ou chamado mais de uma vez (a tela refaria tudo à toa).
+    test('onReady é chamado uma vez, depois do subscribe', async () => {
+      const harness = await create(INITIAL)
+      let calls = 0
+      let calledInside = false
+      let inside = true
+      const cancel = harness.source.subscribe(
+        () => undefined,
+        () => {
+          calls += 1
+          if (inside) calledInside = true
+        },
+      )
+      inside = false
+      cancels.push(cancel)
+      await vi.waitFor(() => {
+        expect(calls).toBe(1)
+      }, WAIT)
+      // Mais uma mudança não pode chamar de novo.
+      await harness.write('src/novo.ts', 'x\n')
+      await settle()
+      expect(calls).toBe(1)
+      expect(calledInside).toBe(false)
+    })
+
+    // Pegaria: `onReady` de uma janela que já fechou (a rota escreveria num fluxo encerrado).
+    test('onReady não é chamado se o ouvinte cancelar antes', async () => {
+      const harness = await create(INITIAL)
+      let cancelledCalls = 0
+      const cancelled = harness.source.subscribe(
+        () => undefined,
+        () => {
+          cancelledCalls += 1
+        },
+      )
+      cancelled()
+      let activeCalls = 0
+      cancels.push(
+        harness.source.subscribe(
+          () => undefined,
+          () => {
+            activeCalls += 1
+          },
+        ),
+      )
+      await vi.waitFor(() => {
+        expect(activeCalls).toBe(1)
+      }, WAIT)
+      await settle()
+      expect(cancelledCalls).toBe(0)
+    })
+
+    // Pegaria: só o 1º ouvinte ser avisado (a 2ª janela nunca receberia `ready`).
+    test('ouvinte que chega com a fonte já pronta também recebe onReady', async () => {
+      const harness = await create(INITIAL)
+      let firstCalls = 0
+      cancels.push(
+        harness.source.subscribe(
+          () => undefined,
+          () => {
+            firstCalls += 1
+          },
+        ),
+      )
+      await vi.waitFor(() => {
+        expect(firstCalls).toBe(1)
+      }, WAIT)
+      let secondCalls = 0
+      cancels.push(
+        harness.source.subscribe(
+          () => undefined,
+          () => {
+            secondCalls += 1
+          },
+        ),
+      )
+      await vi.waitFor(() => {
+        expect(secondCalls).toBe(1)
+      }, WAIT)
+      expect(firstCalls).toBe(1)
+    })
   })
+}
+
+/** Dá voltas no laço de eventos (não é espera por tempo): o que já estava a caminho chega. */
+export async function settle(turns = 20): Promise<void> {
+  for (let turn = 0; turn < turns; turn++) {
+    await new Promise<void>((resolve) => setImmediate(resolve))
+  }
 }

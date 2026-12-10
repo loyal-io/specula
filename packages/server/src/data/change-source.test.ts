@@ -10,6 +10,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import type { ChangeMessage, ChangeSource } from './change-source.ts'
 import {
   changesOf,
+  settle,
   runChangeSourceContract,
   type ChangeSourceHarness,
   type InitialFiles,
@@ -19,6 +20,8 @@ import {
   DEBOUNCE_MS,
   MAX_WAIT_MS,
   MIN_BATCH_INTERVAL_MS,
+  RETRY_BASE_MS,
+  RETRY_MAX_MS,
   type OpenWatcher,
 } from './disk-change-source.ts'
 import { createMemoryChangeSource } from './memory-change-source.ts'
@@ -372,6 +375,25 @@ describe('ChangeSource (disco): watchers por subpasta de 1º nível', () => {
     expect(relatives).not.toContain('node_modules')
     expect(relatives).not.toContain('.git')
   })
+
+  // Pegaria: `onReady` com `fs.watch` de verdade chamado antes de todas as subpastas abrirem.
+  test('onReady (fs.watch real) só com a raiz e todas as subpastas abertas', async () => {
+    const root = await makeTemporaryDir()
+    await writeFiles(root, { 'a/x.ts': '', 'b/y.ts': '', 'c/z.ts': '', 'README.md': '' })
+    const spy = spyRealWatchers(root)
+    let openAtReady: boolean[] | null = null
+    cancels.push(
+      createDiskChangeSource(root, { openWatcher: spy.openWatcher }).subscribe(
+        () => undefined,
+        () => {
+          openAtReady = ['', 'a', 'b', 'c'].map((relative) => spy.isOpen(relative))
+        },
+      ),
+    )
+    await vi.waitFor(() => {
+      expect(openAtReady).toEqual([true, true, true, true])
+    }, WAIT)
+  })
 })
 
 /** `FSEventWrap` é o recurso do `fs.watch` no Node: contar diz quantos watchers estão abertos. */
@@ -438,15 +460,24 @@ interface FakeWatcher {
   /** O último watcher aberto para o alvo (relativo à raiz; `''` é a raiz). */
   last: (relative: string) => FakeHandle | undefined
   opensOf: (relative: string) => number
+  /** Alvos (relativos) que o "sistema" recusa abrir agora: `open` lança, como o `fs.watch`. */
+  readonly refuse: Set<string>
+  /** Toda tentativa de abrir (relativa), inclusive as recusadas. */
+  readonly tries: string[]
 }
 
 function createFakeWatcher(root: string, options: { throws?: boolean } = {}): FakeWatcher {
   const handles: FakeHandle[] = []
+  const refuse = new Set<string>()
+  const tries: string[] = []
   const toRelative = (target: string) => path.relative(root, target).replaceAll('\\', '/')
   return {
     open(target, recursive, onEvent, onError) {
+      tries.push(toRelative(target))
       // Como o `fs.watch` numa pasta que não existe: lança na hora.
-      if (options.throws === true) throw new AppError('not_found')
+      if (options.throws === true || refuse.has(toRelative(target))) {
+        throw new AppError('not_found')
+      }
       const handle: FakeHandle = {
         target: toRelative(target),
         recursive,
@@ -464,7 +495,13 @@ function createFakeWatcher(root: string, options: { throws?: boolean } = {}): Fa
     handles,
     last: (relative) => handles.findLast((handle) => handle.target === relative),
     opensOf: (relative) => handles.filter((handle) => handle.target === relative).length,
+    refuse,
+    tries,
   }
+}
+
+function triesOf(fake: FakeWatcher, relative: string): number {
+  return fake.tries.filter((target) => target === relative).length
 }
 
 /** Relógio falso só para `setTimeout` e `Date`: `setImmediate`, `readdir` e `lstat` seguem reais. */
@@ -556,6 +593,238 @@ describe('ChangeSource (disco): watcher falso', () => {
     rootOf(fake)?.error()
     await vi.advanceTimersByTimeAsync(MAX_WAIT_MS)
     expect(messages).toEqual([FAILURE])
+    expect(fake.handles.every((handle) => handle.closed)).toBe(true)
+  })
+
+  // Pegaria: erro numa subpasta derrubando o ao vivo inteiro (`failure`), ou fechando outros
+  // watchers, ou a tela sem saber que perdeu aquela subpasta (sem `resync`).
+  test('erro do watcher de uma subpasta: fecha só ela, 1 resync, e as outras seguem ao vivo', async () => {
+    const { root, fake, source } = await fakeSource(['src', 'docs', 'tests'])
+    const { messages } = await subscribeReady(fake, source, ['src', 'docs', 'tests'])
+    useFakeClock()
+    fake.last('docs')?.error()
+    await vi.advanceTimersByTimeAsync(DEBOUNCE_MS)
+    expect(messages).toEqual([{ name: 'resync' }])
+    expect(fake.last('docs')?.closed).toBe(true)
+    expect(fake.last('src')?.closed).toBe(false)
+    expect(fake.last('tests')?.closed).toBe(false)
+    expect(rootOf(fake)?.closed).toBe(false)
+    expect(fake.opensOf('docs')).toBe(1)
+
+    // Um arquivo novo em outra subpasta ainda chega.
+    await writeFile(path.join(root, 'src', 'novo.ts'), 'x\n')
+    fake.last('src')?.event('rename', 'novo.ts')
+    await vi.advanceTimersByTimeAsync(MIN_BATCH_INTERVAL_MS)
+    await untilReal(() => messages.length > 1)
+    expect(messages).toEqual([
+      { name: 'resync' },
+      { name: 'changes', batch: { changes: [{ path: 'src/novo.ts', kind: 'created' }] } },
+    ])
+    expect(countOf(messages, 'failure')).toBe(0)
+  })
+
+  // Pegaria: erro repetido da mesma subpasta gerando um `resync` por erro (ou watcher fechado
+  // voltando a mandar coisa).
+  test('subpasta com erro repetido: ainda 1 resync só', async () => {
+    const { fake, source } = await fakeSource(['src', 'docs'])
+    const { messages } = await subscribeReady(fake, source, ['src', 'docs'])
+    useFakeClock()
+    const docs = fake.last('docs')
+    for (let index = 0; index < 50; index++) docs?.error()
+    docs?.event('change', 'a.md')
+    // Antes da 1ª tentativa de reabrir.
+    await vi.advanceTimersByTimeAsync(RETRY_BASE_MS - 1)
+    expect(messages).toEqual([{ name: 'resync' }])
+    expect(fake.opensOf('docs')).toBe(1)
+  })
+
+  // --- Reabertura da subpasta com espera crescente (7.4) ----------------------------------------
+
+  /** Anda o relógio até a próxima tentativa e espera o `lstat` real dela terminar. */
+  async function untilTry(fake: FakeWatcher, relative: string, delayMs: number): Promise<void> {
+    const before = triesOf(fake, relative)
+    await vi.advanceTimersByTimeAsync(delayMs - 1)
+    expect(triesOf(fake, relative)).toBe(before)
+    await vi.advanceTimersByTimeAsync(1)
+    await untilReal(() => triesOf(fake, relative) > before)
+    expect(triesOf(fake, relative)).toBe(before + 1)
+  }
+
+  // Pegaria: subpasta com erro ficando sem ao vivo até a próxima inscrição, ou reabrindo sem
+  // avisar a tela (o que mudou enquanto estava fechada se perderia).
+  test('erro numa subpasta: reabre depois de 1 s, manda outro resync e volta ao vivo', async () => {
+    const { root, fake, source } = await fakeSource(['src', 'docs'])
+    const { messages } = await subscribeReady(fake, source, ['src', 'docs'])
+    useFakeClock()
+    fake.last('docs')?.error()
+    await untilTry(fake, 'docs', RETRY_BASE_MS)
+    expect(fake.opensOf('docs')).toBe(2)
+    expect(fake.last('docs')?.recursive).toBe(true)
+    expect(fake.last('docs')?.closed).toBe(false)
+    await vi.advanceTimersByTimeAsync(MIN_BATCH_INTERVAL_MS)
+    expect(messages).toEqual([{ name: 'resync' }, { name: 'resync' }])
+
+    // O watcher reaberto entrega.
+    await writeFile(path.join(root, 'docs', 'novo.md'), 'x\n')
+    fake.last('docs')?.event('rename', 'novo.md')
+    await vi.advanceTimersByTimeAsync(MIN_BATCH_INTERVAL_MS)
+    await untilReal(() => messages.length > 2)
+    expect(messages.at(-1)).toEqual({
+      name: 'changes',
+      batch: { changes: [{ path: 'docs/novo.md', kind: 'created' }] },
+    })
+    // Sem erro, nenhum timer sobra.
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  // Pegaria: tentativas sem espera crescente (martelando o sistema) ou sem teto (a subpasta
+  // ficaria minutos sem ao vivo depois que o sistema voltar a aceitar).
+  test('sistema recusando: espera 1, 2, 4, 8, 16 s e fica em 30 s; aceitou, reabre', async () => {
+    const { fake, source } = await fakeSource(['src', 'docs'])
+    const { messages } = await subscribeReady(fake, source, ['src', 'docs'])
+    useFakeClock()
+    fake.refuse.add('docs')
+    fake.last('docs')?.error()
+    for (const delayMs of [1000, 2000, 4000, 8000, 16_000, RETRY_MAX_MS, RETRY_MAX_MS]) {
+      await untilTry(fake, 'docs', delayMs)
+    }
+    expect(fake.opensOf('docs')).toBe(1)
+    expect(messages).toEqual([{ name: 'resync' }])
+
+    fake.refuse.delete('docs')
+    await untilTry(fake, 'docs', RETRY_MAX_MS)
+    expect(fake.opensOf('docs')).toBe(2)
+    await vi.advanceTimersByTimeAsync(DEBOUNCE_MS)
+    expect(messages).toEqual([{ name: 'resync' }, { name: 'resync' }])
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  // Pegaria: subpasta que cai logo depois de reabrir voltando a tentar a cada 1 s (laço), ou
+  // subpasta que ficou estável muito tempo esperando 30 s depois de um erro isolado.
+  test('erro logo depois de reabrir dobra a espera; depois de 30 s estável, volta a 1 s', async () => {
+    const { fake, source } = await fakeSource(['docs'])
+    await subscribeReady(fake, source, ['docs'])
+    useFakeClock()
+    fake.last('docs')?.error()
+    await untilTry(fake, 'docs', RETRY_BASE_MS)
+    fake.last('docs')?.error()
+    await untilTry(fake, 'docs', 2 * RETRY_BASE_MS)
+    expect(fake.opensOf('docs')).toBe(3)
+
+    await vi.advanceTimersByTimeAsync(RETRY_MAX_MS)
+    fake.last('docs')?.error()
+    await untilTry(fake, 'docs', RETRY_BASE_MS)
+    expect(fake.opensOf('docs')).toBe(4)
+  })
+
+  // Pegaria: tentar para sempre reabrir uma subpasta que foi apagada (timer eterno).
+  test('subpasta apagada enquanto espera: desiste, sem abrir nem deixar timer', async () => {
+    const { root, fake, source } = await fakeSource(['src', 'docs'])
+    const { messages } = await subscribeReady(fake, source, ['src', 'docs'])
+    useFakeClock()
+    fake.last('docs')?.error()
+    await rm(path.join(root, 'docs'), { recursive: true })
+    await vi.advanceTimersByTimeAsync(RETRY_BASE_MS)
+    await untilReal(() => vi.getTimerCount() === 0)
+    expect(vi.getTimerCount()).toBe(0)
+    await vi.advanceTimersByTimeAsync(10 * RETRY_MAX_MS)
+    expect(triesOf(fake, 'docs')).toBe(1)
+    expect(messages).toEqual([{ name: 'resync' }])
+  })
+
+  // Pegaria: timer de reabertura sobrevivendo ao fim da inscrição (app parado com timer vivo).
+  test('cancelar durante a espera: nenhum timer, nenhuma reabertura', async () => {
+    const { fake, source } = await fakeSource(['src', 'docs'])
+    const { cancel } = await subscribeReady(fake, source, ['src', 'docs'])
+    useFakeClock()
+    fake.last('docs')?.error()
+    expect(vi.getTimerCount()).toBeGreaterThan(0)
+    cancel()
+    expect(vi.getTimerCount()).toBe(0)
+    await vi.advanceTimersByTimeAsync(10 * RETRY_MAX_MS)
+    await settle()
+    expect(triesOf(fake, 'docs')).toBe(1)
+  })
+
+  // Pegaria: a subpasta reaberta pelo `rename` da raiz ficando com um timer de reabertura vivo
+  // (abriria em dobro ou deixaria timer com tudo em ordem).
+  test('reaberta pelo rename da raiz antes da espera: cancela a tentativa', async () => {
+    const { fake, source } = await fakeSource(['docs'])
+    await subscribeReady(fake, source, ['docs'])
+    useFakeClock()
+    fake.last('docs')?.error()
+    rootOf(fake)?.event('rename', 'docs')
+    await untilReal(() => fake.opensOf('docs') === 2)
+    expect(fake.opensOf('docs')).toBe(2)
+    await vi.advanceTimersByTimeAsync(10 * RETRY_MAX_MS)
+    await settle()
+    expect(triesOf(fake, 'docs')).toBe(2)
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  // Pegaria: `ready` saindo com só a raiz aberta (a tela refaz o estado e perde a mudança feita
+  // numa subpasta cujo watcher ainda abria).
+  test('onReady só depois de a raiz e TODAS as subpastas estarem abertas', async () => {
+    const folders = ['a', 'b', 'c', 'd']
+    const { fake, source } = await fakeSource(folders)
+    let openAtReady: string[] | null = null
+    cancels.push(
+      source.subscribe(
+        () => undefined,
+        () => {
+          openAtReady = fake.handles.filter((handle) => !handle.closed).map((h) => h.target)
+        },
+      ),
+    )
+    await untilReal(() => openAtReady !== null)
+    expect(openAtReady).not.toBeNull()
+    expect(new Set(openAtReady)).toEqual(new Set(['', ...folders]))
+  })
+
+  // Pegaria: `onReady` depois de uma raiz que nem abriu (a tela marcaria "ao vivo" sem watcher).
+  test('raiz que falha ao abrir: failure e nenhum onReady', async () => {
+    const { source } = await fakeSource([], { throws: true })
+    const messages: ChangeMessage[] = []
+    let readyCalls = 0
+    cancels.push(
+      source.subscribe(
+        (message) => {
+          messages.push(message)
+        },
+        () => {
+          readyCalls += 1
+        },
+      ),
+    )
+    await vi.waitFor(() => {
+      expect(messages).toEqual([FAILURE])
+    }, WAIT)
+    await settle()
+    expect(readyCalls).toBe(0)
+  })
+
+  // Pegaria: `onReady` chamado mesmo com a raiz caindo enquanto as subpastas ainda abriam.
+  test('raiz com erro antes de ficar pronta: failure e nenhum onReady', async () => {
+    const { fake, source } = await fakeSource(['src', 'docs'])
+    const messages: ChangeMessage[] = []
+    let readyCalls = 0
+    cancels.push(
+      source.subscribe(
+        (message) => {
+          messages.push(message)
+        },
+        () => {
+          readyCalls += 1
+        },
+      ),
+    )
+    // Logo depois do `subscribe`: o `readdir` da raiz ainda não terminou.
+    rootOf(fake)?.error()
+    await vi.waitFor(() => {
+      expect(messages).toEqual([FAILURE])
+    }, WAIT)
+    await settle()
+    expect(readyCalls).toBe(0)
     expect(fake.handles.every((handle) => handle.closed)).toBe(true)
   })
 

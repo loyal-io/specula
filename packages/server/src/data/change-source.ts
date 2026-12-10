@@ -17,8 +17,11 @@ export type ChangeListener = (message: ChangeMessage) => void
  * - A fonte só trabalha com ouvinte: liga no primeiro e desliga no último (parado, nada roda).
  * - Toda mensagem vai para todos os ouvintes inscritos, na ordem em que aconteceu.
  * - Mensagem nunca chega dentro de `subscribe` nem depois do cancelamento daquele ouvinte.
+ * - `onReady` é chamado uma vez, quando a fonte já observa **tudo** (no disco: a raiz e todas as
+ *   subpastas). Nunca dentro de `subscribe`, nunca depois do cancelamento. Se a fonte falhar antes
+ *   de ficar pronta, chega a `failure` e o `onReady` não é chamado.
  */
 export interface ChangeSource {
   /** Inscreve o ouvinte. Devolve a função que cancela (chamar duas vezes não faz nada). */
-  subscribe(listener: ChangeListener): () => void
+  subscribe(listener: ChangeListener, onReady?: () => void): () => void
 }

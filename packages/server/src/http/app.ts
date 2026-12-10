@@ -2,12 +2,14 @@ import { AppError, toErrorBody } from '@specula/shared'
 import { Hono } from 'hono'
 import { createMiddleware } from 'hono/factory'
 import { HTTPException } from 'hono/http-exception'
+import type { ChangeSource } from '#data/change-source.ts'
 import type { FileSource } from '#data/file-source.ts'
 import type { StateStore } from '#data/state-store.ts'
 import type { VersionSource } from '#data/version-source.ts'
 import { isLocalHost } from '#domain/hosts.ts'
 import { appRoutes } from './app-routes.ts'
 import { STATUS_BY_CODE } from './errors.ts'
+import { eventsRoutes } from './events-routes.ts'
 import { filesRoutes } from './files-routes.ts'
 import { stateRoutes } from './state-routes.ts'
 
@@ -15,6 +17,12 @@ export interface AppDependencies {
   files: FileSource
   versions: VersionSource
   state: StateStore
+  changes: ChangeSource
+  /**
+   * Quando aborta, todo fluxo SSE aberto termina e cancela o ouvinte (ver `createServerStop`).
+   * Sem ele, os fluxos só terminam quando a tela fecha.
+   */
+  shutdown?: AbortSignal
 }
 
 /**
@@ -37,12 +45,19 @@ function isLocalOrigin(origin: string): boolean {
   }
 }
 
-export function createApp({ files, versions, state }: AppDependencies) {
+export function createApp({
+  files,
+  versions,
+  state,
+  changes,
+  shutdown = new AbortController().signal,
+}: AppDependencies) {
   const app = new Hono()
     .use(localHostOnly)
     .route('/api/files', filesRoutes(files))
     .route('/api/app', appRoutes(versions))
     .route('/api/state', stateRoutes(state))
+    .route('/api/events', eventsRoutes(changes, shutdown))
 
   app.notFound((c) => c.json(toErrorBody(new AppError('not_found')), STATUS_BY_CODE.not_found))
 

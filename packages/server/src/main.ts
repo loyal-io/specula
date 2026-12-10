@@ -6,6 +6,7 @@ import { homedir } from 'node:os'
 import { createServer } from 'node:http'
 import path from 'node:path'
 import process from 'node:process'
+import { createDiskChangeSource } from '#data/disk-change-source.ts'
 import { createDiskFileSource } from '#data/disk-file-source.ts'
 import { createFileStateStore } from '#data/file-state-store.ts'
 import { createGitVersionSource } from '#data/git-version-source.ts'
@@ -14,6 +15,7 @@ import { describeVersion } from '#domain/version.ts'
 import { createApp } from '#http/app.ts'
 import { createDevUi } from '#http/dev-ui.ts'
 import { createListener } from '#http/listener.ts'
+import { createServerStop } from '#http/server-stop.ts'
 
 const HOSTNAME = '127.0.0.1'
 
@@ -53,10 +55,13 @@ if (command.kind === 'version') {
 }
 
 const root = resolveFolder(command.folder)
+const shutdown = new AbortController()
 const app = createApp({
   files: createDiskFileSource(root),
   versions,
   state: createFileStateStore(STATE_FILE, root),
+  changes: createDiskChangeSource(root),
+  shutdown: shutdown.signal,
 })
 const { port: firstPort, fixedPort } = command
 
@@ -64,6 +69,15 @@ const { port: firstPort, fixedPort } = command
 const server = createServer()
 const ui = await createDevUi(CLIENT_ROOT, server)
 server.on('request', createListener(app.fetch, ui.handle))
+
+// Encerrar sem travar: fecha os fluxos SSE e os watchers, depois o server, em até 1 s.
+// O passo 6 liga o mesmo `stop()` ao fim da entrada padrão (`--app`).
+const stop = createServerStop({ server, shutdown, extras: [ui] })
+for (const signal of ['SIGINT', 'SIGTERM'] as const) {
+  process.once(signal, () => {
+    void stop().then(() => process.exit(0))
+  })
+}
 
 let port = firstPort
 let attempt = 0

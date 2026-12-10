@@ -5,6 +5,7 @@ import { MAX_IMAGE_BYTES, parseErrorBody } from '@specula/shared'
 import { afterEach, describe, expect, test } from 'vitest'
 import { createDiskFileSource } from '#data/disk-file-source.ts'
 import type { FileSource } from '#data/file-source.ts'
+import { createMemoryChangeSource } from '#data/memory-change-source.ts'
 import { createMemoryFileSource } from '#data/memory-file-source.ts'
 import { createMemoryStateFile, createMemoryStateStore } from '#data/memory-state-store.ts'
 import { createMemoryVersionSource } from '#data/memory-version-source.ts'
@@ -16,6 +17,7 @@ const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00
 
 function makeApp(files: FileSource) {
   return createApp({
+    changes: createMemoryChangeSource(),
     files,
     state: createMemoryStateStore(createMemoryStateFile(), 'C:\\projeto'),
     versions: createMemoryVersionSource({

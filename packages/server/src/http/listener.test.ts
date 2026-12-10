@@ -1,6 +1,7 @@
 import { createServer, request, type Server } from 'node:http'
 import { afterEach, describe, expect, test } from 'vitest'
 import { CONTRACT_FILES } from '#data/file-source.contract.ts'
+import { createMemoryChangeSource } from '#data/memory-change-source.ts'
 import { createMemoryFileSource } from '#data/memory-file-source.ts'
 import { createMemoryStateFile, createMemoryStateStore } from '#data/memory-state-store.ts'
 import { createMemoryVersionSource } from '#data/memory-version-source.ts'
@@ -8,6 +9,7 @@ import { createApp } from './app.ts'
 import { createListener } from './listener.ts'
 
 const app = createApp({
+  changes: createMemoryChangeSource(),
   files: createMemoryFileSource(CONTRACT_FILES),
   state: createMemoryStateStore(createMemoryStateFile(), 'C:\\projeto'),
   versions: createMemoryVersionSource({ version: '0.4.0', git: null }),

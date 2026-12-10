@@ -2,6 +2,7 @@ import path from 'node:path'
 import { parseErrorBody } from '@specula/shared'
 import { testClient } from 'hono/testing'
 import { describe, expect, test } from 'vitest'
+import { createMemoryChangeSource } from '#data/memory-change-source.ts'
 import { CONTRACT_FILES } from '#data/file-source.contract.ts'
 import { createMemoryFileSource } from '#data/memory-file-source.ts'
 import { createMemoryStateFile, createMemoryStateStore } from '#data/memory-state-store.ts'
@@ -10,6 +11,7 @@ import { createApp } from './app.ts'
 
 function buildApp() {
   return createApp({
+    changes: createMemoryChangeSource(),
     files: createMemoryFileSource(CONTRACT_FILES),
     state: createMemoryStateStore(createMemoryStateFile(), 'C:\\projeto'),
     versions: createMemoryVersionSource({
