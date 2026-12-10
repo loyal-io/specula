@@ -9,6 +9,7 @@ import {
 } from 'vue'
 import type { GrammarState, HighlighterCore } from 'shiki/core'
 import { languageFor } from '#domain/language.ts'
+import { commonEdges } from '#domain/line-diff.ts'
 import { animationFrame, type FrameScheduler } from './frame-scheduler.ts'
 import { HIGHLIGHT_THEMES, PLAIN_TEXT_LANGUAGE, useHighlighter } from './use-highlighter.ts'
 
@@ -104,10 +105,42 @@ function sameLine(a: CodeLine, b: CodeLine): boolean {
   )
 }
 
-/** Colore um arquivo aos pedaços, continuando de onde parou (`grammarState` do Shiki). */
+/**
+ * Dois estados de gramática iguais = o resto do arquivo recebe as mesmas cores. Na dúvida, false.
+ * `getInternalStack` é interno do Shiki: o teste de contrato pega se ele mudar.
+ */
+export function sameGrammarState(a: GrammarState, b: GrammarState): boolean {
+  if (a === b) return true
+  if (a.lang !== b.lang) return false
+  try {
+    return Object.values(HIGHLIGHT_THEMES).every((theme) => {
+      const x = a.getInternalStack(theme)
+      const y = b.getInternalStack(theme)
+      return x !== undefined && y !== undefined && x.equals(y)
+    })
+  } catch {
+    return false
+  }
+}
+
+/** Uma linha colorida e o estado da gramática no fim dela (sem estado: o Shiki não deu um). */
+export interface ColoredLine {
+  line: CodeLine
+  state: GrammarState | undefined
+}
+
+/** De onde continuar: a linha e o estado do fim da linha anterior. */
+export interface LineColorerStart {
+  index: number
+  state: GrammarState | undefined
+}
+
+/** Colore um arquivo linha a linha, continuando de onde parou (`grammarState` do Shiki). */
 export interface LineColorer {
   /** Quantas linhas faltam. */
   remaining(): number
+  /** Colore a próxima linha (uma chamada ao Shiki). */
+  nextLine(): ColoredLine
   /** Colore as próximas `count` linhas (ou as que sobram). */
   next(count: number): CodeLine[]
 }
@@ -116,32 +149,44 @@ export function createLineColorer(
   highlighter: HighlighterCore,
   lines: readonly string[],
   language: string,
+  start?: LineColorerStart,
 ): LineColorer {
-  let index = 0
-  let state: GrammarState | undefined
+  let index = start?.index ?? 0
+  let state = start?.state
+
+  function nextLine(): ColoredLine {
+    const text = lines[index] ?? ''
+    index++
+    const rows = highlighter.codeToTokensWithThemes(text, {
+      lang: language,
+      themes: HIGHLIGHT_THEMES,
+      ...(state === undefined ? {} : { grammarState: state }),
+    })
+    const end = highlighter.getLastGrammarState(rows)
+    state = end
+    const tokens = rows[0]
+    return {
+      line:
+        tokens === undefined
+          ? plainLine(text)
+          : {
+              tokens: tokens.map((token) => ({
+                text: token.content,
+                light: token.variants.light?.color,
+                dark: token.variants.dark?.color,
+              })),
+            },
+      state: end,
+    }
+  }
+
   return {
-    remaining: () => lines.length - index,
+    remaining: () => Math.max(0, lines.length - index),
+    nextLine,
     next(count) {
-      const chunk = lines.slice(index, index + count)
-      const rows = highlighter.codeToTokensWithThemes(chunk.join('\n'), {
-        lang: language,
-        themes: HIGHLIGHT_THEMES,
-        ...(state === undefined ? {} : { grammarState: state }),
-      })
-      state = highlighter.getLastGrammarState(rows)
-      index += chunk.length
-      // Uma linha por linha do pedaço, mesmo que o Shiki devolva a mais ou a menos.
-      return chunk.map((text, row) => {
-        const tokens = rows[row]
-        if (tokens === undefined) return plainLine(text)
-        return {
-          tokens: tokens.map((token) => ({
-            text: token.content,
-            light: token.variants.light?.color,
-            dark: token.variants.dark?.color,
-          })),
-        }
-      })
+      const result: CodeLine[] = []
+      while (result.length < count && index < lines.length) result.push(nextLine().line)
+      return result
     },
   }
 }
@@ -160,12 +205,21 @@ export interface CodeLinesOptions {
 const BUDGET_MS = 6
 const BATCH_LINES = 4
 
+/** A última coloração do arquivo aberto: o texto, o estado do fim de cada linha e até onde foi. */
+interface ColoringRun {
+  source: readonly string[]
+  states: (GrammarState | undefined)[]
+  colored: number
+}
+
 /**
  * As linhas coloridas do arquivo aberto, coloridas aos pedaços (spec 001, "Atualização gradual").
  * - O texto aparece na hora; a cor chega por quadros, até `budgetMs` de Shiki por quadro. Arquivo
  *   pequeno fica todo colorido já no 1º pedaço, sem esperar quadro.
  * - Mesmo arquivo com texto novo (ao vivo): a linha igual à de antes mantém a cor até a nova
  *   chegar, então a tela não pisca sem cor; linha que não mudou de cor não é trocada.
+ * - Ao vivo, recolore só a partir da linha editada e para quando o estado do fim da linha coincide
+ *   com o de antes (spec 002); se nunca coincide, recolore até o fim.
  * - Texto ou caminho novo cancela a coloração em andamento. Sem coloração, nenhum quadro marcado.
  * - Shiki falhou: o arquivo continua legível, só sem cor.
  */
@@ -182,6 +236,7 @@ export function useCodeLines(
   const lines = shallowRef<CodeLine[]>([])
   let cancel: (() => void) | null = null
   let shownPath: string | null = null
+  let lastRun: ColoringRun | null = null
 
   function stop(): void {
     cancel?.()
@@ -190,8 +245,11 @@ export function useCodeLines(
 
   function show(value: string, filePath: string): void {
     stop()
-    const previous = filePath === shownPath ? lines.value : []
+    const sameFile = filePath === shownPath
+    const previous = sameFile ? lines.value : []
+    const before = sameFile ? lastRun : null
     shownPath = filePath
+    lastRun = null
 
     let highlighter: HighlighterCore
     let language: string
@@ -208,12 +266,44 @@ export function useCodeLines(
     }
 
     const source = sourceLines(value)
+    const { prefix, suffix } =
+      before === null ? { prefix: 0, suffix: 0 } : commonEdges(before.source, source)
+    // Linhas do começo que já estavam coloridas, com o estado do fim de cada uma guardado.
+    const reusable = before === null ? 0 : Math.min(prefix, before.colored)
+    // Só dá para parar cedo se o texto antigo estava todo colorido (cores e estados completos).
+    const oldStates =
+      before !== null && before.colored === before.source.length ? before.states : null
+    const shift = before === null ? 0 : before.source.length - source.length
+    const tailStart = source.length - suffix
+    const states = before === null ? [] : before.states.slice(0, reusable)
+    const run: ColoringRun = { source, states, colored: reusable }
+    lastRun = run
+
+    // Linha do começo ou do fim que não mudou: a de antes (com cor) até a nova chegar.
     let current = source.map((line, index) => {
-      const old = previous[index]
+      const from = index < prefix ? index : index >= tailStart ? index + shift : -1
+      const old = from >= 0 ? previous[from] : undefined
       return old !== undefined && lineText(old) === line ? old : plainLine(line)
     })
-    const colorer = createLineColorer(highlighter, source, language)
-    let index = 0
+    const colorer = createLineColorer(
+      highlighter,
+      source,
+      language,
+      reusable > 0 ? { index: reusable, state: states[reusable - 1] } : undefined,
+    )
+
+    /**
+     * O estado do fim da linha `index` é o mesmo de antes? Então o resto não muda de cor.
+     * Vale a partir da última linha mudada (`tailStart - 1`): dali em diante o texto é igual ao de
+     * antes, e a linha antiga correspondente é `index + shift`. Na última linha mudada, ela é a
+     * linha logo antes do trecho igual do fim; se o estado que entra nesse trecho é o mesmo, as
+     * cores dele também são. Antes disso (ou sem linha antiga, índice -1), não dá para parar.
+     */
+    function matchesOld(index: number, state: GrammarState | undefined): boolean {
+      if (oldStates === null || state === undefined || index < tailStart - 1) return false
+      const old = oldStates[index + shift]
+      return old !== undefined && sameGrammarState(state, old)
+    }
 
     /** Um pedaço: colore até gastar o orçamento e mostra; marca o próximo se faltar. */
     function step(): void {
@@ -222,20 +312,31 @@ export function useCodeLines(
       const next = current.slice()
       try {
         do {
-          for (const line of colorer.next(batchLines)) {
+          for (let count = 0; count < batchLines && run.colored < source.length; count++) {
+            const { line, state } = colorer.nextLine()
+            const index = run.colored
             const old = next[index]
             if (old === undefined || !sameLine(old, line)) next[index] = line
-            index++
+            states[index] = state
+            run.colored = index + 1
+            if (oldStates !== null && matchesOld(index, state)) {
+              // O estado do fim desta linha é o de antes: o resto do arquivo não muda de cor.
+              for (let rest = index + 1; rest < source.length; rest++) {
+                states[rest] = oldStates[rest + shift]
+              }
+              run.colored = source.length
+            }
           }
-        } while (colorer.remaining() > 0 && now() - start < budgetMs)
+        } while (run.colored < source.length && now() - start < budgetMs)
       } catch {
         // O Shiki falhou no meio: o que falta fica como está (texto legível).
         lines.value = next
+        lastRun = null
         return
       }
       current = next
       lines.value = next
-      if (colorer.remaining() > 0) cancel = scheduleFrame(step)
+      if (run.colored < source.length) cancel = scheduleFrame(step)
     }
 
     lines.value = current
