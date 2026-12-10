@@ -14,26 +14,26 @@ acessibilidade e trace. O E2E é a última camada: o Vitest continua dono da ló
 
 Cada fluxo é um arquivo `*.e2e.ts`. `@visual` = roda também no tema escuro (ver seção 3).
 
-| #   | Fluxo                       | O que confere                                                                                                                                                                                                                 |
-| --- | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | Abrir a pasta `@visual`     | tela sobe; rodapé com pasta e versão; árvore só com o 1º nível; o `README.md` abre renderizado                                                                                                                                |
-| 2   | Pasta sem README            | aviso "Escolha um arquivo na árvore" (fixture `vazio`)                                                                                                                                                                        |
-| 3   | Árvore                      | abrir/fechar pasta por clique e por teclado (setas, Enter); papéis ARIA `tree`/`treeitem`; foco visível                                                                                                                       |
-| 4   | Arquivo de código `@visual` | caminho na barra; números de linha; código colorido (tokens com cor); troca de arquivo volta ao topo                                                                                                                          |
-| 5   | Markdown: modo `@visual`    | padrão Renderizado; alterna para Código e volta; a escolha sobrevive ao recarregar (fica no server)                                                                                                                           |
-| 6   | Links e imagens do `.md`    | relativo para outro `.md` abre no Specula; `#âncora` rola; externo vira texto + "copiar" sem navegar; `javascript:` não vira link; HTML embutido aparece como texto; imagem local carrega; imagem externa não gera requisição |
-| 7   | Avisos `@visual`            | arquivo > 1 MB, binário e imagem aberta pela árvore mostram o aviso de "não aberto"; `.md` de 1 MB abre (só "abre", sem medir tempo)                                                                                          |
-| 8   | Tema `@visual`              | segue o sistema (projeto claro/escuro); o botão alterna sistema/claro/escuro; a escolha sobrevive ao recarregar                                                                                                               |
-| 9   | Fonte                       | `Ctrl +`, `Ctrl −`, `Ctrl 0` mudam o `font-size` do código (13 px padrão) e a escolha sobrevive ao recarregar                                                                                                                 |
-| 10  | Memória por pasta           | recarregar reabre o último arquivo e as pastas abertas                                                                                                                                                                        |
+| #   | Fluxo                       | O que confere                                                                                                                                                                                                                                                         |
+| --- | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Abrir a pasta `@visual`     | tela sobe; rodapé com pasta e versão; árvore só com o 1º nível; o `README.md` abre renderizado                                                                                                                                                                        |
+| 2   | Pasta sem README            | aviso "Escolha um arquivo na árvore" (fixture `vazio`)                                                                                                                                                                                                                |
+| 3   | Árvore                      | abrir/fechar pasta por clique e por teclado (setas, Enter); papéis ARIA `tree`/`treeitem`; foco visível                                                                                                                                                               |
+| 4   | Arquivo de código `@visual` | caminho na barra; números de linha; código colorido (tokens com cor); troca de arquivo volta ao topo                                                                                                                                                                  |
+| 5   | Markdown: modo `@visual`    | padrão Renderizado; alterna para Código e volta; a escolha sobrevive ao recarregar (fica no server)                                                                                                                                                                   |
+| 6   | Links e imagens do `.md`    | relativo para outro `.md` abre no Specula; `#âncora` rola; externo vira texto + "copiar" sem navegar; `javascript:` não vira link; HTML embutido aparece como texto; imagem local carrega; imagem externa não gera requisição                                         |
+| 7   | Avisos `@visual`            | arquivo > 1 MB, binário e imagem aberta pela árvore mostram o aviso de "não aberto"; `.md` de 1 MB abre (só "abre", sem medir tempo)                                                                                                                                  |
+| 8   | Tema `@visual`              | segue o sistema (projeto claro/escuro); o botão alterna sistema/claro/escuro; a escolha sobrevive ao recarregar                                                                                                                                                       |
+| 9   | Fonte                       | `Ctrl +`, `Ctrl −`, `Ctrl 0` mudam o `font-size` do código (13 px padrão) e a escolha sobrevive ao recarregar                                                                                                                                                         |
+| 10  | Memória por pasta           | recarregar reabre o último arquivo e as pastas abertas                                                                                                                                                                                                                |
+| 11  | Ao vivo (passo 7.8)         | editar o aberto mostra o texto novo; criar aparece na árvore; apagar o aberto mostra "Este arquivo foi apagado."; `node_modules` não busca a árvore; rajada de 50 chega inteira com até 3 buscas; derrubar e religar: `◌ Reconectando…`, `● Ao vivo` e a tela refeita |
 
 Regras transversais, valem em todos os fluxos (fixture da seção 2):
 
 - **Console limpo:** `console.error` e `pageerror` reprovam o teste.
 - **Sem rede de fora:** qualquer requisição que não seja para `127.0.0.1` reprova (cobre o critério 4 do passo 5b e o CSP).
 
-Depois (não entra agora): passo 7, "ao vivo" (o teste grava no arquivo da cópia da fixture e confere
-a tela; reconexão do SSE); passo 6, app Tauri (avaliar `connectOverCDP` no WebView2; o diálogo
+Depois (não entra agora): passo 6, app Tauri (avaliar `connectOverCDP` no WebView2; o diálogo
 "Selecionar pasta" e o `.exe` seguem no teste do comando e na conferência manual).
 
 ## 2. Estrutura, config e servidor
@@ -62,7 +62,7 @@ packages/e2e/
     reader-page.ts        # o leitor visto de fora (papéis ARIA primeiro)
     test.ts               # fixtures do Playwright: app, guards, evidence, reader
   tests/
-    abrir-pasta  arvore  codigo  markdown  links-imagens  avisos  tema  fonte  memoria  (*.e2e.ts)
+    abrir-pasta  arvore  codigo  markdown  links-imagens  avisos  tema  fonte  memoria  ao-vivo  (*.e2e.ts)
 ```
 
 - **Nome `*.e2e.ts`**, não `.spec.ts` nem `.test.ts`: o Vitest só enxerga os `root` dos projetos do
@@ -76,6 +76,16 @@ packages/e2e/
   (sair quando a entrada padrão fecha) **ainda não existe** (é do passo 6): hoje o teste encerra o
   processo (`kill`) no fim, e o `stdin` já fica em `pipe` para a troca ser de uma linha. **Um server
   por teste** (pasta e `APPDATA` próprios): nenhum teste enxerga o estado de outro. `workers: 1`.
+- **Reinício na mesma porta (ao vivo, passo 7.8):** a 1ª subida usa `SPECULA_PORT=0`; o `restart()`
+  do fixture `app` derruba o server e o liga de novo com `SPECULA_PORT` igual à porta que o sistema
+  deu, mesma pasta e mesmo `APPDATA`, para a tela aberta reencontrar o endereço. Se a porta não voltar
+  igual, o teste falha (o server não anda para outra porta quando ela é fixa).
+- **Ao vivo sem esperar tempo:** o que não deve acontecer (busca da árvore por `node_modules`, buscas
+  a mais na rajada) é provado com um arquivo **sentinela** gravado depois: quando ele aparece na tela,
+  tudo o que veio antes já foi tratado, e a contagem de `GET /api/files/tree` da página fecha a conta.
+  Só o fluxo de reconexão aceita erro de conexão no console (`guards.allowConnectionLoss()`) e o
+  aviso exato de CSP do cliente do Vite ao criar um worker `blob:` do próprio endereço
+  (`guards.allowViteWorkerCsp()`). Qualquer outro erro, inclusive outro aviso de CSP, reprova.
 - **Estado isolado:** o processo filho recebe `APPDATA` apontando para uma pasta do teste, para o
   `state.json` nunca tocar o de ninguém. **Conferido no código** (`main.ts`): o caminho depende só de
   `APPDATA` (com reserva no perfil do usuário), então não precisa de variável nova.
@@ -181,7 +191,7 @@ Tamanho e tempo acima são estimativas: conferir na instalação.
 4. **Não ligar o E2E aos hooks** nem ao `pnpm test`.
 5. **Não depender de tempo** (`waitForTimeout`): sempre esperar por estado (papel, texto, atributo).
 6. **Não usar pasta ou dado real**, nem `%APPDATA%` do mantenedor: só fixture e `APPDATA` isolado.
-7. **Não testar de ponta a ponta o que depende de passos futuros** (Tauri, ao vivo, git) antes de
+7. **Não testar de ponta a ponta o que depende de passos futuros** (Tauri, git) antes de
    existirem; sem teste "pulado" fingindo cobertura.
 8. **Não importar `server`/`client`** no E2E (caixa-preta) e não abrir o navegador do usuário: o
    Playwright usa perfil próprio e descartável.
@@ -213,6 +223,15 @@ Tamanho e tempo acima são estimativas: conferir na instalação.
 - **2026-12-09 · Arquivos criados sem instalar.** A dependência entra com o verificador (ver
   "Instalação"). Fixture sem dado pessoal; `eslint` ignora `packages/e2e/fixtures`; erro de teste pode
   ser `Error` (exceção só neste pacote, com o motivo no `eslint.config.ts`).
+- **2026-12-10 · E2E do ao vivo (7.8), aprovado pelo mantenedor:** `node_modules` provado com
+  sentinela, sem tempo fixo; teto inicial de 3 buscas da árvore na rajada de 50 (medido: 1); só o
+  fluxo de reconexão aceita erro de conexão no console; reinício na porta que o sistema deu na 1ª
+  subida.
+- **2026-12-10 · Aviso de CSP do Vite na reconexão, decidido pelo mantenedor:** ao reconectar, o
+  cliente do Vite em desenvolvimento tenta criar um worker a partir de `blob:` e a CSP recusa
+  ("Creating a worker from 'blob:…' violates the … Content Security Policy …"). Aceito **só** essa
+  mensagem, **só** no teste de reconexão, além do erro de conexão. A CSP não muda; o resto do console
+  continua estrito.
 - **Pendências para a primeira execução:** seletores da barra do arquivo (xpath, ver `reader-page.ts`),
   `toMatchAriaSnapshot` na árvore/barra/rodapé (adicionar depois de ver o primeiro `.aria.yml`),
   nome do botão "Copiar" e a leitura da área de transferência no Edge.

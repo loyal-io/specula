@@ -10,6 +10,11 @@ export interface App {
   version: string
   /** Pasta que o Specula está mostrando (a cópia da fixture). */
   root: string
+  /**
+   * Derruba o server, roda `whileDown` com ele fora do ar e o liga de novo na mesma porta, pasta e
+   * `APPDATA`: a tela aberta reencontra o mesmo endereço (fluxo de reconexão do ao vivo).
+   */
+  restart(whileDown?: () => Promise<void>): Promise<void>
 }
 
 interface Fixtures {
@@ -28,9 +33,19 @@ export const test = base.extend<Fixtures>({
 
   app: async ({ projectFolder }, use) => {
     const workspace = await createWorkspace(projectFolder)
-    const server = await startServer({ folder: workspace.root, appData: workspace.appData })
+    const options = { folder: workspace.root, appData: workspace.appData }
+    let server = await startServer(options)
+    const { url, version } = server
+
+    async function restart(whileDown?: () => Promise<void>): Promise<void> {
+      await server.stop()
+      await whileDown?.()
+      server = await startServer({ ...options, port: Number(new URL(url).port) })
+      if (server.url !== url) throw new Error(`O server voltou em ${server.url}, não em ${url}.`)
+    }
+
     try {
-      await use({ url: server.url, version: server.version, root: workspace.root })
+      await use({ url, version, root: workspace.root, restart })
     } finally {
       await server.stop()
     }

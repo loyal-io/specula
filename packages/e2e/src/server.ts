@@ -13,6 +13,11 @@ export interface StartOptions {
   folder: string
   /** `%APPDATA%` do processo: onde o Specula guarda o `state.json`. */
   appData: string
+  /**
+   * Porta fixa (`SPECULA_PORT`). Padrão `0`: o sistema escolhe uma livre. O reinício passa a porta
+   * da 1ª subida, para a tela aberta reencontrar o server no mesmo endereço.
+   */
+  port?: number
 }
 
 /** Tempo para o server (e o Vite embutido, na primeira vez) ficar pronto. */
@@ -40,14 +45,18 @@ function parseReadyLine(line: string): { url: string; version: string } | null {
 }
 
 /**
- * Liga o server do jeito que o app Tauri vai ligar: processo Node, porta `0` (o sistema escolhe),
- * espera a linha `specula:ready` no stdout. Quando a opção `--app` existir (passo 6), é aqui que ela
+ * Liga o server do jeito que o app Tauri vai ligar: processo Node, porta `0` (o sistema escolhe)
+ * ou a pedida, espera a linha `specula:ready` no stdout. Quando a opção `--app` existir (passo 6), é aqui que ela
  * entra, junto com o stdin aberto (já está em `pipe`).
  */
-export async function startServer({ folder, appData }: StartOptions): Promise<RunningServer> {
+export async function startServer({
+  folder,
+  appData,
+  port = 0,
+}: StartOptions): Promise<RunningServer> {
   const child = spawn(process.execPath, [SERVER_MAIN, folder], {
     cwd: REPO_ROOT,
-    env: { ...process.env, APPDATA: appData, SPECULA_PORT: '0' },
+    env: { ...process.env, APPDATA: appData, SPECULA_PORT: String(port) },
     stdio: ['pipe', 'pipe', 'pipe'],
   })
 

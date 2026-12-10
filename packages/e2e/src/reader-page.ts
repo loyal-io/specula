@@ -13,6 +13,8 @@ export interface Reader {
   readonly filePath: Locator
   readonly themeButton: Locator
   readonly html: Locator
+  /** Situação do ao vivo no rodapé (`● Ao vivo`, `◌ Reconectando…`…). */
+  readonly liveSituation: Locator
   /** Um item da árvore (pasta ou arquivo) pelo nome. */
   item(name: string): Locator
   /** Botão "Renderizado" ou "Código" do `.md`. */
@@ -26,6 +28,8 @@ export interface Reader {
   savingState(action: () => Promise<void>): Promise<void>
   /** Tamanho da fonte do código aberto, em px. */
   codeFontSize(): Promise<number>
+  /** Começa a contar os `GET` da página a esse caminho (ex.: `/api/files/tree`); devolve o contador. */
+  countRequests(pathname: string): () => number
 }
 
 function exactly(text: string): RegExp {
@@ -46,6 +50,8 @@ export function createReader(page: Page, appUrl: string): Reader {
     filePath: content.locator('xpath=../div[1]').locator('span').first(),
     themeButton: page.getByRole('button', { name: /^Tema: / }),
     html: page.locator('html'),
+    // A região `aria-live` do rodapé não tem papel nem nome próprio: o `data-testid` é dela.
+    liveSituation: page.getByTestId('live-situation'),
 
     item: (name) => tree.getByRole('treeitem').filter({ hasText: exactly(name) }),
     modeButton: (name) => modeGroup.getByText(name, { exact: true }),
@@ -85,6 +91,14 @@ export function createReader(page: Page, appUrl: string): Reader {
       return page
         .locator('[data-code-view]')
         .evaluate((element) => Number.parseFloat(getComputedStyle(element).fontSize))
+    },
+
+    countRequests(pathname) {
+      let count = 0
+      page.on('request', (request) => {
+        if (request.method() === 'GET' && new URL(request.url()).pathname === pathname) count += 1
+      })
+      return () => count
     },
   }
   return reader
