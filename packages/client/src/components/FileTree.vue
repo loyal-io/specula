@@ -71,52 +71,55 @@ function indent(level: number): string {
 </script>
 
 <template>
-  <div class="flex h-full flex-col overflow-y-auto bg-surface">
+  <div class="flex h-full flex-col bg-surface">
     <div
       v-if="tree"
-      class="truncate border-b border-border px-3 py-2 text-sm font-semibold text-fg"
+      class="shrink-0 truncate border-b border-border px-3 py-2 text-sm font-semibold text-fg"
     >
       {{ tree.folder.name }}
     </div>
 
-    <div v-if="tree === null && loading" aria-busy="true" class="flex flex-col gap-2 p-3">
-      <div
-        v-for="(width, index) in SKELETON_WIDTHS"
-        :key="index"
-        aria-hidden="true"
-        class="h-4 rounded-sm bg-hover"
-        :class="width"
-      />
-    </div>
-
-    <p v-else-if="isEmpty" class="px-3 py-2 text-sm text-muted">Pasta vazia</p>
-
-    <TreeRoot
-      v-else-if="tree"
-      v-slot="{ flattenItems }"
-      v-model:expanded="expanded"
-      :items="items"
-      :get-key="getKey"
-      :get-children="getChildren"
-      v-bind="selection"
-      aria-label="Arquivos da pasta"
-      class="py-1"
-    >
-      <TreeItem
-        v-for="item in flattenItems"
-        :key="item._id"
-        v-slot="{ isExpanded }"
-        v-bind="item.bind"
-        class="flex w-full cursor-pointer items-center gap-1.5 py-1 pr-2 text-sm text-fg select-none hover:bg-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent data-[selected]:bg-selected"
-        :style="{ paddingLeft: indent(item.level) }"
-        @select="onSelect(item.value)"
-      >
-        <component
-          :is="ICONS[iconFor(item.value, isExpanded)]"
-          class="size-4 shrink-0 text-muted"
+    <!-- Só a lista rola; o nome da pasta (acima) fica fixo, mesmo em janela baixa. -->
+    <div class="min-h-0 flex-1 overflow-y-auto">
+      <div v-if="tree === null && loading" aria-busy="true" class="flex flex-col gap-2 p-3">
+        <div
+          v-for="(width, index) in SKELETON_WIDTHS"
+          :key="index"
+          aria-hidden="true"
+          class="h-4 rounded-sm bg-hover"
+          :class="width"
         />
-        <span class="truncate">{{ item.value.name }}</span>
-      </TreeItem>
-    </TreeRoot>
+      </div>
+
+      <p v-else-if="isEmpty" class="px-3 py-2 text-sm text-muted">Pasta vazia</p>
+
+      <TreeRoot
+        v-else-if="tree"
+        v-slot="{ flattenItems }"
+        v-model:expanded="expanded"
+        :items="items"
+        :get-key="getKey"
+        :get-children="getChildren"
+        v-bind="selection"
+        aria-label="Arquivos da pasta"
+        class="py-1"
+      >
+        <TreeItem
+          v-for="item in flattenItems"
+          :key="item._id"
+          v-slot="{ isExpanded }"
+          v-bind="item.bind"
+          class="flex w-full cursor-pointer items-center gap-1.5 py-1 pr-2 text-sm text-fg select-none hover:bg-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent data-[selected]:bg-selected"
+          :style="{ paddingLeft: indent(item.level) }"
+          @select="onSelect(item.value)"
+        >
+          <component
+            :is="ICONS[iconFor(item.value, isExpanded)]"
+            class="size-4 shrink-0 text-muted"
+          />
+          <span class="truncate">{{ item.value.name }}</span>
+        </TreeItem>
+      </TreeRoot>
+    </div>
   </div>
 </template>

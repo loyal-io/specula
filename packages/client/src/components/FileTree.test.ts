@@ -74,6 +74,16 @@ describe('FileTree', () => {
     expect(items(wrapper).map((item) => item.text())).toEqual(['src', 'README.md'])
   })
 
+  test('o nome da pasta fica fora da área que rola (só a lista rola)', () => {
+    // Pegaria: nome da pasta dentro do contêiner com rolagem, que some em janela baixa.
+    const { wrapper } = view()
+    const scroller = wrapper.find('.overflow-y-auto')
+    expect(scroller.exists()).toBe(true)
+    expect(scroller.text()).not.toContain('exemplo')
+    expect(scroller.find('[role="tree"]').exists()).toBe(true)
+    expect(wrapper.text()).toContain('exemplo')
+  })
+
   test('tem o papel de árvore e o nome acessível "Arquivos da pasta"', () => {
     // Pegaria: leitor de tela sem saber o que é a lista (acessibilidade AA da spec).
     const { wrapper } = view()
