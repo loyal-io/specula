@@ -158,7 +158,7 @@ export interface CodeLinesOptions {
 }
 
 const BUDGET_MS = 6
-const BATCH_LINES = 20
+const BATCH_LINES = 4
 
 /**
  * As linhas coloridas do arquivo aberto, coloridas aos pedaços (spec 001, "Atualização gradual").
