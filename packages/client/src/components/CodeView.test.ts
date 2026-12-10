@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { mount } from '@vue/test-utils'
 import { assert, describe, expect, test } from 'vitest'
+import { VIRTUALIZE_ABOVE_LINES } from '#domain/visible-range.ts'
 import CodeView from './CodeView.vue'
 
 // Spec 001, passo 5.4 + docs/ux/tela-leitor.md seção 8. Usa o plugin do Vue do projeto `client`
@@ -90,5 +91,46 @@ describe('CodeView', () => {
   test('arquivo vazio não derruba a tela', () => {
     // Pegaria: erro ao abrir arquivo de 0 bytes.
     expect(() => view('', 'a.ts')).not.toThrow()
+  })
+})
+
+describe('CodeView acima do limite de linhas (spec 002, virtualização)', () => {
+  /** Arquivo de `count` linhas: `linha 1`, `linha 2`... */
+  function numbered(count: number): string {
+    return Array.from({ length: count }, (_, index) => `linha ${(index + 1).toString()}`).join('\n')
+  }
+
+  /** O `style` do bloco das linhas (pai do `[data-code-line]`). */
+  function boxStyle(wrapper: ReturnType<typeof view>): string {
+    return wrapper.find(LINE).element.parentElement?.getAttribute('style') ?? ''
+  }
+
+  test('no limite: todas as linhas na tela, como sempre', () => {
+    // Pegaria: arquivo de 1000 linhas perdendo o Ctrl+F nativo (só acima do limite virtualiza).
+    expect(view(numbered(VIRTUALIZE_ABOVE_LINES)).findAll(LINE)).toHaveLength(
+      VIRTUALIZE_ABOVE_LINES,
+    )
+  })
+
+  test('acima do limite: só o começo está no DOM e o resto vira espaço', () => {
+    // Pegaria: as 40 mil linhas montadas de uma vez, ou a barra de rolagem encolhendo.
+    // Sem layout no jsdom a linha mede 14 px × 1,5 = 21 px.
+    const count = 40_000
+    const wrapper = view(numbered(count))
+    const mounted = wrapper.findAll(LINE)
+    expect(mounted.length).toBeGreaterThan(0)
+    expect(mounted.length).toBeLessThan(200)
+    expect(mounted[0]?.text()).toBe('linha 1')
+    expect(boxStyle(wrapper)).toContain(
+      `padding-bottom: ${((count - mounted.length) * 21).toString()}px`,
+    )
+  })
+
+  test('acima do limite: a numeração começa na 1ª linha montada e a largura é a do arquivo', () => {
+    // Pegaria: números recomeçando do 1 no meio do arquivo, ou rolagem horizontal curta.
+    const text = `${numbered(2000)}\n${'x'.repeat(500)}`
+    const style = boxStyle(view(text))
+    expect(style).toContain('counter-reset: code-line 0')
+    expect(style).toContain('500ch')
   })
 })
