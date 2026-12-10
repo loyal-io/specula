@@ -10,7 +10,8 @@ test('alterna entre Renderizado e Código @visual', async ({ reader, evidence })
   await evidence.step('mostra o código do .md', async () => {
     await reader.savingState(() => reader.modeButton('Código').click())
     await expect(reader.content.locator('[data-code-view]')).toBeVisible()
-    await expect(reader.content.locator('[data-markdown-view]')).toHaveCount(0)
+    // O renderizado fica montado e escondido, convertendo em segundo plano.
+    await expect(reader.content.locator('[data-markdown-view]')).toBeHidden()
     await expect(reader.page.locator('[data-code-line]').first()).toContainText(
       '# Projeto de exemplo',
     )
