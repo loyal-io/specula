@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { ref } from 'vue'
+import { nextTick, ref } from 'vue'
 import { highlightLines, useCodeLines, type CodeLine } from './use-code-lines.ts'
 import { useHighlighter } from './use-highlighter.ts'
 
@@ -119,7 +119,7 @@ describe('highlightLines', () => {
 })
 
 describe('useCodeLines', () => {
-  test('recalcula quando o texto ou o caminho mudam', () => {
+  test('recalcula quando o texto ou o caminho mudam', async () => {
     // Pegaria: trocar de arquivo e a tela continuar mostrando as linhas (ou cores) do anterior.
     const text = ref('const a = 1')
     const path = ref('a.ts')
@@ -127,9 +127,11 @@ describe('useCodeLines', () => {
     expect(hasColor(result.value)).toBe(true)
 
     path.value = 'a.txt'
+    await nextTick()
     expect(hasColor(result.value)).toBe(false)
 
     text.value = 'x\ny'
+    await nextTick()
     expect(plain(result.value)).toEqual(['x', 'y'])
   })
 })

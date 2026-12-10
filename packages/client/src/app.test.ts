@@ -2,6 +2,7 @@
 import { errorMessageFor, FONT_SIZE, type ThemeChoice } from '@specula/shared'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, assert, beforeEach, describe, expect, test, vi } from 'vitest'
+import { createMemoryLiveFeed } from '#data/memory-live-feed.ts'
 import { createMemorySpeculaApi, type SpeculaSeed } from '#data/memory-specula-api.ts'
 import App from './components/App.vue'
 
@@ -95,7 +96,7 @@ afterEach(() => {
 
 async function openApp(options: Options = {}) {
   const api = createMemorySpeculaApi(makeSeed(options))
-  const wrapper = mount(App, { props: { api } })
+  const wrapper = mount(App, { props: { api, feed: createMemoryLiveFeed().feed } })
   mounted.push(wrapper)
   await flushPromises()
   return { api, wrapper }
@@ -123,7 +124,7 @@ describe('App: ao abrir', () => {
   test('o conteúdo fica em branco até o estado, a árvore e o arquivo inicial chegarem', () => {
     // Pegaria: piscar "Escolha um arquivo na árvore" antes de o README abrir.
     const api = createMemorySpeculaApi(makeSeed())
-    const wrapper = mount(App, { props: { api } })
+    const wrapper = mount(App, { props: { api, feed: createMemoryLiveFeed().feed } })
     mounted.push(wrapper)
     expect(content(wrapper).text()).toBe('')
   })

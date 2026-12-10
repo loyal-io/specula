@@ -246,4 +246,124 @@ describe('useOpenFile', () => {
     expect(reads).toBe(0)
     expect(opened.file.value).toBeNull()
   })
+
+  test('reload com texto igual não troca o conteúdo (a tela não repinta)', async () => {
+    // Pegaria: o Shiki colorir de novo a cada aviso, sem nada ter mudado.
+    const { opened } = setup()
+    await opened.open('README.md')
+    const before = opened.file.value
+    await opened.reload()
+    expect(opened.file.value).toBe(before)
+  })
+
+  test('reload não liga o "Carregando…"', async () => {
+    vi.useFakeTimers()
+    const { api, store } = setup()
+    let pending: Promise<FileContent> | null = null
+    const opened = useOpenFile({ ...api, content: (path) => pending ?? api.content(path) }, store, {
+      slowAfterMs: 100,
+    })
+    await opened.open('README.md')
+    const next = deferred<FileContent>()
+    pending = next.promise
+    const reloading = opened.reload()
+    await vi.advanceTimersByTimeAsync(500)
+    expect(opened.loading.value).toBe(false)
+    expect(opened.slow.value).toBe(false)
+    next.resolve(content('README.md'))
+    await reloading
+    expect(opened.file.value?.text).toBe('texto de README.md')
+  })
+
+  test('markGone marca como apagado, sem buscar e sem apagar o conteúdo', async () => {
+    const { api, store } = setup()
+    let reads = 0
+    const opened = useOpenFile(
+      {
+        ...api,
+        content: (path) => {
+          reads++
+          return api.content(path)
+        },
+      },
+      store,
+    )
+    await opened.open('README.md')
+    opened.markGone()
+    expect(opened.gone.value).toBe(true)
+    expect(opened.file.value?.path).toBe('README.md')
+    expect(reads).toBe(1)
+  })
+
+  test('markGone sem arquivo aberto não faz nada', () => {
+    const { opened } = setup()
+    opened.markGone()
+    expect(opened.gone.value).toBe(false)
+  })
+
+  test('reler ou abrir depois de apagado limpa o aviso', async () => {
+    const { opened } = setup()
+    await opened.open('README.md')
+    opened.markGone()
+    await opened.reload()
+    expect(opened.gone.value).toBe(false)
+    opened.markGone()
+    await opened.open('src/app.ts')
+    expect(opened.gone.value).toBe(false)
+  })
+
+  test('resposta de uma releitura antiga não desfaz o "apagado"', async () => {
+    // Pegaria: o aviso de apagado sumir porque a leitura de antes chegou depois.
+    const { api, store } = setup()
+    let pending: Promise<FileContent> | null = null
+    const opened = useOpenFile({ ...api, content: (path) => pending ?? api.content(path) }, store)
+    await opened.open('README.md')
+    const old = deferred<FileContent>()
+    pending = old.promise
+    const reloading = opened.reload()
+    opened.markGone()
+    old.resolve(content('README.md'))
+    await reloading
+    expect(opened.gone.value).toBe(true)
+    expect(opened.file.value?.text).toBe('# Exemplo\n')
+  })
+
+  test('corrida: abrir outro arquivo vence a releitura em andamento', async () => {
+    const { api, store } = setup()
+    let pending: Promise<FileContent> | null = null
+    const opened = useOpenFile({ ...api, content: (path) => pending ?? api.content(path) }, store)
+    await opened.open('README.md')
+    const old = deferred<FileContent>()
+    pending = old.promise
+    const reloading = opened.reload()
+    pending = null
+    await opened.open('src/app.ts')
+    old.resolve(content('README.md'))
+    await reloading
+    expect(opened.file.value?.path).toBe('src/app.ts')
+  })
+
+  test('releitura depois de abrir em andamento desliga o "Carregando…" do abrir', async () => {
+    // Pegaria: "Carregando…" preso, porque a releitura tomou o lugar do pedido de abrir.
+    const { api, store } = setup()
+    const opening = deferred<FileContent>()
+    let first = true
+    const opened = useOpenFile(
+      {
+        ...api,
+        content: (path) => {
+          if (!first) return api.content(path)
+          first = false
+          return opening.promise
+        },
+      },
+      store,
+    )
+    const open = opened.open('README.md')
+    await opened.reload()
+    expect(opened.loading.value).toBe(false)
+    opening.resolve(content('README.md'))
+    await open
+    expect(opened.file.value?.text).toBe('# Exemplo\n')
+  })
 })

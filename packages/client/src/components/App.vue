@@ -3,6 +3,7 @@ import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { useAppInfo } from '#composables/use-app-info.ts'
 import { useFileTree } from '#composables/use-file-tree.ts'
 import { useFontSize } from '#composables/use-font-size.ts'
+import { useLiveUpdates } from '#composables/use-live-updates.ts'
 import { useImageUrl } from '#composables/use-image-url.ts'
 import { useMarkdownMode } from '#composables/use-markdown-mode.ts'
 import { useOpenFile } from '#composables/use-open-file.ts'
@@ -23,8 +24,9 @@ import StatusBar from './StatusBar.vue'
 
 // O contrato da API (`SpeculaApi`) vem dos composables: componente não importa `data/` direto.
 type SpeculaApi = Parameters<typeof useViewState>[0]
+type LiveFeed = Parameters<typeof useLiveUpdates>[0]
 
-const props = defineProps<{ api: SpeculaApi }>()
+const props = defineProps<{ api: SpeculaApi; feed: LiveFeed }>()
 
 const store = useViewState(props.api)
 const { choice: themeChoice, cycle: cycleTheme } = useTheme(store)
@@ -39,7 +41,11 @@ const {
   reveal,
 } = useFileTree(props.api, store)
 const { version, load: loadVersion } = useAppInfo(props.api)
-const { path, file, error, slow, open } = useOpenFile(props.api, store)
+const openFile = useOpenFile(props.api, store)
+const { path, file, error, slow, open } = openFile
+
+// Ao vivo (passo 7.6): só a ligação. A situação da conexão e o aviso de apagado entram no 7.7.
+useLiveUpdates(props.feed, { file: openFile, tree: { tree, load: loadTree } })
 
 const imageUrl = useImageUrl()
 

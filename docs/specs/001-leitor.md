@@ -565,6 +565,24 @@ Função pura no `client/domain` (`live-plan.ts`): lote + caminho aberto + árvo
   nenhum quadro acima de 50 ms. O trabalho pesado (colorir arquivo grande, montar árvore grande) é
   fatiado; a técnica (fatias do Shiki com `grammarState`, limite de linhas com aviso, montagem da
   árvore em partes) **sai da medição no 7.6**, não de palpite. O agendador é injetável, para testar.
+- **Medição do 7.6 (2026-12-10, Edge, server de desenvolvimento com Vite, Windows):** reler o
+  arquivo aberto (`.ts`) custa uma _long task_ que cresce com o tamanho: 300 linhas ≈ 190 ms,
+  1000 ≈ 700 ms, 3000 ≈ 1,7 s (do salvar à tela: 0,4 s, 0,9 s e 2,6 s). O mesmo arquivo como
+  `.txt` (sem Shiki), com 3000 linhas: nenhuma _long task_. Árvore com 300 arquivos novos: nenhuma
+  _long task_. Rajada de 50 gravações: 2 a 4 releituras (a fusão segura). Conclusão: o custo é o
+  Shiki colorindo o arquivo inteiro (o mesmo de abrir), bem acima do teto de 8 ms; fatiar o Shiki
+  fica como proposta para o mantenedor decidir.
+- **Coloração em pedaços (aprovada pelo mantenedor em 2026-12-10):** o texto aparece na hora,
+  sem cor (ou com a cor de antes, na linha igual do mesmo arquivo); a cor chega por quadros,
+  continuando de onde parou (`grammarState` do Shiki), até 6 ms de Shiki por quadro, em chamadas
+  de 20 linhas. Arquivo pequeno sai todo colorido no 1º pedaço. Texto ou caminho novo cancela o
+  que estava em andamento. A tela só redesenha a linha que mudou (`v-memo`).
+- **Medição depois dos pedaços (2026-12-10, mesmo script e mesmo ambiente):** pior _long task_
+  durante as edições: 300 linhas, nenhuma; 1000, nenhuma; 3000, 52 a 76 ms (era 1,7 s). Do salvar
+  ao texto na tela: 0,2–0,9 s, 0,4–0,7 s e 0,7–1,4 s. Nos quadros de 3000 linhas, o
+  _long-animation-frame_ mostra 8 a 15 ms de script por quadro (Shiki e Vue) e cerca de 10 ms de
+  desenho, sem bloqueio (`blockingDuration` 0); os intervalos maiores entre quadros são espera do
+  navegador sem janela, não trabalho da tela. Volta da janela oculta: fica para o 7.9.
 - **Sem laço:** reler ou refazer a árvore nunca grava o estado do Specula (só abrir um arquivo
   grava `lastFile`), então o ao vivo não gera eventos por conta própria. O `state.json` fica fora
   da pasta observada.

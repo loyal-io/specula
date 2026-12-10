@@ -33,7 +33,14 @@ const style = computed(() => {
     class="min-w-max py-3 font-mono leading-normal [tab-size:4] text-fg [font-variant-ligatures:none]"
     :style="style"
   >
-    <div v-for="(line, index) in lines" :key="index" data-code-line class="pr-6 whitespace-pre">
+    <!-- `v-memo`: a cor chega aos pedaços; linha que não mudou não é desenhada de novo. -->
+    <div
+      v-for="(line, index) in lines"
+      :key="index"
+      v-memo="[line]"
+      data-code-line
+      class="pr-6 whitespace-pre"
+    >
       <span
         v-for="(token, tokenIndex) in line.tokens"
         :key="tokenIndex"
