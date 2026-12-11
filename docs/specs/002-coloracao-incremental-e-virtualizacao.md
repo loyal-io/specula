@@ -33,7 +33,7 @@ O arquivo aberto pode ter até 1 MB (spec 001), então o pior caso real é bem m
 - Não muda: o **lote de 4 linhas** e o teto de 6 ms por quadro do `use-code-lines` (ficam como
   estão no working tree); o `MarkdownView`; o contrato com o server; os arquivos pequenos (abaixo
   do limite de virtualização, ver "Decisões").
-- Também entra (decisão do mantenedor): busca própria, só para arquivos virtualizados. Fora: busca geral dentro dos arquivos, quebra de linha automática,
+- Fora (decisão do mantenedor, 2026-12-10): a busca própria não é desta spec; vai para o passo 6 (spec 003). Fora também: busca geral dentro dos arquivos, quebra de linha automática,
   colorir primeiro a parte visível (ver "Fora de escopo").
 
 ## Mudança 1: coloração incremental
@@ -119,16 +119,16 @@ atual do mantenedor: planejar as duas; a medição decide quanto da segunda é p
 
 ## O que muda para o usuário
 
-| Ação                                                  | Hoje                                      | Com a virtualização                                                                                                                                                                       |
-| ----------------------------------------------------- | ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Ctrl+F** (busca do navegador/WebView)               | Acha qualquer linha do arquivo            | Nos arquivos grandes a busca nativa acharia só as linhas montadas, então a **busca própria** a substitui (texto completo, leva a tela à ocorrência). Abaixo do limite: nativa, como hoje. |
-| **Copiar tudo** (Ctrl+A, Ctrl+C)                      | Copia o arquivo inteiro                   | Pelo DOM, copiaria só as linhas montadas. **Tratado**: ver "Cópia".                                                                                                                       |
-| **Copiar parte** (arrastar o mouse)                   | Copia o trecho                            | Dentro da faixa montada: igual. Selecionar além da faixa, rolando: só o montado, até a "Cópia, nível 2"                                                                                   |
-| **Rolagem** (roda, barra, PgUp/PgDn, Home/End, setas) | Nativa                                    | Igual: a rolagem continua nativa. Rolagem muito rápida pode mostrar, por um quadro, linhas ainda sem texto (a folga existe para evitar isso)                                              |
-| **Posição ao vivo**                                   | Não muda ao atualizar o texto (decisão 7) | Igual: a altura total só muda se o número de linhas mudar; desligar o `overflow-anchor` na tela de código para o navegador não "puxar" a posição                                          |
-| **Ao trocar de arquivo ou de modo**                   | Volta ao topo                             | Igual                                                                                                                                                                                     |
-| **Tamanho da fonte** (`Ctrl +/−/0`)                   | Linhas redimensionam                      | Igual; a altura da linha e a largura são recalculadas                                                                                                                                     |
-| **Leitor de tela**                                    | Lê as linhas do DOM                       | Lê só as montadas; o `aria-rowcount`/posição da área descreve o total (a UX confirma o texto)                                                                                             |
+| Ação                                                  | Hoje                                      | Com a virtualização                                                                                                                                                                                                                                          |
+| ----------------------------------------------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Ctrl+F** (busca do navegador/WebView)               | Acha qualquer linha do arquivo            | Nos arquivos grandes a busca nativa acha só as linhas montadas. **Incompleta até a spec 003 (passo 6)**, que traz a busca própria no app; até lá vale um aviso discreto de que a busca nativa vê só as linhas montadas. Abaixo do limite: nativa, como hoje. |
+| **Copiar tudo** (Ctrl+A, Ctrl+C)                      | Copia o arquivo inteiro                   | Pelo DOM, copiaria só as linhas montadas. **Tratado**: ver "Cópia".                                                                                                                                                                                          |
+| **Copiar parte** (arrastar o mouse)                   | Copia o trecho                            | Dentro da faixa montada: igual. Selecionar além da faixa, rolando: só o montado, até a "Cópia, nível 2"                                                                                                                                                      |
+| **Rolagem** (roda, barra, PgUp/PgDn, Home/End, setas) | Nativa                                    | Igual: a rolagem continua nativa. Rolagem muito rápida pode mostrar, por um quadro, linhas ainda sem texto (a folga existe para evitar isso)                                                                                                                 |
+| **Posição ao vivo**                                   | Não muda ao atualizar o texto (decisão 7) | Igual: a altura total só muda se o número de linhas mudar; desligar o `overflow-anchor` na tela de código para o navegador não "puxar" a posição                                                                                                             |
+| **Ao trocar de arquivo ou de modo**                   | Volta ao topo                             | Igual                                                                                                                                                                                                                                                        |
+| **Tamanho da fonte** (`Ctrl +/−/0`)                   | Linhas redimensionam                      | Igual; a altura da linha e a largura são recalculadas                                                                                                                                                                                                        |
+| **Leitor de tela**                                    | Lê as linhas do DOM                       | Lê só as montadas; o `aria-rowcount`/posição da área descreve o total (a UX confirma o texto)                                                                                                                                                                |
 
 ### Cópia
 
@@ -140,37 +140,28 @@ atual do mantenedor: planejar as duas; a medição decide quanto da segunda é p
   seleção qual faixa de linhas e de colunas foi escolhida e entregar essa fatia do texto original,
   mesmo que as linhas do meio não estejam montadas. Cobre "clicar no início, rolar, shift+clique no
   fim".
-- Ctrl+F: nos arquivos virtualizados, a busca própria (subpasso 7b) substitui a nativa. Ver "Decisões".
+- Ctrl+F: nos arquivos virtualizados, a busca nativa fica incompleta até a spec 003 (passo 6), que a substitui no app. Ver "Decisões".
 
 ## Decisões do mantenedor
 
-**Tomada (2026-12-10): virtualizar só arquivos grandes, com busca própria para eles.**
-Arquivos até o limite (proposto: **1000 linhas**, ajustado pela medição) ficam como hoje, com
-`Ctrl+F` nativo completo. Acima do limite a tela é virtualizada, e a busca nativa deixa de valer
-para esses arquivos: entra uma **busca própria**, que procura no texto completo (em memória) e
-leva a tela até a ocorrência. Consequências para esta spec:
+**Tomada (2026-12-10): virtualizar só arquivos grandes.**
+Arquivos até o limite (proposto: **1000 linhas**, ajustado pela medição) ficam como hoje. Acima do
+limite a tela é virtualizada. Consequências para esta spec:
 
-- A tabela "O que muda" vale para arquivos acima do limite; a linha do `Ctrl+F` passa a dizer
-  "busca própria no lugar da nativa" (o aviso discreto sobre busca só nas linhas visíveis deixa
-  de ser necessário).
-- A busca própria sai do "Fora de escopo" e do "Busca dentro dos arquivos" da `0.1.0`: entra como
-  parte desta spec, **só para arquivos virtualizados**. Seu desenho (atalho, barra, realce,
-  próxima/anterior, acessibilidade) ainda não existe: o UX desenha em `docs/ux/` e o mantenedor
-  aprova antes do código. Atalho novo reabre a decisão 3 da spec 001 ("nenhum atalho novo"):
-  proposta, a busca própria **assume o `Ctrl+F`** só nesses arquivos.
-- Subpasso novo (7b abaixo) e o aceite ganham a busca.
+- A tabela "O que muda" vale para arquivos acima do limite. A busca nativa fica incompleta nesses
+  arquivos até a spec 003 (passo 6); nesse intervalo a tela mostra um aviso discreto.
+- **Revisão (2026-12-10, mantenedor): a busca própria sai desta spec** e vai para o passo 6, no app
+  Tauri, com as teclas capturadas pela tela (Vue). Ela vale para todo arquivo aberto e nunca é a busca
+  nativa. Ver `docs/specs/003-busca-no-arquivo.md`. Não existe mais o subpasso 7b nem a exceção do
+  `Ctrl+F` nesta spec.
 
 **Tomada (2026-12-10): cópia no nível 1 na `0.1.0`.** Só `Ctrl+A` + copiar entrega o texto completo;
 o nível 2 (qualquer trecho além da faixa montada) fica para depois.
 
-**Tomada (2026-12-10): exceção do `Ctrl+F` aprovada.** A busca própria assume o `Ctrl+F` só nos
-arquivos virtualizados (exceção à decisão 3 da spec 001, "nenhum atalho novo").
-
 **Tomada (2026-12-10): tudo na `0.1.0`.** Entram a **coloração incremental**, a **virtualização
-acima de 1000 linhas**, a **cópia do nível 1** e a **busca própria no arquivo aberto** (subpasso
-7b). Sem risco aberto de `Ctrl+F`: nos arquivos virtualizados a busca própria assume o atalho. A
-ordem segue decidida (mudança 1, medir, depois a mudança 2). Se a medição do subpasso 4 mostrar
-que a virtualização não é necessária, o mantenedor decide de novo (a 7b só existe por causa dela).
+acima de 1000 linhas** e a **cópia do nível 1**. A ordem segue decidida (mudança 1, medir, depois a
+mudança 2). Se a medição do subpasso 4 mostrar que a virtualização não é necessária, o mantenedor
+decide de novo.
 
 **Tomada (2026-12-10): bloco de código grande no Markdown sai sem cor.** No Markdown renderizado,
 um bloco de código com mais de **500 linhas** sai sem coloração, com o mesmo texto (constante
@@ -179,8 +170,8 @@ bloco não se divide em pedaços: um de 8 mil linhas travava a tela por cerca de
 exceção à regra "blocos de código com Shiki" da spec 001 e um paliativo: o jeito certo (colorir
 o bloco aos poucos, como o código) vem depois.
 
-**Fora desta spec:** busca em todos os arquivos da pasta (assunto levantado em 2026-12-10, ainda
-sem decisão nem spec).
+**Fora desta spec:** busca no arquivo aberto (spec 003, passo 6) e busca em todos os arquivos da
+pasta (assunto levantado em 2026-12-10, ainda sem decisão nem spec).
 
 ## Testes
 
@@ -199,18 +190,18 @@ Mesmo roteiro e mesmo ambiente da medição do 7.6 (Edge, server de desenvolvime
 com 300, 1000 e 3000 linhas, mais um de 1 MB). Registrar antes e depois na spec 001. Valores
 **propostos**, a aprovar:
 
-| Item                                                       | Meta                                                                            |
-| ---------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| Quadro com 3000 linhas, editando uma linha no meio         | script ≤ **8 ms** em todos os quadros; nenhuma _long task_                      |
-| Shiki por edição comum (1 linha, estado volta a coincidir) | ≤ **2 ms**, medido no composable                                                |
-| Pior caso (edição abre `/*` na linha 1)                    | não pior que hoje: continua em pedaços de ≤ 6 ms por quadro, sem _long task_    |
-| Abrir arquivo de 1 MB                                      | nenhum quadro > **50 ms**                                                       |
-| Linhas montadas (arquivo acima do limite)                  | ≤ tela + 2 folgas (ex.: ≲ 100); número medido e registrado                      |
-| Do salvar ao texto na tela (3000 linhas)                   | não pior que 0,7–1,4 s da medição do 7.6; meta de 0,5 s do orçamento do passo 7 |
-| RAM extra da tela (vetor de estados, 3000 linhas)          | ≤ **1 MB**; se passar, opção B da mudança 1                                     |
-| Rolagem contínua (roda e arrastar a barra) com 3000 linhas | sem _long task_; nenhum quadro em branco visível no teste manual                |
-| Dark e light                                               | conferido à mão (regra de ouro 9), nas duas mudanças                            |
-| Ctrl+F (nativo abaixo do limite, próprio acima) e cópia    | comportamento da tabela "O que muda", conferido à mão e no E2E                  |
+| Item                                                               | Meta                                                                            |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------------------- |
+| Quadro com 3000 linhas, editando uma linha no meio                 | script ≤ **8 ms** em todos os quadros; nenhuma _long task_                      |
+| Shiki por edição comum (1 linha, estado volta a coincidir)         | ≤ **2 ms**, medido no composable                                                |
+| Pior caso (edição abre `/*` na linha 1)                            | não pior que hoje: continua em pedaços de ≤ 6 ms por quadro, sem _long task_    |
+| Abrir arquivo de 1 MB                                              | nenhum quadro > **50 ms**                                                       |
+| Linhas montadas (arquivo acima do limite)                          | ≤ tela + 2 folgas (ex.: ≲ 100); número medido e registrado                      |
+| Do salvar ao texto na tela (3000 linhas)                           | não pior que 0,7–1,4 s da medição do 7.6; meta de 0,5 s do orçamento do passo 7 |
+| RAM extra da tela (vetor de estados, 3000 linhas)                  | ≤ **1 MB**; se passar, opção B da mudança 1                                     |
+| Rolagem contínua (roda e arrastar a barra) com 3000 linhas         | sem _long task_; nenhum quadro em branco visível no teste manual                |
+| Dark e light                                                       | conferido à mão (regra de ouro 9), nas duas mudanças                            |
+| Ctrl+F (nativo, incompleto acima do limite até a spec 003) e cópia | comportamento da tabela "O que muda", conferido à mão e no E2E                  |
 
 ## Subpassos
 
@@ -226,7 +217,6 @@ verdes e é mostrado ao mantenedor. Ciclo: front-end → QA → verificador → 
 | 5   | `client/domain/visible-range.ts` + `use-visible-lines`; testes                                                                                                                          | Front-end                     |
 | 6   | `CodeView`: janela, espaçador, largura, número de linha, `overflow-anchor`; limite de linhas                                                                                            | Front-end; UX confere o aviso |
 | 7   | Cópia (nível 1; nível 2 se o mantenedor pedir)                                                                                                                                          | Front-end                     |
-| 7b  | Busca própria para arquivos virtualizados: UX desenha e o mantenedor aprova; depois `domain` (achar ocorrências, puro), composable e barra de busca; testes e E2E                       | UX, depois Front-end          |
 | 8   | E2E, medição final de aceite, verificação manual em dark e light; registra as medições na spec 001; fecha                                                                               | QA, Verificador               |
 
 ## Fora de escopo (por enquanto)
@@ -235,7 +225,7 @@ verdes e é mostrado ao mantenedor. Ciclo: front-end → QA → verificador → 
   pular à frente com estado conhecido; hoje o arquivo novo é colorido de cima para baixo em
   segundo plano e isso continua.
 - Busca em vários arquivos (em toda a pasta): fora desta spec e da `0.1.0`.
-  A busca própria desta spec vale só para arquivos virtualizados.
+  A busca no arquivo aberto é a spec 003 (passo 6).
 - Quebra de linha automática (mudaria a altura fixa e invalidaria a conta da janela).
 - Web Worker para o Shiki: tiraria o custo da linha principal, mas é arquitetura nova; reavaliar só
   se as duas mudanças não bastarem.
@@ -246,6 +236,6 @@ verdes e é mostrado ao mantenedor. Ciclo: front-end → QA → verificador → 
 | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
 | Estado não comparável ou caro de guardar                              | Subpasso 1 descobre antes de codar; reserva: opção B (estado a cada N linhas) ou descartar |
 | Cor errada por parar cedo demais                                      | Teste de equivalência obrigatório; na dúvida, recolore até o fim                           |
-| Ctrl+F nativo incompleto em arquivo grande                            | Limite de linhas e busca própria para esses arquivos (subpasso 7b)                         |
+| Ctrl+F nativo incompleto em arquivo grande                            | Limite de linhas, aviso discreto e busca própria no passo 6 (spec 003)                     |
 | Regressão de acessibilidade (leitor de tela só vê as linhas montadas) | UX define o texto; E2E com a árvore ARIA da evidência                                      |
 | Desalinho da janela ao dar zoom ou trocar de fonte                    | Altura da linha medida do elemento, não suposta; teste de zoom                             |

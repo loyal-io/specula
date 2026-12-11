@@ -39,7 +39,7 @@ estado (ver "Tela", "O que o Specula lembra").
 - Tela de boas-vindas com as pastas recentes, e `Ctrl+O` ("Abrir outra pasta") numa janela já
   aberta. Ficam para depois, sem mudar o que vem abaixo.
 - **"Abrir com Specula"** no clique direito do Explorador do Windows. Ver a seção própria abaixo.
-- Busca dentro dos arquivos.
+- Busca em todos os arquivos da pasta. (A busca no arquivo aberto entra no passo 6: `docs/specs/003-busca-no-arquivo.md`.)
 - Várias pastas na mesma janela (hoje: uma janela por pasta).
 
 ## Arquitetura
@@ -203,18 +203,18 @@ foram aprovados pelo mantenedor no mesmo dia.
 
 **Decisões sobre o desenho**
 
-| #   | Tema                     | Decisão                                                                                                                                                                      |
-| --- | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | Inteiro/Mudanças e ponto | Saem da `0.1.0` (git é o passo 8). Sem botão desabilitado. Texto da spec corrigido acima.                                                                                    |
-| 2   | Árvore redimensionável   | **Decidido pelo mantenedor (2026-12-08).** Cortada: largura fixa de 260 px, sem recolher. Menos código e menos estado; entra depois se fizer falta.                          |
-| 3   | Atalhos novos            | **Decidido pelo mantenedor (2026-12-08).** Nenhum atalho novo na `0.1.0`: ficam só `Ctrl +`, `Ctrl −`, `Ctrl 0` (da spec) e o teclado da árvore.                             |
-| 4   | Acessibilidade           | Alvo AA (contraste 4,5:1, foco visível, árvore ARIA via Reka UI, `aria-live` na situação).                                                                                   |
-| 5   | Apagado e sem conexão    | Dependem do ao vivo: ficam no passo 7. No passo 5 só existe o erro ao ler (`not_found` etc.) mostrado como aviso no conteúdo.                                                |
-| 6   | Imagem pela árvore       | Mesmo aviso de binário, sem prometer suporte futuro.                                                                                                                         |
-| 7   | Rolagem                  | Volta ao topo ao trocar de arquivo e ao alternar Renderizado/Código. Manter a posição entre os dois modos não é confiável (as alturas são diferentes) e custaria estado.     |
-| 8   | Ícones por tipo          | Sem desenho próprio: `@lucide/vue` (já no catálogo) com poucos ícones escolhidos por extensão (pasta, pasta aberta, arquivo, texto/md, código, dados). Sem dependência nova. |
-| 9   | Coluna do markdown       | `max-width: 80ch`, alinhada à esquerda.                                                                                                                                      |
-| 10  | `● Ao vivo` antes do 7   | Some até o passo 7. O rodapé mostra só a pasta e a versão.                                                                                                                   |
+| #   | Tema                     | Decisão                                                                                                                                                                                                                                                          |
+| --- | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Inteiro/Mudanças e ponto | Saem da `0.1.0` (git é o passo 8). Sem botão desabilitado. Texto da spec corrigido acima.                                                                                                                                                                        |
+| 2   | Árvore redimensionável   | **Decidido pelo mantenedor (2026-12-08).** Cortada: largura fixa de 260 px, sem recolher. Menos código e menos estado; entra depois se fizer falta.                                                                                                              |
+| 3   | Atalhos novos            | **Decidido pelo mantenedor (2026-12-08).** Nenhum atalho novo na `0.1.0`: ficam só `Ctrl +`, `Ctrl −`, `Ctrl 0` (da spec) e o teclado da árvore. **Exceção (2026-12-10):** a busca própria do passo 6 (spec 003) traz `Ctrl+F` e os atalhos de próxima/anterior. |
+| 4   | Acessibilidade           | Alvo AA (contraste 4,5:1, foco visível, árvore ARIA via Reka UI, `aria-live` na situação).                                                                                                                                                                       |
+| 5   | Apagado e sem conexão    | Dependem do ao vivo: ficam no passo 7. No passo 5 só existe o erro ao ler (`not_found` etc.) mostrado como aviso no conteúdo.                                                                                                                                    |
+| 6   | Imagem pela árvore       | Mesmo aviso de binário, sem prometer suporte futuro.                                                                                                                                                                                                             |
+| 7   | Rolagem                  | Volta ao topo ao trocar de arquivo e ao alternar Renderizado/Código. Manter a posição entre os dois modos não é confiável (as alturas são diferentes) e custaria estado.                                                                                         |
+| 8   | Ícones por tipo          | Sem desenho próprio: `@lucide/vue` (já no catálogo) com poucos ícones escolhidos por extensão (pasta, pasta aberta, arquivo, texto/md, código, dados). Sem dependência nova.                                                                                     |
+| 9   | Coluna do markdown       | `max-width: 80ch`, alinhada à esquerda.                                                                                                                                                                                                                          |
+| 10  | `● Ao vivo` antes do 7   | Some até o passo 7. O rodapé mostra só a pasta e a versão.                                                                                                                                                                                                       |
 
 **Lacunas do contrato (sem base na spec até aqui, resolvidas abaixo)**
 
@@ -356,6 +356,9 @@ Vale para o passo 6; o passo 7 só entrega o `stop()` do server (7.4).
    fechou em até 2 s (proposto); fechar a janela e conferir o mesmo; derrubar o server e conferir
    que o app o religa.
 
+- **Atalhos controlados pela tela, não pelo app (decisão do mantenedor, 2026-12-10):** o Rust não
+  mexe nos atalhos do WebView2. A tela (Vue) captura as teclas que são do produto, com
+  `preventDefault`. Sem command novo, sem permissão para a página, sem dependência nova. Ver spec 003.
 - **Sem ponte com o Rust:** a tela não usa a API do Tauri (nenhuma permissão concedida à página).
   É uma página HTML, como a tela do VS Code, desenhada pelo WebView2 dentro da janela.
 - **Compilar:** `pnpm desktop:build` gera o `.exe` (só precisa de novo quando o Rust muda; mudanças
@@ -852,7 +855,12 @@ arquivo: SVGs próprios, sem pacote; ícones dos botões da tela: `@lucide/vue`.
    5b. Arquivos Markdown (ver a seção "Arquivos Markdown"): rota `raw`, `domain/markdown`, links,
    imagens, tela e testes.
 6. App: `apps/desktop` (Tauri) e o comando `specula` abrindo o app (ver "O app" e "Comando
-   `specula`").
+   `specula`"). Inclui a busca própria no arquivo aberto, com as teclas capturadas pela tela em Vue
+   (ver `docs/specs/003-busca-no-arquivo.md`). Ordem: 6.1 server `--app`; 6.2 casca (janela, página
+   "Abrindo…", `specula:ready`); 6.3 ciclo de vida e testes obrigatórios; 6.4 teclas capturadas pela tela
+   (Vue) e prova no app de que a busca nativa nunca abre; 6.5 UX da busca (o mantenedor aprova); 6.6 `domain`;
+   6.7 composable e barra; 6.8 testes no app, verificação manual e fecho. A busca (6.5 a 6.7) exige
+   a virtualização da spec 002 pronta.
 7. Ao vivo: `fs.watch` + grupo `events` (SSE), em subpassos 7.1 a 7.9 (ver "Ao vivo: como
    funciona"). Com os passos 5, 5b, 6 e 7 prontos sai a `0.1.0`.
 8. Git: grupo `git`, marcação de mudança e diff. Pronto, sai a `0.2.0`.
