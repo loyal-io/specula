@@ -15,6 +15,8 @@ export type Command =
       port: number
       /** Porta escolhida na mão (`SPECULA_PORT`): ocupada, falha em vez de andar. */
       fixedPort: boolean
+      /** `--app` (uso interno do app): sai quando a entrada padrão fecha. */
+      app: boolean
     }
   | { kind: 'error'; message: string }
 
@@ -41,8 +43,10 @@ export function parseCommand(args: readonly string[], portVariable: string | und
   if (args.includes('--version')) return { kind: 'version' }
 
   const folders: string[] = []
+  let app = false
   for (const arg of args) {
-    if (arg.startsWith('--')) return { kind: 'error', message: MESSAGES.unknownOption(arg) }
+    if (arg === '--app') app = true
+    else if (arg.startsWith('--')) return { kind: 'error', message: MESSAGES.unknownOption(arg) }
     else folders.push(arg)
   }
 
@@ -52,14 +56,17 @@ export function parseCommand(args: readonly string[], portVariable: string | und
   if (extra.length > 0) return { kind: 'error', message: MESSAGES.tooManyFolders }
 
   if (portVariable === undefined) {
-    return { kind: 'serve', folder, port: DEFAULT_PORT, fixedPort: false }
+    // O app pega a porta que o Windows escolher (`0`); o desenvolvimento, a padrão, que pode andar.
+    return app
+      ? { kind: 'serve', folder, port: 0, fixedPort: true, app }
+      : { kind: 'serve', folder, port: DEFAULT_PORT, fixedPort: false, app }
   }
   // `0`: o sistema escolhe uma porta livre (o app usa).
   const port = /^\d{1,5}$/.test(portVariable) ? Number(portVariable) : Number.NaN
   if (!(port >= 0 && port <= 65535)) {
     return { kind: 'error', message: MESSAGES.invalidPort(portVariable) }
   }
-  return { kind: 'serve', folder, port, fixedPort: true }
+  return { kind: 'serve', folder, port, fixedPort: true, app }
 }
 
 /** Prefixo da linha que o app procura no stdout. */

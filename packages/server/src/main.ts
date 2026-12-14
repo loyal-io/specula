@@ -71,12 +71,16 @@ const ui = await createDevUi(CLIENT_ROOT, server)
 server.on('request', createListener(app.fetch, ui.handle))
 
 // Encerrar sem travar: fecha os fluxos SSE e os watchers, depois o server, em até 1 s.
-// O passo 6 liga o mesmo `stop()` ao fim da entrada padrão (`--app`).
+// Com `--app`, o mesmo `stop()` roda quando a entrada padrão fecha (o app saiu ou caiu).
 const stop = createServerStop({ server, shutdown, extras: [ui] })
-for (const signal of ['SIGINT', 'SIGTERM'] as const) {
-  process.once(signal, () => {
-    void stop().then(() => process.exit(0))
-  })
+const stopAndExit = () => {
+  void stop().then(() => process.exit(0))
+}
+for (const signal of ['SIGINT', 'SIGTERM'] as const) process.once(signal, stopAndExit)
+if (command.app) {
+  process.stdin.once('end', stopAndExit)
+  process.stdin.once('close', stopAndExit)
+  process.stdin.resume()
 }
 
 let port = firstPort

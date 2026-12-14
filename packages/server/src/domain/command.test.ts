@@ -8,7 +8,19 @@ describe('parseCommand', () => {
       folder: '.',
       port: DEFAULT_PORT,
       fixedPort: false,
+      app: false,
     })
+  })
+
+  test('--app: porta escolhida pelo sistema; SPECULA_PORT ainda manda', () => {
+    expect(parseCommand(['.', '--app'], undefined)).toEqual({
+      kind: 'serve',
+      folder: '.',
+      port: 0,
+      fixedPort: true,
+      app: true,
+    })
+    expect(parseCommand(['--app', '.'], '4318')).toMatchObject({ port: 4318, app: true })
   })
 
   test('--version ganha de tudo', () => {
