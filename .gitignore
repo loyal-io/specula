@@ -28,3 +28,7 @@ packages/e2e/.e2e-output/
 
 # Claude Code (configuração pessoal)
 .claude/settings.local.json
+
+# Tauri (Rust)
+apps/desktop/src-tauri/target
+apps/desktop/src-tauri/gen

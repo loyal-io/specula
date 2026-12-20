@@ -111,6 +111,8 @@ export default defineConfig(
       '**/coverage/',
       'packages/e2e/fixtures/',
       'packages/e2e/.e2e-output/',
+      // Rust; a página local da casca (`ui/`) é JS puro, fora do TypeScript do projeto.
+      'apps/desktop/src-tauri/',
     ],
   },
 
