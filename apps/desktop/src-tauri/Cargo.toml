@@ -1,0 +1,16 @@
+[package]
+name = "specula-desktop"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[lib]
+name = "specula_desktop"
+
+[build-dependencies]
+tauri-build = "=2.8.0"
+
+[dependencies]
+tauri = "=2.13.0"
+tauri-plugin-dialog = "=2.9.0"
+serde_json = "=1.0.154"
