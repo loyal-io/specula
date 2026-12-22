@@ -8,6 +8,7 @@ import { useLiveUpdates } from '#composables/use-live-updates.ts'
 import { useImageUrl } from '#composables/use-image-url.ts'
 import { useMarkdownMode } from '#composables/use-markdown-mode.ts'
 import { useOpenFile } from '#composables/use-open-file.ts'
+import { useSearchShortcuts } from '#composables/use-search-shortcuts.ts'
 import { useTheme } from '#composables/use-theme.ts'
 import { useViewState } from '#composables/use-view-state.ts'
 import { readerView } from '#domain/reader.ts'
@@ -53,6 +54,21 @@ const { status: liveStatus } = useLiveUpdates(props.feed, {
 const situation = computed(() => liveSituation(liveStatus.value, import.meta.env.DEV))
 
 const imageUrl = useImageUrl()
+
+// Teclas da busca (spec 003, 6.4b): valem em qualquer foco e bloqueiam a busca nativa. Ainda sem
+// barra: cada tecla só grava a última ação em `data-search-last`, que a prova no app lê. Some no 6.5.
+const searchLast = ref<string | null>(null)
+useSearchShortcuts({
+  open: () => {
+    searchLast.value = 'open'
+  },
+  next: () => {
+    searchLast.value = 'next'
+  },
+  previous: () => {
+    searchLast.value = 'previous'
+  },
+})
 
 const view = computed(() =>
   readerView({ file: file.value, error: error.value, mode: markdownMode.value }),
@@ -144,7 +160,7 @@ function onOpenLink(target: string, anchor: string): void {
 </script>
 
 <template>
-  <div class="flex h-screen flex-col bg-canvas text-fg">
+  <div class="flex h-screen flex-col bg-canvas text-fg" :data-search-last="searchLast ?? undefined">
     <div class="flex min-h-0 flex-1">
       <aside class="w-65 shrink-0 overflow-hidden border-r border-border">
         <FileTree

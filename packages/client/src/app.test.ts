@@ -94,10 +94,14 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-async function openApp(options: Options = {}) {
+async function openApp(options: Options = {}, attached = false) {
   const api = createMemorySpeculaApi(makeSeed(options))
   const { feed, server } = createMemoryLiveFeed()
-  const wrapper = mount(App, { props: { api, feed } })
+  // Preso ao documento só quando o teste precisa que a tecla suba até a janela.
+  const wrapper = mount(App, {
+    props: { api, feed },
+    ...(attached ? { attachTo: document.body } : {}),
+  })
   mounted.push(wrapper)
   await flushPromises()
   return { api, wrapper, server }
@@ -308,5 +312,50 @@ describe('App: ao vivo', () => {
       expect(content(wrapper).text()).toContain('Este arquivo foi apagado.')
     })
     expect(content(wrapper).find('[data-code-view]').exists()).toBe(false)
+  })
+})
+
+describe('App: teclas da busca (spec 003, 6.4b)', () => {
+  /** Aperta a tecla a partir de um elemento (o foco), subindo até a janela como no navegador. */
+  function pressFrom(target: Element, init: KeyboardEventInit) {
+    const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init })
+    target.dispatchEvent(event)
+    return event
+  }
+
+  const KEYS: [string, KeyboardEventInit, string][] = [
+    ['Ctrl+F', { key: 'f', ctrlKey: true }, 'open'],
+    ['F3', { key: 'F3' }, 'next'],
+    ['Shift+F3', { key: 'F3', shiftKey: true }, 'previous'],
+    ['Ctrl+G', { key: 'g', ctrlKey: true }, 'next'],
+    ['Ctrl+Shift+G', { key: 'G', ctrlKey: true, shiftKey: true }, 'previous'],
+  ]
+
+  test.each(KEYS)(
+    '%s bloqueia a busca nativa com o foco na árvore',
+    async (_name, init, action) => {
+      // Pegaria: atalho que só funciona com o foco no conteúdo (a busca nativa abriria no resto).
+      const { wrapper } = await openApp({}, true)
+      const event = pressFrom(treeItem(wrapper, 'README.md').element, init)
+      expect(event.defaultPrevented).toBe(true)
+      await wrapper.vm.$nextTick()
+      expect(wrapper.attributes('data-search-last')).toBe(action)
+    },
+  )
+
+  test('vale também com o foco no conteúdo e sem arquivo aberto', async () => {
+    // Pegaria: atalho que depende de haver arquivo aberto.
+    const { wrapper } = await openApp({ withReadme: false }, true)
+    const event = pressFrom(content(wrapper).element, { key: 'f', ctrlKey: true })
+    expect(event.defaultPrevented).toBe(true)
+    await wrapper.vm.$nextTick()
+    expect(wrapper.attributes('data-search-last')).toBe('open')
+  })
+
+  test('outras teclas passam sem marcar nada', async () => {
+    const { wrapper } = await openApp({}, true)
+    const event = pressFrom(content(wrapper).element, { key: 'p', ctrlKey: true })
+    expect(event.defaultPrevented).toBe(false)
+    expect(wrapper.attributes('data-search-last')).toBeUndefined()
   })
 })
