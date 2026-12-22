@@ -1,6 +1,6 @@
 # 002 · Coloração incremental e tela virtualizada
 
-Status: **proposta** (2026-12-10); decisões do mantenedor registradas em "Decisões do mantenedor". Tudo na `0.1.0`. Sem código escrito. Complementa a
+Status: **aprovada e implementada** (proposta em 2026-12-10; aprovada em 2026-12-22). Mudança 1 em `873d5f9`, mudança 2 e cópia em `3197901`, correção do Markdown ao vivo em `920b381`. **Pendente:** subpasso 8 (medição de aceite registrada na spec 001 e verificação manual em dark e light). Decisões do mantenedor em "Decisões do mantenedor". Tudo na `0.1.0`. Complementa a
 spec 001 ("Atualização gradual"), que já fatia o Shiki em pedaços por quadro. Nenhuma dependência
 nova.
 
