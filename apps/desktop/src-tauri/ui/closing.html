@@ -7,8 +7,26 @@
     <link rel="stylesheet" href="style.css" />
   </head>
   <body>
-    <main role="status" aria-live="polite">
-      <h1>Encerrando o Specula…</h1>
+    <main>
+      <svg class="brand" viewBox="0 0 48 48" aria-hidden="true">
+        <circle cx="24" cy="24" r="22" fill="none" stroke="currentColor" stroke-width="3" />
+        <text
+          x="24"
+          y="32"
+          text-anchor="middle"
+          font-size="26"
+          font-weight="700"
+          font-family="system-ui, sans-serif"
+          fill="currentColor"
+        >
+          S
+        </text>
+      </svg>
+      <p class="brand-name">Specula</p>
+      <section role="status" aria-live="polite">
+        <h1>Encerrando o Specula…</h1>
+        <div class="progress" aria-hidden="true"></div>
+      </section>
     </main>
   </body>
 </html>

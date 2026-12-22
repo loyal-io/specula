@@ -6,6 +6,8 @@ pub enum ShellError {
     NodeSpawn,
     ReadyInvalid,
     WindowFailed,
+    /// O server caiu mais vezes que o teto de religações.
+    ServerCrashed,
     /// O server saiu antes de ficar pronto; leva a mensagem de erro dele.
     ServerExited(String),
 }
@@ -18,6 +20,7 @@ impl ShellError {
             Self::NodeSpawn => "NODE_SPAWN_FAILED",
             Self::ReadyInvalid => "READY_INVALID",
             Self::WindowFailed => "WINDOW_FAILED",
+            Self::ServerCrashed => "SERVER_CRASHED",
             Self::ServerExited(_) => "SERVER_EXITED",
         }
     }
@@ -30,6 +33,7 @@ impl ShellError {
             Self::NodeSpawn => "Não consegui ligar o Node.".into(),
             Self::ReadyInvalid => "O servidor respondeu de um jeito inesperado.".into(),
             Self::WindowFailed => "Não consegui abrir a janela.".into(),
+            Self::ServerCrashed => "O servidor parou várias vezes seguidas.".into(),
             Self::ServerExited(text) if text.is_empty() => {
                 "O servidor fechou antes de ficar pronto.".into()
             }

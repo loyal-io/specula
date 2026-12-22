@@ -24,6 +24,20 @@ pub struct ServerProcess {
 }
 
 impl ServerProcess {
+    /// O processo já saiu (ou não dá mais para saber): o vigia trata como queda.
+    /// Se não deu para saber, encerra à força antes: soltar o `Child` não o mata.
+    pub fn has_exited(&mut self) -> bool {
+        match self.child.try_wait() {
+            Ok(None) => false,
+            Ok(Some(_)) => true,
+            Err(_) => {
+                let _ = self.child.kill();
+                let _ = self.child.wait();
+                true
+            }
+        }
+    }
+
     /// Fecha a entrada, espera até `grace` e, se o server não sair, encerra à força.
     pub fn shutdown(mut self, grace: Duration) {
         self.stdin.take();

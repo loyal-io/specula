@@ -6,6 +6,7 @@ mod ready;
 mod root;
 mod server;
 mod shell;
+mod supervisor;
 
 pub fn run() {
     shell::run();

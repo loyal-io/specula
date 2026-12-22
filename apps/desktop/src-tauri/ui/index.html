@@ -7,9 +7,47 @@
     <link rel="stylesheet" href="style.css" />
   </head>
   <body>
-    <main role="status" aria-live="polite">
-      <h1 id="title">Abrindo…</h1>
-      <p id="detail"></p>
+    <main>
+      <svg class="brand" viewBox="0 0 48 48" aria-hidden="true">
+        <circle cx="24" cy="24" r="22" fill="none" stroke="currentColor" stroke-width="3" />
+        <text
+          x="24"
+          y="32"
+          text-anchor="middle"
+          font-size="26"
+          font-weight="700"
+          font-family="system-ui, sans-serif"
+          fill="currentColor"
+        >
+          S
+        </text>
+      </svg>
+      <p class="brand-name">Specula</p>
+
+      <section id="waiting" role="status" aria-live="polite">
+        <h1 id="title">Abrindo…</h1>
+        <p id="detail"></p>
+        <div class="progress" aria-hidden="true"></div>
+      </section>
+
+      <section id="failure" role="alert" hidden>
+        <svg class="error-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path
+            d="M12 3 2 21h20L12 3Zm0 6v6m0 2.5v.5"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </svg>
+        <h1 id="failure-title">Não foi possível abrir</h1>
+        <p id="failure-message" class="message"></p>
+        <div class="actions">
+          <a id="retry" class="button primary" href="specula-retry:">Tentar de novo</a>
+          <a id="close" class="button" href="specula-close:">Fechar</a>
+        </div>
+      </section>
     </main>
     <script src="opening.js"></script>
   </body>

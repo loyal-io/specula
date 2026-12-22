@@ -339,9 +339,11 @@ Origem: um app anterior do mantenedor deixava o servidor aberto quando o process
 Vale para o passo 6; o passo 7 só entrega o `stop()` do server (7.4).
 
 1. **Supervisão:** o app acompanha o processo do server. Se ele cair com a janela aberta, o app o
-   religa (na mesma porta, se estiver livre; senão em outra, e leva a janela ao novo endereço),
+   religa (sempre em porta nova, decisão do mantenedor em 2026-12-21: nada fica guardado no navegador,
+   tudo vem do server; leva a janela ao novo endereço),
    com espera crescente e teto de 3 religações em 60 s (proposto). Passou do teto, a janela mostra o
    erro e um botão para tentar de novo. Enquanto religa, a tela mostra o aviso de conexão (passo 7).
+   Até o passo 7, a tela local "Reconectando… (n de 3)" do app cobre esse aviso.
 2. **Sem processo órfão, por qualquer caminho:** fechar a janela, sair pelo menu, o app travar ou
    ser finalizado à força (Gerenciador de Tarefas). Em camadas: (a) o server sai quando a entrada
    padrão fecha (já na spec; no Windows o sistema fecha o pipe quando o app morre); (b) se o teste do
