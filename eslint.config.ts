@@ -132,7 +132,12 @@ export default defineConfig(
   {
     // Configs da raiz e hooks do Claude não pertencem a nenhum pacote (nem a um `tsconfig`).
     name: 'specula/config-files',
-    files: ['*.{js,mjs,ts}', '.claude/**/*.mjs', 'packages/*/bin/*.mjs'],
+    files: [
+      '*.{js,mjs,ts}',
+      '.claude/**/*.mjs',
+      'packages/*/bin/*.mjs',
+      'apps/desktop/scripts/*.mjs',
+    ],
     ...tseslint.configs.disableTypeChecked,
   },
 
