@@ -1,6 +1,6 @@
 # 003 · Busca no arquivo aberto e atalhos pela tela
 
-Status: **proposta** (2026-12-10). Decisões do mantenedor em "Decisões". Sem código escrito.
+Status: **aprovada** (2026-12-22; proposta em 2026-12-10). Decisões do mantenedor em "Decisões". 6.4a feito.
 Faz parte do passo 6 da spec 001 (subpassos 6.4 a 6.8). Sem dependência nova.
 
 ## Problema
