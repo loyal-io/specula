@@ -22,13 +22,13 @@ function onUpdate(value: unknown): void {
   >
     <ToggleGroupItem
       value="rendered"
-      class="cursor-pointer px-2 py-1 text-xs text-muted hover:bg-hover focus-visible:outline-2 focus-visible:outline-accent data-[state=on]:bg-selected data-[state=on]:text-fg"
+      class="cursor-pointer rounded-l-[5px] px-2 py-1 text-xs text-muted hover:bg-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent data-[state=on]:bg-selected data-[state=on]:text-fg"
     >
       Renderizado
     </ToggleGroupItem>
     <ToggleGroupItem
       value="source"
-      class="cursor-pointer border-l border-border px-2 py-1 text-xs text-muted hover:bg-hover focus-visible:outline-2 focus-visible:outline-accent data-[state=on]:bg-selected data-[state=on]:text-fg"
+      class="cursor-pointer rounded-r-[5px] border-l border-border px-2 py-1 text-xs text-muted hover:bg-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent data-[state=on]:bg-selected data-[state=on]:text-fg"
     >
       Código
     </ToggleGroupItem>
