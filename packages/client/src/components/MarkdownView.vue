@@ -185,10 +185,14 @@ useCopyAll({
   padding: 1em;
   border: 1px solid var(--sp-border);
   border-radius: 6px;
-  background: var(--sp-surface);
+  background: var(--sp-canvas);
   font-family: var(--font-mono);
   font-size: 0.9em;
   line-height: 1.5;
+}
+/* No claro, o comentário do Shiki só tem contraste AA (4,5) sobre o branco; no escuro sobra. */
+[data-theme='dark'] [data-markdown-view] pre {
+  background: var(--sp-surface);
 }
 [data-markdown-view] pre.shiki,
 [data-markdown-view] pre.shiki span {
