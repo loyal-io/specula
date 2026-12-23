@@ -95,6 +95,7 @@ const style = computed(() => {
         :key="range.first + offset"
         v-memo="[line]"
         data-code-line
+        :data-line="range.first + offset"
         class="pr-6 whitespace-pre"
       >
         <span

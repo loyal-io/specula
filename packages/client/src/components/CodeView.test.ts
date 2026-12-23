@@ -36,6 +36,12 @@ describe('CodeView', () => {
     expect(view('a\nb\nc\n').findAll(LINE)).toHaveLength(3)
   })
 
+  test('cada linha leva o seu número (0, 1, 2…) para a busca achar a linha no DOM', () => {
+    // Pegaria: a busca sem como ligar uma ocorrência (número da linha) ao elemento dela.
+    const lines = view('a\nb\nc').findAll(LINE)
+    expect(lines.map((line) => line.attributes('data-line'))).toEqual(['0', '1', '2'])
+  })
+
   test('HTML no texto aparece como texto e não vira marcação', () => {
     // Pegaria: `v-html` (XSS ao abrir um arquivo com marcação de imagem ou de script).
     const text = '<img src=x onerror=alert(1)><script>alert(1)</script>'
