@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest'
 import { effectScope } from 'vue'
 import { useSearchShortcuts } from './use-search-shortcuts.ts'
 
-function setup() {
+function setup({ isOpen = false } = {}) {
   const calls: string[] = []
   const keys = new EventTarget()
   const scope = effectScope()
@@ -19,8 +19,11 @@ function setup() {
         previous: () => {
           calls.push('previous')
         },
+        close: () => {
+          calls.push('close')
+        },
       },
-      { keys },
+      { keys, isOpen: () => isOpen },
     )
   })
 
@@ -65,6 +68,18 @@ describe('useSearchShortcuts', () => {
     expect(calls).toEqual(['previous'])
   })
 
+  test('com a barra aberta, Esc fecha e é capturado', () => {
+    const { calls, press } = setup({ isOpen: true })
+    expect(press('Escape')).toBe(true)
+    expect(calls).toEqual(['close'])
+  })
+
+  test('com a barra aberta, Esc que cancela a composição de texto não fecha', () => {
+    const { calls, press } = setup({ isOpen: true })
+    expect(press('Escape', { isComposing: true })).toBe(false)
+    expect(calls).toEqual([])
+  })
+
   test('outras teclas e outros modificadores passam sem bloqueio', () => {
     const { calls, press } = setup()
     expect(press('f')).toBe(false)
@@ -82,17 +97,23 @@ describe('useSearchShortcuts', () => {
     const calls: string[] = []
     const scope = effectScope()
     scope.run(() => {
-      useSearchShortcuts({
-        open: () => {
-          calls.push('open')
+      useSearchShortcuts(
+        {
+          open: () => {
+            calls.push('open')
+          },
+          next: () => {
+            calls.push('next')
+          },
+          previous: () => {
+            calls.push('previous')
+          },
+          close: () => {
+            calls.push('close')
+          },
         },
-        next: () => {
-          calls.push('next')
-        },
-        previous: () => {
-          calls.push('previous')
-        },
-      })
+        { isOpen: () => false },
+      )
     })
     const event = new KeyboardEvent('keydown', { key: 'f', ctrlKey: true, cancelable: true })
     window.dispatchEvent(event)

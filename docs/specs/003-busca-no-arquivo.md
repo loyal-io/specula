@@ -19,13 +19,13 @@ pela tela (Vue), para usá-las no futuro.
 
 ## O que a tela captura
 
-| Tecla                                     | Comportamento                                                       |
-| ----------------------------------------- | ------------------------------------------------------------------- |
-| `Ctrl+F`                                  | abre a barra de busca (foco no campo; com texto selecionado, usa-o) |
-| `Enter`, `F3`, `Ctrl+G`                   | próxima ocorrência                                                  |
-| `Shift+Enter`, `Shift+F3`, `Ctrl+Shift+G` | ocorrência anterior                                                 |
-| `Esc`                                     | fecha a barra e devolve o foco ao conteúdo                          |
-| `Ctrl +`, `Ctrl −`, `Ctrl 0`              | tamanho da fonte (já da spec 001, já tratados pela tela)            |
+| Tecla                                     | Comportamento                                                        |
+| ----------------------------------------- | -------------------------------------------------------------------- |
+| `Ctrl+F`                                  | abre a barra de busca (foco no campo; com texto selecionado, usa-o)  |
+| `Enter`, `F3`, `Ctrl+G`                   | próxima ocorrência                                                   |
+| `Shift+Enter`, `Shift+F3`, `Ctrl+Shift+G` | ocorrência anterior                                                  |
+| `Esc`                                     | fecha a barra, com o foco em qualquer lugar; ver `docs/ux/search.md` |
+| `Ctrl +`, `Ctrl −`, `Ctrl 0`              | tamanho da fonte (já da spec 001, já tratados pela tela)             |
 
 As demais teclas do WebView2 (F5, Ctrl+R, Ctrl+P, DevTools etc.) ficam como estão; a tela só as
 captura quando uma spec futura der função a elas. Copiar, colar, selecionar e `Ctrl+A` continuam

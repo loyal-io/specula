@@ -412,6 +412,32 @@ describe('App: busca no arquivo (spec 003, 6.4 a 6.7)', () => {
     expect(document.activeElement).toBe(content(wrapper).element)
   })
 
+  test('Esc fecha a barra também com o campo desabilitado (nada para buscar)', async () => {
+    // Pegaria: `Esc` ouvido só dentro da barra (o campo desabilitado não recebe o foco).
+    const { wrapper } = await openApp({ withReadme: false }, true)
+    pressFrom(content(wrapper).element, { key: 'f', ctrlKey: true })
+    await wrapper.vm.$nextTick()
+    pressFrom(content(wrapper).element, { key: 'Escape' })
+    await wrapper.vm.$nextTick()
+    expect(wrapper.find(BAR).exists()).toBe(false)
+  })
+
+  test('Esc com o foco já na árvore fecha a barra e não tira o foco de lá', async () => {
+    const { wrapper } = await openApp({}, true)
+    const main = content(wrapper).element
+    assert(main instanceof HTMLElement)
+    main.focus()
+    pressFrom(main, { key: 'f', ctrlKey: true })
+    await wrapper.vm.$nextTick()
+    const item = treeItem(wrapper, 'README.md').element
+    assert(item instanceof HTMLElement)
+    item.focus()
+    pressFrom(item, { key: 'Escape' })
+    await wrapper.vm.$nextTick()
+    expect(wrapper.find(BAR).exists()).toBe(false)
+    expect(document.activeElement).toBe(item)
+  })
+
   test('troca de arquivo mantém a barra aberta e a consulta, e recalcula', async () => {
     // Decisão do mantenedor (2026-12-22): varrer o mesmo termo em vários arquivos sem redigitar.
     const { wrapper } = await openApp({ lastFile: 'src/app.ts', expanded: ['src'] }, true)

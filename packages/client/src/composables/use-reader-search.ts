@@ -154,12 +154,15 @@ export function useReaderSearch(options: ReaderSearchOptions) {
     if (search.query.value === '') options.focusBar()
   }
 
-  /** `Esc`: fecha a barra, limpa o realce e devolve o foco ao conteúdo (ou ao que o tinha). */
+  /** `Esc`: fecha a barra, limpa o realce e devolve o foco ao conteúdo (ou ao que o tinha). Foco já fora da barra fica onde está. */
   function close(): void {
+    const active = document.activeElement
+    const focusElsewhere =
+      active !== null && active !== document.body && active.closest('[role="search"]') === null
     search.hide()
     const target = returnFocus?.isConnected === true ? returnFocus : options.scroller()
     returnFocus = null
-    target?.focus()
+    if (!focusElsewhere) target?.focus()
   }
 
   if (getCurrentScope()) {

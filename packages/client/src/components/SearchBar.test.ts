@@ -82,13 +82,6 @@ describe('SearchBar', () => {
     expect(wrapper.emitted('previous')).toHaveLength(1)
   })
 
-  test('Esc, em qualquer elemento da faixa, pede para fechar', async () => {
-    const wrapper = view({ status: 'results', index: 0, total: 2 })
-    await wrapper.find('input').trigger('keydown', { key: 'Escape' })
-    await wrapper.find('button').trigger('keydown', { key: 'Escape' })
-    expect(wrapper.emitted('close')).toHaveLength(2)
-  })
-
   test('botões: nomes, dicas com o atalho e clique', async () => {
     const wrapper = view({ status: 'results', index: 0, total: 2 })
     const [previous, next, close] = wrapper.findAll('button')

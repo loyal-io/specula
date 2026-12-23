@@ -80,14 +80,14 @@ Status: **proposta; os 3 pontos em aberto foram decididos pelo mantenedor em 202
 
 ## 7. Teclado
 
-| Tecla                                     | Comportamento                                                                                                                                                   |
-| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Ctrl+F`                                  | Abre a barra; com ela aberta, devolve o foco ao campo e seleciona o texto. Vale com o foco em qualquer lugar (árvore, barra do arquivo, conteúdo, sem arquivo). |
-| `Enter`, `F3`, `Ctrl+G`                   | Próxima. `Enter` só no campo; `F3` e `Ctrl+G` com o foco em qualquer lugar da janela.                                                                           |
-| `Shift+Enter`, `Shift+F3`, `Ctrl+Shift+G` | Anterior (mesmas regras de foco).                                                                                                                               |
-| `Esc`                                     | Fecha a barra, limpa o realce e devolve o foco ao conteúdo (ou ao último item focado na árvore).                                                                |
-| `F3` / `Ctrl+G` com a barra fechada       | Reabre a barra com a última consulta e vai à próxima. Sem consulta anterior: abre a barra vazia.                                                                |
-| `Tab` na barra                            | Campo → Anterior → Próxima → Fechar → conteúdo. `Shift+Tab` no sentido inverso.                                                                                 |
+| Tecla                                     | Comportamento                                                                                                                                                                                                            |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `Ctrl+F`                                  | Abre a barra; com ela aberta, devolve o foco ao campo e seleciona o texto. Vale com o foco em qualquer lugar (árvore, barra do arquivo, conteúdo, sem arquivo).                                                          |
+| `Enter`, `F3`, `Ctrl+G`                   | Próxima. `Enter` só no campo; `F3` e `Ctrl+G` com o foco em qualquer lugar da janela.                                                                                                                                    |
+| `Shift+Enter`, `Shift+F3`, `Ctrl+Shift+G` | Anterior (mesmas regras de foco).                                                                                                                                                                                        |
+| `Esc`                                     | Fecha a barra, limpa o realce e devolve o foco ao conteúdo (ou ao último item focado na árvore). Vale com o foco em qualquer lugar, também com o campo desabilitado; se o foco já estava fora da barra, ele não se move. |
+| `F3` / `Ctrl+G` com a barra fechada       | Reabre a barra com a última consulta e vai à próxima. Sem consulta anterior: abre a barra vazia.                                                                                                                         |
+| `Tab` na barra                            | Campo → Anterior → Próxima → Fechar → conteúdo. `Shift+Tab` no sentido inverso.                                                                                                                                          |
 
 - A tela sempre chama `preventDefault` nessas teclas, em qualquer foco. A prova no app é do subpasso 6.4 (feito).
 - Ordem de tab geral passa a ser: árvore → barra do arquivo → **barra de busca (se aberta)** → conteúdo → rodapé.

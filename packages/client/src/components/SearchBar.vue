@@ -5,7 +5,7 @@ import type { SearchNotice, SearchStatus } from '#composables/use-file-search.ts
 
 // Barra de busca no arquivo (spec 003, docs/ux/search.md): faixa de 1 linha entre a barra do arquivo
 // e o conteúdo. Só mostra e pede: quem busca e guarda o estado é o `useFileSearch`; as teclas
-// globais (Ctrl+F, F3, Ctrl+G) são do `useSearchShortcuts`. Aqui ficam Enter, Shift+Enter e Esc.
+// globais (Ctrl+F, F3, Ctrl+G, Esc) são do `useSearchShortcuts`. Aqui ficam Enter e Shift+Enter.
 
 const props = defineProps<{
   query: string
@@ -72,7 +72,6 @@ const BUTTON =
     role="search"
     aria-label="Buscar no arquivo"
     class="flex h-9 items-center gap-2 border-b border-border bg-surface px-3"
-    @keydown.esc.prevent="emit('close')"
   >
     <input
       ref="input"

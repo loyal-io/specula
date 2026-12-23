@@ -127,11 +127,15 @@ const readerSearch = useReaderSearch({
   },
 })
 const { search } = readerSearch
-useSearchShortcuts({
-  open: readerSearch.open,
-  next: readerSearch.next,
-  previous: readerSearch.previous,
-})
+useSearchShortcuts(
+  {
+    open: readerSearch.open,
+    next: readerSearch.next,
+    previous: readerSearch.previous,
+    close: readerSearch.close,
+  },
+  { isOpen: () => search.open.value },
+)
 
 /** Rola até o título com esse id (já com o prefixo `md-`); devolve se achou. */
 function scrollToAnchor(id: string): boolean {
