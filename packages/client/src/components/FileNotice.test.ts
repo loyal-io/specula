@@ -17,14 +17,13 @@ function lines(paragraph: ReturnType<typeof notice>): string[] {
   return paragraph.findAll('span').map((span) => span.text())
 }
 
-const TOO_LARGE =
-  'Arquivo grande demais para abrir (mais de 1 MB). O Specula não abre arquivos desse tamanho.'
+const TOO_LARGE = 'O arquivo excede o limite de 1 MB e não pode ser exibido.'
 
 const TEXTS: [Kind, string][] = [
   ['none', 'Escolha um arquivo na árvore'],
   ['empty', 'Este arquivo está vazio.'],
   ['too-large', TOO_LARGE],
-  ['binary', 'Arquivo binário. O Specula só mostra texto.'],
+  ['binary', 'Arquivo binário. O Specula exibe apenas arquivos de texto.'],
 ]
 
 const STATUS_KINDS: Kind[] = ['none', 'empty', 'gone', 'too-large', 'binary']
@@ -69,12 +68,12 @@ describe('FileNotice', () => {
     ])
   })
 
-  test('"Tentar de novo" só aparece quando pedido, e o clique avisa', async () => {
+  test('"Tentar novamente" só aparece quando pedido, e o clique avisa', async () => {
     const wrapper = mount(FileNotice, { props: { kind: 'error', code: 'unknown' } })
     expect(wrapper.find('button').exists()).toBe(false)
     await wrapper.setProps({ retry: true })
     await wrapper.find('button').trigger('click')
-    expect(wrapper.find('button').text()).toBe('Tentar de novo')
+    expect(wrapper.find('button').text()).toBe('Tentar novamente')
     expect(wrapper.emitted('retry')).toHaveLength(1)
   })
 

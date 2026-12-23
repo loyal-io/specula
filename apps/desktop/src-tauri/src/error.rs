@@ -68,12 +68,12 @@ impl ShellError {
                  tente novamente.",
                 required_node()
             ),
-            Self::NodeSpawn => "Não consegui ligar o Node.".into(),
-            Self::ReadyInvalid => "O servidor respondeu de um jeito inesperado.".into(),
-            Self::WindowFailed => "Não consegui abrir a janela.".into(),
-            Self::ServerCrashed => "O servidor parou várias vezes seguidas.".into(),
+            Self::NodeSpawn => "Não foi possível iniciar o Node.js.".into(),
+            Self::ReadyInvalid => "O servidor retornou uma resposta inválida.".into(),
+            Self::WindowFailed => "Não foi possível abrir a janela.".into(),
+            Self::ServerCrashed => "O servidor foi interrompido repetidas vezes.".into(),
             Self::ServerExited(text) if text.is_empty() => {
-                "O servidor fechou antes de ficar pronto.".into()
+                "O servidor foi encerrado durante a inicialização.".into()
             }
             Self::ServerExited(text) => text.clone(),
         }

@@ -21,18 +21,17 @@ export type Command =
   | { kind: 'error'; message: string }
 
 export const MESSAGES = {
-  missingFolder:
-    'Diga qual pasta mostrar: specula . (a pasta atual) ou specula C:\\caminho\\da\\pasta',
-  tooManyFolders: 'Diga uma pasta só: specula C:\\caminho\\da\\pasta',
+  missingFolder: 'Informe a pasta: specula . (a pasta atual) ou specula C:\\caminho\\da\\pasta',
+  tooManyFolders: 'Informe apenas uma pasta: specula C:\\caminho\\da\\pasta',
   unknownOption: (option: string) => `Opção desconhecida: ${option} (use --version)`,
   invalidPort: (value: string) => `SPECULA_PORT inválida: ${value}`,
   folderMissing: (folder: string) => `A pasta não existe: ${folder}`,
-  notAFolder: (folder: string) => `Isso é um arquivo, não uma pasta: ${folder}`,
+  notAFolder: (folder: string) => `O caminho corresponde a um arquivo, não a uma pasta: ${folder}`,
   portInUse: (port: number) => `A porta ${String(port)} já está em uso (mude com SPECULA_PORT).`,
   noFreePort: (first: number, last: number) =>
     `Nenhuma porta livre entre ${String(first)} e ${String(last)}.`,
-  serverFailed: (reason: string) => `O servidor não subiu: ${reason}`,
-  versionFailed: 'Não deu para descobrir a versão do Specula.',
+  serverFailed: (reason: string) => `Não foi possível iniciar o servidor: ${reason}`,
+  versionFailed: 'Não foi possível identificar a versão do Specula.',
 } as const
 
 /**

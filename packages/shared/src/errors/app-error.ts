@@ -3,21 +3,20 @@
 // mensagem pelo código (`getErrorMessage`). Código novo: chave e mensagem aqui + caso no teste.
 
 const ERROR_MESSAGES = {
-  invalid_request: 'O pedido veio num formato inesperado.',
-  request_too_large: 'O pedido é grande demais.',
-  host_not_allowed: 'Pedido recusado: o Specula só atende o próprio computador.',
-  path_outside_root: 'Esse caminho fica fora da pasta escolhida.',
-  not_found: 'Esse arquivo ou pasta não existe mais.',
-  not_a_file: 'Esse caminho é uma pasta, não um arquivo.',
-  file_too_large:
-    'Arquivo grande demais para abrir (mais de 1 MB). O Specula não abre arquivos desse tamanho.',
-  binary_file: 'Arquivo binário. O Specula só mostra texto.',
+  invalid_request: 'A solicitação tem um formato inválido.',
+  request_too_large: 'A solicitação excede o tamanho permitido.',
+  host_not_allowed: 'Solicitação recusada: o Specula aceita apenas conexões deste computador.',
+  path_outside_root: 'O caminho está fora da pasta selecionada.',
+  not_found: 'O arquivo ou a pasta não existe mais.',
+  not_a_file: 'O caminho corresponde a uma pasta, não a um arquivo.',
+  file_too_large: 'O arquivo excede o limite de 1 MB e não pode ser exibido.',
+  binary_file: 'Arquivo binário. O Specula exibe apenas arquivos de texto.',
   unsupported_image_type: 'Tipo de imagem não suportado (só png, jpg, gif e webp).',
   not_a_git_repository: 'A pasta não é um repositório git: sem marcação de mudança nem diff.',
-  git_failed: 'O git falhou ao responder.',
-  connection_lost: 'A conexão com o Specula caiu.',
-  watch_failed: 'O Specula não consegue acompanhar a pasta ao vivo agora.',
-  unknown: 'Algo deu errado.',
+  git_failed: 'Não foi possível obter os dados do Git.',
+  connection_lost: 'A conexão com o Specula foi interrompida.',
+  watch_failed: 'O acompanhamento ao vivo da pasta está indisponível no momento.',
+  unknown: 'Ocorreu um erro inesperado.',
 } as const satisfies Record<string, string>
 
 export type ErrorCode = keyof typeof ERROR_MESSAGES

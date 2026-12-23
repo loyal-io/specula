@@ -19,13 +19,13 @@ vi.mock('#composables/use-highlighter.ts', async () => {
 
 describe('CodeView: Shiki falhou', () => {
   test('mostra o texto do arquivo e nenhum aviso de erro', () => {
-    // Pegaria: aviso "Algo deu errado." (ou tela vazia) por uma falha só de cor, que não impede a leitura.
+    // Pegaria: aviso "Ocorreu um erro inesperado." (ou tela vazia) por uma falha só de cor, que não impede a leitura.
     const text = 'const a = 1\nconst b = 2'
     const wrapper = mount(CodeView, { props: { text, path: 'a.ts', fontSize: 14 } })
 
     expect(wrapper.findAll('[data-code-line]')).toHaveLength(2)
     expect(wrapper.text()).toContain('const a = 1')
     expect(wrapper.find('[role="alert"]').exists()).toBe(false)
-    expect(wrapper.text()).not.toContain('Algo deu errado')
+    expect(wrapper.text()).not.toContain('Ocorreu um erro inesperado')
   })
 })

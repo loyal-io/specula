@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest'
 import MarkdownView from './MarkdownView.vue'
 
 // Falha ao converter o `.md` (inclusive o Shiki dos blocos de código): a tela mostra o aviso de
-// erro de leitura ("Algo deu errado.") em vez de quebrar. O conversor é trocado por um que falha
+// erro de leitura ("Ocorreu um erro inesperado.") em vez de quebrar. O conversor é trocado por um que falha
 // quando o teste manda; o conversor de verdade está em `MarkdownView.test.ts`.
 
 const render = vi.hoisted(() => vi.fn<(text: string, path: string) => string>())
@@ -20,7 +20,7 @@ vi.mock('#composables/use-markdown-renderer.ts', () => ({
   }),
 }))
 
-const UNKNOWN_MESSAGE = 'Algo deu errado.'
+const UNKNOWN_MESSAGE = 'Ocorreu um erro inesperado.'
 const SECRET = 'conteudo-do-documento-que-nao-pode-aparecer-no-aviso'
 
 function view(text = SECRET) {
@@ -40,7 +40,7 @@ beforeEach(() => {
 })
 
 describe('MarkdownView: falha ao converter', () => {
-  test('erro que não é AppError vira o aviso "Algo deu errado." e a tela continua de pé', () => {
+  test('erro que não é AppError vira o aviso "Ocorreu um erro inesperado." e a tela continua de pé', () => {
     // Pegaria: exceção do conversor (ou do Shiki) saindo do componente e deixando a tela em branco.
     render.mockImplementation(failWithForeignError)
     const wrapper = view()

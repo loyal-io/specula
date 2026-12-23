@@ -330,7 +330,7 @@ fn recover(app: &AppHandle) {
     }
 }
 
-/// Botão "Tentar de novo": o histórico de quedas recomeça e o server liga de novo.
+/// Botão "Tentar novamente": o histórico de quedas recomeça e o server liga de novo.
 fn retry(app: &AppHandle) {
     let shell = app.state::<Shell>();
     if shell.closing.load(Ordering::SeqCst) || shell.busy.swap(true, Ordering::SeqCst) {

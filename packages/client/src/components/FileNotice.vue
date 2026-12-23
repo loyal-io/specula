@@ -4,7 +4,7 @@ import { computed } from 'vue'
 import type { NoticeReason } from '#domain/reader.ts'
 
 // Aviso no lugar do conteúdo (spec 001, subpasso 5.6): nenhum arquivo, arquivo vazio, grande demais,
-// binário, erro ao ler o arquivo ou a pasta (com o motivo e, se ajuda, "Tentar de novo") ou, ao
+// binário, erro ao ler o arquivo ou a pasta (com o motivo e, se ajuda, "Tentar novamente") ou, ao
 // vivo (passo 7), arquivo apagado. Os textos de "grande" e "binário" vêm do `errorMessageFor` (fonte única,
 // igual ao desenho de UX); "nenhum", "vazio" e "apagado" não são erros e ficam aqui.
 
@@ -14,7 +14,7 @@ const props = defineProps<{
   kind: NoticeKind
   /** Código do erro; só usado quando `kind` é `error` ou `tree-error`. */
   code?: ErrorCode
-  /** Mostra o botão "Tentar de novo". */
+  /** Mostra o botão "Tentar novamente". */
   retry?: boolean
 }>()
 
@@ -59,7 +59,7 @@ const support = computed(() => {
       class="mt-3 cursor-pointer rounded-md border border-border bg-surface px-3 py-1 text-sm text-fg hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
       @click="$emit('retry')"
     >
-      Tentar de novo
+      Tentar novamente
     </button>
   </div>
 </template>

@@ -45,16 +45,16 @@ Público: devs que usam IA, em máquina limitada. Tela leve, sem enfeite, sem an
 | Carregando arquivo                             | Mantém o conteúdo anterior até chegar o novo; só aparece "Carregando…" na barra se passar de ~300 ms.                                                              |
 | Pasta vazia (ou só itens ignorados)            | Na árvore: "Pasta vazia". No conteúdo: "Escolha um arquivo na árvore".                                                                                             |
 | Nenhum arquivo escolhido                       | "Escolha um arquivo na árvore".                                                                                                                                    |
-| Arquivo acima de 1 MB                          | Aviso no lugar do conteúdo: "Arquivo grande demais para abrir (mais de 1 MB). O Specula não abre arquivos desse tamanho."                                          |
-| Binário / PDF / outros                         | "Arquivo binário. O Specula só mostra texto."                                                                                                                      |
+| Arquivo acima de 1 MB                          | Aviso no lugar do conteúdo: "O arquivo excede o limite de 1 MB e não pode ser exibido."                                                                            |
+| Binário / PDF / outros                         | "Arquivo binário. O Specula exibe apenas arquivos de texto."                                                                                                       |
 | Imagem aberta pela árvore                      | Mesmo aviso de binário (spec: imagem direta fica fora). Dentro de um `.md`, a imagem aparece.                                                                      |
 | Imagem do `.md` ausente                        | No lugar da imagem: "Imagem não encontrada: <caminho>". A página continua.                                                                                         |
 | Imagem externa no `.md`                        | Mostra o texto alternativo, sem carregar.                                                                                                                          |
 | `.md` vazio                                    | "Este arquivo está vazio."                                                                                                                                         |
 | Arquivo apagado enquanto aberto                | "Este arquivo foi apagado." + "Ele não está mais na pasta. Escolha outro arquivo na árvore." (sem botão); árvore se atualiza; se o arquivo voltar, reabre sozinho. |
 | Ao vivo / conexão                              | Rodapé, antes da pasta: um dos 4 estados da seção 9. Conteúdo anterior fica visível.                                                                               |
-| Erro ao ler arquivo                            | No conteúdo: "Não foi possível abrir este arquivo." + o motivo (seção 6) e o botão "Tentar de novo", só quando ler de novo pode resolver.                          |
-| Erro ao ler a pasta                            | No conteúdo: "Não foi possível ler a pasta." + o motivo e "Tentar de novo". Se a árvore já estava na tela e só a atualização falhou, ela continua, sem aviso.      |
+| Erro ao ler arquivo                            | No conteúdo: "Não foi possível abrir este arquivo." + o motivo (seção 6) e o botão "Tentar novamente", só quando ler de novo pode resolver.                        |
+| Erro ao ler a pasta                            | No conteúdo: "Não foi possível ler a pasta." + o motivo e "Tentar novamente". Se a árvore já estava na tela e só a atualização falhou, ela continua, sem aviso.    |
 
 ## 4. Teclado e acessibilidade
 
@@ -86,16 +86,16 @@ Público: devs que usam IA, em máquina limitada. Tela leve, sem enfeite, sem an
 
 Os códigos e o texto final ficam no `app-error.ts`; aqui só a redação proposta.
 
-| Caso                         | Mensagem                                                                                      |
-| ---------------------------- | --------------------------------------------------------------------------------------------- |
-| Arquivo grande               | "Arquivo grande demais para abrir (mais de 1 MB). O Specula não abre arquivos desse tamanho." |
-| Binário                      | "Arquivo binário. O Specula só mostra texto."                                                 |
-| Fora da pasta                | "Caminho fora da pasta aberta. Escolha um arquivo pela árvore."                               |
-| Sem permissão de leitura     | "Não foi possível ler este arquivo. Verifique as permissões no Windows."                      |
-| Arquivo não existe mais      | "Este arquivo não existe mais. Escolha outro na árvore."                                      |
-| Imagem de tipo não suportado | "Tipo de imagem não suportado. Use png, jpg, gif ou webp."                                    |
-| Server indisponível          | "A conexão com o Specula caiu."                                                               |
-| Link fora da pasta           | "Link para fora da pasta aberta. O Specula não o abre."                                       |
+| Caso                         | Mensagem                                                                 |
+| ---------------------------- | ------------------------------------------------------------------------ |
+| Arquivo grande               | "O arquivo excede o limite de 1 MB e não pode ser exibido."              |
+| Binário                      | "Arquivo binário. O Specula exibe apenas arquivos de texto."             |
+| Fora da pasta                | "Caminho fora da pasta aberta. Escolha um arquivo pela árvore."          |
+| Sem permissão de leitura     | "Não foi possível ler este arquivo. Verifique as permissões no Windows." |
+| Arquivo não existe mais      | "Este arquivo não existe mais. Escolha outro na árvore."                 |
+| Imagem de tipo não suportado | "Tipo de imagem não suportado. Use png, jpg, gif ou webp."               |
+| Server indisponível          | "A conexão com o Specula foi interrompida."                              |
+| Link fora da pasta           | "Link para fora da pasta aberta. O Specula não o abre."                  |
 
 ## 7. Decisões para o software-architect / mantenedor
 

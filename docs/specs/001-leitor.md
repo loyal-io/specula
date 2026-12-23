@@ -331,7 +331,7 @@ abaixo pode mudar sem quebra (como a API HTTP).
 3. Confere o Node da máquina (24.15 ou mais novo) e liga o server, sem janela de console:
    `node <...>/packages/server/src/main.ts <pasta> --app` em desenvolvimento; no app final, o
    `server.mjs` que fica ao lado do `.exe`. Falta o Node, ele é antigo ou o server não está lá: a
-   janela diz o que fazer (sem o Node não há "Tentar de novo": é preciso reabrir o app).
+   janela diz o que fazer (sem o Node não há "Tentar novamente": é preciso reabrir o app).
 4. Lê o stdout até a linha `specula:ready` e leva a janela para o endereço dela.
 5. Se o server sair antes de ficar pronto, a janela mostra a mensagem de erro dele.
 6. Fechou a janela: desliga o server.

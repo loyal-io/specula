@@ -12,7 +12,7 @@ const BASE_DELAY: Duration = Duration::from_millis(500);
 pub enum Decision {
     /// Religar depois de esperar.
     Restart(Duration),
-    /// Passou do teto: mostrar o erro e o botão "Tentar de novo".
+    /// Passou do teto: mostrar o erro e o botão "Tentar novamente".
     GiveUp,
 }
 
@@ -44,7 +44,7 @@ impl Supervisor {
         u32::try_from(self.restarts.len()).unwrap_or(MAX_RESTARTS)
     }
 
-    /// "Tentar de novo": o usuário pediu, o histórico recomeça.
+    /// "Tentar novamente": o usuário pediu, o histórico recomeça.
     pub fn reset(&mut self) {
         self.restarts.clear();
     }

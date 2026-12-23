@@ -86,7 +86,7 @@ describe('canRetry', () => {
     'binary_file',
     'unsupported_image_type',
   ])('%s: ler de novo daria o mesmo', (code) => {
-    // Pegaria: botão "Tentar de novo" que nunca resolve.
+    // Pegaria: botão "Tentar novamente" que nunca resolve.
     expect(canRetry(code)).toBe(false)
   })
 })

@@ -74,7 +74,7 @@ const expandedFolders = computed(() => [...openFolders.value])
 // piscar "Escolha um arquivo na árvore" antes de o README abrir).
 const ready = ref(false)
 
-/** Carrega tudo do começo; também é o "Tentar de novo" de quando a pasta não abriu. */
+/** Carrega tudo do começo; também é o "Tentar novamente" de quando a pasta não abriu. */
 async function start(): Promise<void> {
   ready.value = false
   // O estado vem primeiro: ele diz qual foi o último arquivo e quais pastas estavam abertas.

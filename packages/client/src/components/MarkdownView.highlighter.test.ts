@@ -24,10 +24,10 @@ function view(text: string) {
 }
 
 describe('MarkdownView: Shiki indisponível', () => {
-  test('.md com bloco de código mostra "Algo deu errado." em vez de quebrar a tela', () => {
+  test('.md com bloco de código mostra "Ocorreu um erro inesperado." em vez de quebrar a tela', () => {
     // Pegaria: falha do Shiki saindo do componente (tela em branco) em vez do aviso de erro.
     const wrapper = view('# Título\n\n```ts\nconst a = 1\n```\n')
-    expect(wrapper.find('[role="alert"]').text()).toContain('Algo deu errado.')
+    expect(wrapper.find('[role="alert"]').text()).toContain('Ocorreu um erro inesperado.')
     expect(wrapper.find('[data-markdown-view]').exists()).toBe(false)
   })
 })

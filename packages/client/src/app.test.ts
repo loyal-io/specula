@@ -215,7 +215,7 @@ describe('App: árvore e conteúdo', () => {
     expect((await api.readState()).folder.expanded).toEqual(['src'])
   })
 
-  test('pasta que não abre: aviso com "Tentar de novo", que carrega tudo', async () => {
+  test('pasta que não abre: aviso com "Tentar novamente", que carrega tudo', async () => {
     // Pegaria: árvore em branco com "Escolha um arquivo na árvore" quando a leitura falhou.
     let restore = () => {}
     const { wrapper } = await openApp({}, true, (api) => {
@@ -242,7 +242,7 @@ describe('App: árvore e conteúdo', () => {
     expect(document.activeElement).toBe(content(wrapper).element)
   })
 
-  test('arquivo que falhou pela conexão abre com "Tentar de novo"', async () => {
+  test('arquivo que falhou pela conexão abre com "Tentar novamente"', async () => {
     let restore = () => {}
     const { wrapper } = await openApp({ lastFile: 'src/app.ts' }, true, (api) => {
       const file = failing(() => api.content('src/app.ts'))

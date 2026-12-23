@@ -17,7 +17,7 @@ Arquivo do PROJETO (contrato em `core/project-file-contract.md` da skill ux-desi
 
 ## 3. Erros
 
-- Erro vem como código; a tela mostra `getErrorMessage(error)`. Mensagem em 2 frases (o que houve + o que fazer), tom profissional, sem culpar.
+- Erro vem como código; a tela mostra `getErrorMessage(error)`. Mensagem em 2 frases (o que houve + o que fazer), tom formal e impessoal ("Não foi possível…", "tente novamente"), sem coloquialismo e sem culpar.
 
 ## 4. Biblioteca de UI
 
