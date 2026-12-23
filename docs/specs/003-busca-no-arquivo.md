@@ -1,6 +1,6 @@
 # 003 · Busca no arquivo aberto e atalhos pela tela
 
-Status: **aprovada e implementada** (aprovada em 2026-12-22; proposta em 2026-12-10). Subpassos 6.4 a 6.7 commitados; 6.8: prova das teclas no app automatizada (`apps/desktop/scripts/verify-shortcuts.mjs`) e roteiro manual abaixo, **pendente de conferência do mantenedor**. Decisões do mantenedor em "Decisões".
+Status: **aprovada e implementada** (aprovada em 2026-12-22; proposta em 2026-12-10). Subpassos 6.4 a 6.7 commitados; 6.8: prova das teclas no app automatizada (`apps/desktop/scripts/verify-shortcuts.mjs`) e roteiro manual conferido pelo mantenedor em dark e light (2026-12-23). Decisões do mantenedor em "Decisões".
 Faz parte do passo 6 da spec 001 (subpassos 6.4 a 6.8). Sem dependência nova.
 
 ## Problema
@@ -246,4 +246,4 @@ Limite: a automação injeta as teclas por fora. A conferência abaixo é da pes
    desabilitado; a busca nativa não abre.
 10. Editar o arquivo aberto por fora enquanto a busca está ativa: o contador atualiza e a tela **não** se mexe.
 
-Registro da conferência (a preencher pelo mantenedor): dark ____ · light ____.
+Registro da conferência (mantenedor, 2026-12-23): dark passou · light passou.
