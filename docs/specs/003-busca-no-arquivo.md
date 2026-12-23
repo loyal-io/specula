@@ -1,6 +1,6 @@
 # 003 · Busca no arquivo aberto e atalhos pela tela
 
-Status: **aprovada** (2026-12-22; proposta em 2026-12-10). Decisões do mantenedor em "Decisões". 6.4 feito. UX da busca aprovada em 2026-12-22 (`docs/ux/search.md`); plano técnico em "Plano técnico (6.6 e 6.7)", aguardando aprovação.
+Status: **aprovada e implementada** (aprovada em 2026-12-22; proposta em 2026-12-10). Subpassos 6.4 a 6.7 commitados; 6.8: prova das teclas no app automatizada (`apps/desktop/scripts/verify-shortcuts.mjs`) e roteiro manual abaixo, **pendente de conferência do mantenedor**. Decisões do mantenedor em "Decisões".
 Faz parte do passo 6 da spec 001 (subpassos 6.4 a 6.8). Sem dependência nova.
 
 ## Problema
@@ -70,7 +70,7 @@ nativa não pode abrir em nenhum caso.
   por porta de depuração (reaproveita `@playwright/test`, já aprovado). Reserva: `tauri-driver`,
   que exige o Edge Driver (ferramenta nova, só com ok). A escolha final sai do 6.4, depois de testar
   qual funciona. O E2E em Edge (`packages/e2e`) não conta como prova.
-- Roteiro manual curto, a cada release, só para as teclas: a busca nativa nunca abre.
+- Roteiro manual curto, a cada release, só para as teclas: a busca nativa nunca abre. Ver "Roteiro manual (6.8)".
 
 ## Risco e em aberto (decide o mantenedor)
 
@@ -219,3 +219,31 @@ Cada subpasso: `qa-engineer` → verificador → revisão só do diff → commit
   quadro; se passar de 8 ms, fatiar por pedaço (medir na 6.7c).
 - **Realce só na faixa montada:** ocorrências fora dela existem no contador e ganham realce ao
   rolar até elas; testar com arquivo de 1 MB.
+
+## Roteiro manual (6.8)
+
+Prova automática (2026-12-23, app compilado em `target/debug`): `node apps/desktop/scripts/verify-shortcuts.mjs` →
+20 de 20 combinações (5 teclas × 4 focos: árvore, barra do arquivo, conteúdo, nada focado) com a busca
+nativa bloqueada, a barra própria aberta e o foco no campo; e a digitação acha no arquivo ("1 de 42").
+Limite: a automação injeta as teclas por fora. A conferência abaixo é da pessoa, no app, uma vez em
+**dark** e uma em **light** (botão de tema da barra do arquivo). Abrir com
+`pnpm desktop:dev -- -- <pasta>` (ou o `.exe`).
+
+1. `Ctrl+F` com o foco na árvore, na barra do arquivo, no conteúdo e sem nada focado: abre **a barra do
+   Specula** (nunca a caixa de busca do navegador), com o foco no campo.
+2. Digitar uma palavra num arquivo de código: contador "1 de N"; a atual com fundo forte e sublinhado,
+   as demais com fundo suave; o texto continua legível nos dois temas.
+3. `Enter`/`F3`/`Ctrl+G` avançam; `Shift+Enter`/`Shift+F3`/`Ctrl+Shift+G` voltam; na última, a próxima volta
+   à primeira e aparece "Voltou ao início" por ~2 s.
+4. **Só o conteúdo é marcado:** abrir um arquivo cujo nome tem a mesma palavra do texto e buscá-la. O nome
+   na árvore, o caminho na barra do arquivo e o rodapé **não** ganham realce; o contador bate com o texto.
+5. Arquivo de ~1 MB (rolar para uma ocorrência longe): a tela vai até ela; sem travar ao digitar.
+6. Markdown renderizado: acha o texto sem marcação (não acha o endereço do link); alternar para Código
+   mantém a consulta e recalcula.
+7. `Esc` fecha a barra, tira o realce e devolve o foco ao conteúdo.
+8. Trocar de arquivo com a barra aberta: mantém a barra e a consulta e recalcula.
+9. Sem arquivo aberto e em arquivo binário/grande: `Ctrl+F` abre a barra com "Nada para buscar" e o campo
+   desabilitado; a busca nativa não abre.
+10. Editar o arquivo aberto por fora enquanto a busca está ativa: o contador atualiza e a tela **não** se mexe.
+
+Registro da conferência (a preencher pelo mantenedor): dark ____ · light ____.
