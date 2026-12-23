@@ -17,15 +17,15 @@ Público: devs que usam IA, em máquina limitada. Tela leve, sem enfeite, sem an
 └──────────────────────────────────────────────────────────────┘
 ```
 
-| Área             | Proporção                                     | Conteúdo                                                           |
-| ---------------- | --------------------------------------------- | ------------------------------------------------------------------ |
-| Árvore           | ~260 px, redimensionável (mín. 180, máx. 40%) | nome da pasta no topo, itens com ícone                             |
-| Barra do arquivo | 1 linha (~36 px), só sobre o conteúdo         | caminho à esquerda; à direita Renderizado/Código (só `.md`) e tema |
-| Conteúdo         | resto                                         | código com números de linha, ou markdown renderizado               |
-| Rodapé           | 1 linha (~28 px)                              | situação e pasta à esquerda; versão curta à direita                |
+| Área             | Proporção                                  | Conteúdo                                                           |
+| ---------------- | ------------------------------------------ | ------------------------------------------------------------------ |
+| Árvore           | 260 px, largura fixa (spec 001, decisão 2) | nome da pasta no topo, itens com ícone                             |
+| Barra do arquivo | 1 linha (~36 px), só sobre o conteúdo      | caminho à esquerda; à direita Renderizado/Código (só `.md`) e tema |
+| Conteúdo         | resto                                      | código com números de linha, ou markdown renderizado               |
+| Rodapé           | 1 linha (~28 px)                           | situação e pasta à esquerda; versão curta à direita                |
 
-- Janela mínima sugerida: 720 × 480. Abaixo disso, a árvore pode ser recolhida (`Ctrl+B`).
-- Markdown renderizado: coluna de leitura de ~80 caracteres, alinhada à esquerda (sem centralizar), para não gastar largura.
+- Janela mínima: 720 × 480 (o app não deixa passar disso).
+- Markdown renderizado: coluna de leitura de 48 rem (~80 caracteres, decisão do mantenedor em 2026-12-23), alinhada à esquerda (sem centralizar), para não gastar largura.
 - Sem cabeçalho na janela inteira (spec).
 
 ## 2. Botão Renderizado / Código
@@ -33,7 +33,7 @@ Público: devs que usam IA, em máquina limitada. Tela leve, sem enfeite, sem an
 - Fica na barra do arquivo, à direita, **antes** do botão de tema. Aparece **só** em arquivos `.md`.
 - Alternador de dois estados com rótulo de texto (não só ícone). Padrão: Renderizado.
 - Separado de "Inteiro / Mudanças" (que só chega com o git, `0.2.0`): os dois nunca ficam no mesmo grupo.
-- Atalho sugerido: `Ctrl+Shift+M`.
+- Sem atalho de teclado (decisão do mantenedor em 2026-12-23: nenhum atalho novo além da fonte e da busca).
 
 ## 3. Estados
 
@@ -60,7 +60,7 @@ Público: devs que usam IA, em máquina limitada. Tela leve, sem enfeite, sem an
 - Árvore: `↑`/`↓` movem, `→` abre pasta, `←` fecha (ou sobe ao pai), `Enter` abre arquivo, `Home`/`End` primeiro/último. Padrão de árvore ARIA (`role=tree`, `aria-expanded`).
 - Foco visível em tudo (anel de 2 px com contraste), nos dois temas.
 - Ordem de tab: árvore → barra do arquivo → conteúdo → rodapé. O conteúdo é focável para rolar com teclado.
-- Atalhos: `Ctrl +` / `Ctrl −` / `Ctrl 0` (fonte, da spec); `Ctrl+B` recolher árvore e `Ctrl+Shift+M` alternar markdown (sugestões, ver decisões).
+- Atalhos: `Ctrl +` / `Ctrl −` / `Ctrl 0` (fonte, da spec). Nenhum outro atalho na `0.1.0` (`Ctrl+B` e `Ctrl+Shift+M` cortados em 2026-12-23).
 - Situação "Ao vivo" e erros em região `aria-live="polite"`; erros graves `role="alert"`.
 - Ícones sem texto têm `aria-label` e dica ao passar o mouse (tema, copiar URL).
 - Contraste AA (4,5:1) em claro e escuro; nunca só cor para indicar estado (ponto "alterado" também tem texto para leitor de tela).
@@ -96,11 +96,11 @@ Os códigos e o texto final ficam no `app-error.ts`; aqui só a redação propos
 
 ## 7. Decisões para o software-architect / mantenedor
 
-Respondidas em 2026-12-08 na spec 001, seção "Estrutura da tela (passo 5)". Itens 2 e 3 aguardam o mantenedor.
+Respondidas em 2026-12-08 na spec 001, seção "Estrutura da tela (passo 5)". Itens 2 e 3 decididos em 2026-12-23: cortados.
 
 1. **Inconsistência na spec:** a seção "Tela" põe "Inteiro/Mudanças" e o ponto de alterado no passo 7, mas git/diff são o passo 8 (`0.2.0`). Proposta: na `0.1.0` esses dois não aparecem (sem botão desabilitado).
-2. **Árvore redimensionável e recolhível:** não está na spec. Proposta acima; aceitar ou cortar (mais leve sem).
-3. **Atalhos novos** (`Ctrl+B`, `Ctrl+Shift+M`): não estão na spec. Aceitar?
+2. **Árvore redimensionável e recolhível:** **cortada** (largura fixa de 260 px; spec 001, decisão 2).
+3. **Atalhos novos** (`Ctrl+B`, `Ctrl+Shift+M`): **cortados** (decisão do mantenedor em 2026-12-23).
 4. **Nível de acessibilidade alvo:** spec diz contraste AA; o resto (A ou AA) está aberto. Proposta: AA.
 5. **Arquivo apagado com ele aberto** e **perda de conexão** (SSE): spec não define o que mostrar. Proposta na seção 3.
 6. **Imagem direta pela árvore:** spec manda o aviso de binário; confirmar que o texto não promete suporte futuro.

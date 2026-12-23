@@ -75,7 +75,6 @@ Status: **proposta; os 3 pontos em aberto foram decididos pelo mantenedor em 202
 | Arquivo apagado                                         | A barra segue aberta; contador `Nada para buscar`, campo desabilitado. Se o arquivo voltar, a consulta é refeita.                           |
 | Arquivo grande (> 1 MB), binário, imagem                | `Ctrl+F` abre a barra, mas com `Nada para buscar` e campo desabilitado. A busca nativa não abre, nem aqui.                                  |
 | Nenhum arquivo aberto                                   | Mesmo comportamento: barra com `Nada para buscar`. O atalho nunca "não faz nada" nem cai na busca nativa.                                   |
-| Árvore recolhida (`Ctrl+B`)                             | Sem efeito na busca.                                                                                                                        |
 | Mudar o tamanho da fonte (`Ctrl +`, `Ctrl −`, `Ctrl 0`) | Mantém consulta e atual; a tela volta a mostrar a atual.                                                                                    |
 | Server indisponível / reconectando                      | A busca continua no texto já carregado; nada especial na barra.                                                                             |
 

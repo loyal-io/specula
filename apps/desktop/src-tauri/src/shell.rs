@@ -16,6 +16,9 @@ use crate::server::{self, ServerProcess};
 use crate::supervisor::{Decision, Supervisor, MAX_RESTARTS};
 
 const WINDOW_LABEL: &str = "main";
+/// Menor janela que a tela aguenta sem apertar a barra do arquivo e a busca (UX, seção 1).
+const MIN_WINDOW_WIDTH: f64 = 720.0;
+const MIN_WINDOW_HEIGHT: f64 = 480.0;
 /// Espera máxima pelo server ao fechar, antes de encerrá-lo à força.
 const STOP_GRACE: Duration = Duration::from_secs(3);
 /// De quanto em quanto tempo o vigia confere se o server ainda vive.
@@ -156,6 +159,7 @@ fn create_window(app: &AppHandle, folder: &std::path::Path) -> Result<WebviewWin
     let window = WebviewWindowBuilder::new(app, WINDOW_LABEL, WebviewUrl::App("index.html".into()))
         .title(format!("Specula · {name}"))
         .inner_size(1280.0, 800.0)
+        .min_inner_size(MIN_WINDOW_WIDTH, MIN_WINDOW_HEIGHT)
         .on_navigation(move |url| allow_navigation(&handle, url))
         .on_page_load(|window, payload| {
             // `window.url()` logo após criar ainda é `about:blank`: o endereço real só chega aqui.

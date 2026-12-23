@@ -85,7 +85,7 @@ useCopyAll({
 <style>
 /* Cores sempre de variável CSS com par light/dark (main.css). O HTML é gerado em `domain/markdown`. */
 [data-markdown-view] {
-  max-width: 56rem;
+  max-width: 48rem;
   padding: 1.5rem;
   color: var(--sp-fg);
   line-height: 1.6;
