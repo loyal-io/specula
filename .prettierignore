@@ -3,3 +3,4 @@ coverage
 dist
 packages/e2e/fixtures
 packages/e2e/.e2e-output
+packages/client/public/file-logos

@@ -79,3 +79,9 @@ Para atualizar:
 - **2026-12-09 · `@playwright/test` `^1.65.2` (Apache-2.0), só no `packages/e2e`.** Por quê: E2E
   no Edge do Windows (`channel: 'msedge'`), sem baixar navegador. Aprovado pelo mantenedor
   junto com o pacote `packages/e2e` (`docs/e2e.md`).
+- **2026-12-23 · `@iconify-json/material-icon-theme` 1.2.78 (MIT), só para desenvolvimento, no
+  client.** Por quê: logos de arquivo e de pasta por linguagem e por nome (pedido do mantenedor,
+  polimento da `0.1.0`). Só dados SVG, sem código. O app não carrega o pacote: `scripts/generate-file-logos.mjs`
+  copia os 92 logos usados para `packages/client/src/domain/file-logos.ts` (gerado; a lista fica no
+  script). Cada logo guarda o lado da própria grade (16, 24, 32...) para sair no tamanho certo. A
+  licença MIT pede manter o aviso de copyright: o cabeçalho do arquivo gerado aponta o pacote.

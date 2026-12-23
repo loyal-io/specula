@@ -28,6 +28,7 @@
     "vue": "catalog:"
   },
   "devDependencies": {
+    "@iconify-json/material-icon-theme": "catalog:",
     "@specula/server": "workspace:*",
     "@tailwindcss/vite": "catalog:",
     "@vitejs/plugin-vue": "catalog:",

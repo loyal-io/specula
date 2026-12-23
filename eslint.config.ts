@@ -137,6 +137,7 @@ export default defineConfig(
       '.claude/**/*.mjs',
       'packages/*/bin/*.mjs',
       'apps/desktop/scripts/*.mjs',
+      'scripts/*.mjs',
     ],
     ...tseslint.configs.disableTypeChecked,
   },
