@@ -43,6 +43,9 @@
   --sp-changed: #9a6700; /* ponto de "alterado" na árvore */
   --sp-live: #1a7f37; /* ● Ao vivo */
   --sp-warn: #9a6700; /* ◌ Reconectando… */
+  --sp-match-bg: #fff8c5; /* busca: demais ocorrências */
+  --sp-match-current-bg: #ffe066; /* busca: ocorrência atual */
+  --sp-match-current-ring: #7d4e00; /* busca: sublinhado da atual */
 }
 
 [data-theme='dark'] {
@@ -62,6 +65,20 @@
   --sp-changed: #d29922;
   --sp-live: #3fb950;
   --sp-warn: #d29922;
+  --sp-match-bg: #3a3000;
+  --sp-match-current-bg: #5a4600;
+  --sp-match-current-ring: #e3b341;
+}
+
+/* Realce da busca (CSS Custom Highlight API): só aceita cor, fundo e decoração de texto, sem contorno.
+   A atual leva fundo forte e sublinhado de 2 px, para não depender só da cor. */
+::highlight(sp-match) {
+  background-color: var(--sp-match-bg);
+}
+
+::highlight(sp-match-current) {
+  background-color: var(--sp-match-current-bg);
+  text-decoration: underline 2px var(--sp-match-current-ring);
 }
 
 /* As cores viram classes do Tailwind (`bg-surface`, `text-muted`…) que trocam com o tema. */

@@ -26,6 +26,8 @@ const PAIRS: ContrastPair[] = [
   ...pairs('texto', 'added', ['canvas', 'surface', 'added-bg']),
   ...pairs('texto', 'removed', ['canvas', 'surface', 'removed-bg']),
   ...pairs('texto', 'live', ['surface']),
+  ...pairs('texto', 'fg', ['match-bg', 'match-current-bg']),
+  ...pairs('gráfico', 'match-current-ring', ['match-current-bg', 'canvas']),
   ...pairs('gráfico', 'warn', ['surface']),
   ...pairs('gráfico', 'changed', ['surface', 'hover', 'selected']),
   ...pairs('gráfico', 'accent', ['canvas', 'surface', 'hover', 'selected']),
