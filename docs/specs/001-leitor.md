@@ -595,6 +595,8 @@ Função pura no `client/domain` (`live-plan.ts`): lote + caminho aberto + árvo
 
 ### Orçamento de leveza (valores propostos, a aprovar; medidos no 7.9)
 
+**Medido em 2026-12-23 (7.9), no app Tauri:** resultados e ajustes de meta propostos em `docs/specs/002-coloracao-incremental-e-virtualizacao.md`, seção "Resultado da medição de aceite". Do ao vivo: parado ≈ 0 CPU, rajada de 50 arquivos sem congelar a tela, tela +0,9 MB com 10.000 arquivos (meta 2 MB); RAM do server só vale medida em produção.
+
 A spec ainda não fixa a meta de memória do produto (pendente: medir). Estes números valem só
 para o **acréscimo do passo 7** sobre a medida anterior, e não prometem nada ao usuário até
 passarem pela medição.

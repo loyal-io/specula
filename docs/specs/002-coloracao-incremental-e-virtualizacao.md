@@ -1,6 +1,6 @@
 # 002 · Coloração incremental e tela virtualizada
 
-Status: **aprovada e implementada** (proposta em 2026-12-10; aprovada em 2026-12-22). Mudança 1 em `873d5f9`, mudança 2 e cópia em `3197901`, correção do Markdown ao vivo em `920b381`. **Pendente:** subpasso 8 (medição de aceite registrada na spec 001 e verificação manual em dark e light). Decisões do mantenedor em "Decisões do mantenedor". Tudo na `0.1.0`. Complementa a
+Status: **aprovada e implementada** (proposta em 2026-12-10; aprovada em 2026-12-22). Mudança 1 em `873d5f9`, mudança 2 e cópia em `3197901`, correção do Markdown ao vivo em `920b381`. **Pendente:** subpasso 8: a medição de aceite está em "Resultado da medição de aceite (2026-12-23)" (metas ajustadas aprovadas em 2026-12-23); falta a verificação manual em dark e light. Decisões do mantenedor em "Decisões do mantenedor". Tudo na `0.1.0`. Complementa a
 spec 001 ("Atualização gradual"), que já fatia o Shiki em pedaços por quadro. Nenhuma dependência
 nova.
 
@@ -202,6 +202,42 @@ com 300, 1000 e 3000 linhas, mais um de 1 MB). Registrar antes e depois na spec 
 | Rolagem contínua (roda e arrastar a barra) com 3000 linhas         | sem _long task_; nenhum quadro em branco visível no teste manual                |
 | Dark e light                                                       | conferido à mão (regra de ouro 9), nas duas mudanças                            |
 | Ctrl+F (nativo, incompleto acima do limite até a spec 003) e cópia | comportamento da tabela "O que muda", conferido à mão e no E2E                  |
+
+## Resultado da medição de aceite (2026-12-23)
+
+Medido **no app Tauri** (WebView2 159, Windows 10.0.26300, 8 núcleos, build de debug, server de
+desenvolvimento com o Vite embutido) por `apps/desktop/scripts/measure.mjs`, com a janela em
+primeiro plano. Arquivos de teste sintéticos, gerados numa pasta temporária. Itens de pico repetidos
+3 vezes. A medição de 2026-12-10 (spec 001) foi no Edge: as duas não se comparam número a número.
+
+| Item                                          | Meta (acima)                  | Medido                                                                                              | Situação                                  |
+| --------------------------------------------- | ----------------------------- | --------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| Edição de 1 linha em 3000 linhas              | tarefa ≤ 8 ms, sem long task  | maior tarefa 9,2 / 10,3 / 11,2 ms (1 a 3 de ~4700 acima de 8 ms); 0 long task; pior quadro 15 ms    | **acima por 1 a 3 ms**; meta ajustada (*) |
+| Abrir 1 MB                                    | nenhum quadro > 50 ms         | pior quadro 26,8 ms; 0 long task; texto na tela em 118 ms                                           | passa                                     |
+| Linhas montadas (acima do limite)             | ≲ 100                         | 75 (3000 linhas e 1 MB)                                                                             | passa                                     |
+| Do salvar ao texto na tela (3000 linhas)      | ≤ 0,5 s                       | 136 a 426 ms (mediana ~400 ms)                                                                      | passa                                     |
+| RAM da tela (3000 sobre 300 linhas, heap JS)  | ≤ 1 MB                        | +1,6 MB (16,9 para 18,5 MB)                                                                         | **acima**; meta ajustada (*)              |
+| Rolagem contínua (60 passos rápidos)          | sem long task                 | 2 / 0 / 6 long tasks por rodada; maior 49 a 64 ms; pior quadro 40 ms                                | **acima**; meta ajustada (*)              |
+| Parado, 10 s (sem o medidor de quadros)       | CPU ≈ 0                       | server 0,1 s; tela 0 a 0,2 s                                                                        | passa                                     |
+| Voltar da janela oculta (30 novos e 1 edição) | nenhum quadro > 50 ms         | 3 de 3 rodadas isoladas sem long task (atualiza em ~70 ms); 1 vez, depois de buscar em 1 MB: 197 ms | passa isolado; 1 pico registrado          |
+| Rajada de 50 arquivos, tela visível           | tela não congela              | pior quadro 14,6 ms; 1 pedido à API                                                                 | passa                                     |
+| 10.000 arquivos novos (ao vivo)               | server +5 MB, tela +2 MB      | server +22,3 MB (181 para 204 MB, com o Vite de desenvolvimento); tela +0,9 MB                      | tela passa; server **acima**; (*)         |
+| Busca em 1 MB (spec 003)                      | ~50 ms, nenhum quadro > 50 ms | contador em 161 ms (120 ms são o atraso de digitação); Enter 56 ms (máx 90); pior quadro 40 ms      | passa                                     |
+
+(\*) **Metas ajustadas, aprovadas pelo mantenedor em 2026-12-23:**
+
+- Edição de 1 linha: maior tarefa ≤ **12 ms** e nenhuma acima de 50 ms (era 8 ms).
+- Rolagem rápida: nenhuma tarefa acima de **~70 ms** (era "sem long task"), com o teste manual de
+  rolagem sem quadro em branco, dark e light, como critério que o usuário sente. Decisão do
+  mantenedor em 2026-12-23: **opção 1** (não mexer no código; reavaliar se a rolagem real engasgar).
+- RAM da tela (3000 linhas): ≤ **2 MB** extra (era 1 MB).
+- RAM do server: **não vale como meta de aceite medida com o Vite**; medir em produção, depois do
+  `pnpm build` (spec 001, passo 10).
+
+Causa da rolagem (rastro de 3 rodadas): o script do Specula pesa de 6 a 12 ms por tarefa (34 ms
+no pior, com uma coleta de lixo grande de 12 ms dentro); estilo, layout e pintura somam 5 a 14 ms; o resto
+(até ~40 ms em duas tarefas) não é atribuído a script nem a layout (provável raster e composição do
+navegador e custo do próprio rastro).
 
 ## Subpassos
 
