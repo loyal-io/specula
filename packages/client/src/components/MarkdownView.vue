@@ -117,6 +117,10 @@ useCopyAll({
   font-weight: 600;
   line-height: 1.25;
 }
+/* O documento já tem o respiro do contêiner: o primeiro título não soma a margem dele. */
+[data-markdown-view] [data-md-part]:first-child > :first-child {
+  margin-top: 0;
+}
 [data-markdown-view] h1 {
   padding-bottom: 0.3em;
   border-bottom: 1px solid var(--sp-border);
