@@ -64,6 +64,7 @@ Público: devs que usam IA, em máquina limitada. Tela leve, sem enfeite, sem an
 - Ordem de tab: árvore → barra do arquivo → conteúdo → rodapé. O conteúdo é focável para rolar com teclado.
 - Atalhos: `Ctrl +` / `Ctrl −` / `Ctrl 0` (fonte, da spec). Nenhum outro atalho na `0.1.0` (`Ctrl+B` e `Ctrl+Shift+M` cortados em 2026-12-23).
 - Situação "Ao vivo" e erros em região `aria-live="polite"`; erros graves `role="alert"`.
+- Nome ou caminho que pode aparecer cortado (árvore, nome da pasta, barra do arquivo, rodapé) mostra o texto inteiro na dica ao passar o mouse.
 - Ícones sem texto têm `aria-label` e dica ao passar o mouse (tema, copiar URL).
 - Contraste AA (4,5:1) em claro e escuro; nunca só cor para indicar estado (ponto "alterado" também tem texto para leitor de tela).
 - Respeitar `prefers-reduced-motion`: sem transições.

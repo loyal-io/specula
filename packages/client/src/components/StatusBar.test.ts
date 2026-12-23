@@ -37,9 +37,15 @@ describe('StatusBar', () => {
     expect(text).toContain(VERSION.label)
   })
 
+  test('o caminho inteiro da pasta fica na dica (pode aparecer cortado)', () => {
+    expect(view('/projetos/exemplo', null).find('[title]').attributes('title')).toBe(
+      '/projetos/exemplo',
+    )
+  })
+
   test('a versão por extenso fica na dica (title) da versão curta', () => {
     // Pegaria: dica com o texto curto de novo (a spec manda o texto por extenso).
-    const label = view('/p', VERSION).find('[title]')
+    const label = view(null, VERSION).find('[title]')
     expect(label.text()).toBe(VERSION.label)
     expect(label.attributes('title')).toBe(VERSION.details)
   })
@@ -47,7 +53,8 @@ describe('StatusBar', () => {
   test('sem versão (ainda não chegou ou falhou), o rodapé fica sem ela, sem aviso', () => {
     // Pegaria: rodapé mostrando "null"/erro quando a versão falha (a spec manda ficar sem aviso).
     const wrapper = view('/projetos/exemplo', null)
-    expect(wrapper.find('[title]').exists()).toBe(false)
+    // A única dica é a da pasta.
+    expect(wrapper.findAll('[title]').map((tip) => tip.text())).toEqual(['/projetos/exemplo'])
     expect(wrapper.text()).toBe('/projetos/exemplo')
   })
 

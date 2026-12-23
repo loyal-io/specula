@@ -41,6 +41,10 @@ describe('FileBar', () => {
     expect(view({ path: 'src/lib/app.ts' }).text()).toContain('src/lib/app.ts')
   })
 
+  test('o caminho inteiro fica na dica (pode aparecer cortado)', () => {
+    expect(view({ path: 'src/lib/app.ts' }).find('[title="src/lib/app.ts"]').exists()).toBe(true)
+  })
+
   test('sem arquivo aberto, não escreve "null" nem "undefined"', () => {
     // Pegaria: a palavra "null" aparecendo na barra quando nenhum arquivo foi escolhido.
     const text = view({ path: null }).text()

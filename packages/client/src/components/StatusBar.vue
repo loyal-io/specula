@@ -42,7 +42,7 @@ const SYMBOL_CLASS: Record<LiveSituationKind, string> = {
           {{ situation.text }}
         </span>
       </span>
-      <span class="min-w-0 truncate">{{ folderPath ?? '' }}</span>
+      <span :title="folderPath ?? undefined" class="min-w-0 truncate">{{ folderPath ?? '' }}</span>
     </div>
     <span v-if="version" :title="version.details" class="shrink-0">{{ version.label }}</span>
   </div>

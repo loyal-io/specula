@@ -92,6 +92,13 @@ describe('FileTree', () => {
     expect(tree.attributes('aria-label')).toBe('Arquivos da pasta')
   })
 
+  test('o nome inteiro de cada item fica na dica (pode aparecer cortado)', () => {
+    const { wrapper } = view()
+    for (const item of items(wrapper)) {
+      expect(item.find('[title]').attributes('title')).toBe(item.text())
+    }
+  })
+
   test('cada item tem um ícone', () => {
     // Pegaria: item sem ícone (pasta e arquivo indistinguíveis só pelo texto).
     const { wrapper } = view()

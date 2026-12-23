@@ -27,7 +27,9 @@ const showModeToggle = computed(() => props.path !== null && isMarkdownFile(prop
 
 <template>
   <div class="flex h-9 items-center gap-3 border-b border-border bg-surface px-3">
-    <span class="min-w-0 flex-1 truncate text-sm text-fg">{{ path ?? '' }}</span>
+    <span :title="path ?? undefined" class="min-w-0 flex-1 truncate text-sm text-fg">{{
+      path ?? ''
+    }}</span>
     <span aria-live="polite" class="text-xs text-muted">{{ slow ? 'Carregando…' : '' }}</span>
     <MarkdownModeToggle
       v-if="showModeToggle"

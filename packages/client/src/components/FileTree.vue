@@ -85,6 +85,7 @@ function indent(level: number): string {
   <div class="flex h-full flex-col bg-surface">
     <div
       v-if="tree"
+      :title="tree.folder.name"
       class="shrink-0 truncate border-b border-border px-3 py-2 text-sm font-semibold text-fg"
     >
       {{ tree.folder.name }}
@@ -148,7 +149,7 @@ function indent(level: number): string {
             </template>
             <component :is="ICONS[icon]" v-else class="size-4 shrink-0 text-muted" />
           </template>
-          <span class="truncate">{{ item.value.name }}</span>
+          <span class="truncate" :title="item.value.name">{{ item.value.name }}</span>
         </TreeItem>
       </TreeRoot>
     </div>
