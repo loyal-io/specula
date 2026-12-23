@@ -1,3 +1,3 @@
 @echo off
-rem Comando specula: "specula ." mostra a pasta atual; "specula C:\pasta" mostra outra.
+rem Comando specula: "specula ." abre a pasta atual; "specula C:\pasta" abre outra.
 node "%~dp0..\packages\server\bin\specula.mjs" %*

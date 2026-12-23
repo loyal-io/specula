@@ -134,7 +134,9 @@ fn pick_folder(app: &AppHandle) -> Option<PathBuf> {
         .skip(1)
         .find(|value| !value.starts_with("--"));
     if let Some(value) = argument {
-        return Some(PathBuf::from(value));
+        // Caminho completo: o server liga em outra pasta, e `.` lá seria a pasta errada.
+        let folder = PathBuf::from(value);
+        return Some(std::path::absolute(&folder).unwrap_or(folder));
     }
     app.dialog()
         .file()

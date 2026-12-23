@@ -1,8 +1,7 @@
-// Teste do contrato público do comando `specula` (docs/versioning.md, "Contrato público").
-// Liga o comando de verdade, num processo à parte. Se este teste precisar mudar, a mudança é
-// quebra de contrato: o commit leva `!`.
+// O server de verdade, num processo à parte: porta e linha `specula:ready`. O comando `specula`
+// (contrato público) está em `cli.test.ts`.
 import { spawn } from 'node:child_process'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, rm } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -79,63 +78,19 @@ async function makeTemporaryDir(): Promise<string> {
   return dir
 }
 
-describe('specula --version', () => {
+describe('SPECULA_PORT', () => {
   test(
-    'escreve a versão curta e sai com 0',
+    'inválida: sai com 1',
     async () => {
-      const { stdout, stderr, code } = await runCommand(['--version'])
-      expect(code).toBe(0)
-      expect(stderr).toBe('')
-      expect(stdout).toMatch(
-        /^Specula \d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?( · dev( \+\d+ · [0-9a-f]{7}\*?)?)?\n$/,
-      )
-    },
-    TIMEOUT,
-  )
-})
-
-describe('specula: erros de uso saem com 1 e a mensagem no stderr', () => {
-  test.each([
-    [[], {}, MESSAGES.missingFolder],
-    [['a', 'b'], {}, MESSAGES.tooManyFolders],
-    [['.', '--abrir'], {}, MESSAGES.unknownOption('--abrir')],
-    [['.'], { SPECULA_PORT: 'abc' }, MESSAGES.invalidPort('abc')],
-  ])(
-    '%j %j',
-    async (args, env, message) => {
-      const { stdout, stderr, code } = await runCommand(args, env)
+      const { stderr, code } = await runCommand(['.'], { SPECULA_PORT: 'abc' })
       expect(code).toBe(1)
-      expect(stdout).toBe('')
-      expect(stderr).toBe(errorOutput(message))
+      expect(stderr).toBe(errorOutput(MESSAGES.invalidPort('abc')))
     },
     TIMEOUT,
   )
 
   test(
-    'pasta que não existe',
-    async () => {
-      const missing = path.join(await makeTemporaryDir(), 'nao-existe')
-      const { stderr, code } = await runCommand([missing])
-      expect(code).toBe(1)
-      expect(stderr).toBe(errorOutput(MESSAGES.folderMissing(missing)))
-    },
-    TIMEOUT,
-  )
-
-  test(
-    'arquivo no lugar da pasta',
-    async () => {
-      const file = path.join(await makeTemporaryDir(), 'a.txt')
-      await writeFile(file, 'a')
-      const { stderr, code } = await runCommand([file])
-      expect(code).toBe(1)
-      expect(stderr).toBe(errorOutput(MESSAGES.notAFolder(file)))
-    },
-    TIMEOUT,
-  )
-
-  test(
-    'SPECULA_PORT ocupada não anda para a próxima',
+    'ocupada: não anda para a próxima',
     async () => {
       const blocker = createServer()
       await new Promise<void>((resolve) => blocker.listen(0, '127.0.0.1', resolve))
@@ -156,7 +111,7 @@ describe('specula: erros de uso saem com 1 e a mensagem no stderr', () => {
   )
 })
 
-describe('specula <pasta>: linha para máquina', () => {
+describe('linha para máquina', () => {
   test(
     'SPECULA_PORT=0: escreve `specula:ready` com o endereço e a versão SemVer',
     async () => {

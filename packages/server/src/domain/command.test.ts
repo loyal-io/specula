@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { DEFAULT_PORT, MESSAGES, formatReadyLine, parseCommand } from './command.ts'
+import { DEFAULT_PORT, MESSAGES, formatReadyLine, parseCommand, parseLaunch } from './command.ts'
 
 describe('parseCommand', () => {
   test('pasta: porta padrão, que pode andar', () => {
@@ -54,6 +54,19 @@ describe('parseCommand', () => {
     [['.', '--open'], MESSAGES.unknownOption('--open')],
   ])('%j → erro', (args, message) => {
     expect(parseCommand(args, undefined)).toEqual({ kind: 'error', message })
+  })
+})
+
+describe('parseLaunch (o comando `specula`)', () => {
+  test('pasta: abre o app nela', () => {
+    expect(parseLaunch(['.'])).toEqual({ kind: 'open', folder: '.' })
+  })
+
+  test('`--app` é só do server: para quem usa, não existe', () => {
+    expect(parseLaunch(['.', '--app'])).toEqual({
+      kind: 'error',
+      message: MESSAGES.unknownOption('--app'),
+    })
   })
 })
 

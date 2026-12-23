@@ -19,6 +19,7 @@ Monorepo pnpm: `packages/server` (Hono, Node 24), `packages/client` (Vue + Shiki
 | `pnpm test:e2e`            | E2E no Edge (`packages/e2e`), fora do `test`               |
 | `pnpm test:e2e:evidence`   | E2E com imagens, ARIA, trace e vídeo                       |
 | `pnpm build`               | gera a produção em `dist/` (tela, server e versão)         |
+| `pnpm desktop:build`       | `pnpm build` + compila o app (`dist/Specula.exe`)          |
 | `pnpm start <pasta>`       | liga só o server (desenvolvimento e testes)                |
 | `pnpm dev:server <pasta>`  | liga o server e reinicia ao mudar o código                 |
 | `pnpm dev:client`          | liga só a tela (Vite), sem proxy para o server             |

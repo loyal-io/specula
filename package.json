@@ -17,7 +17,7 @@
     "start": "node packages/server/src/main.ts",
     "dev:server": "node --watch packages/server/src/main.ts",
     "dev:client": "pnpm --filter @specula/client exec vite",
-    "desktop:build": "pnpm --filter @specula/desktop build",
+    "desktop:build": "pnpm build && pnpm --filter @specula/desktop build && node scripts/copy-app.mjs",
     "desktop:dev": "pnpm --filter @specula/desktop dev",
     "format": "prettier --write ."
   },

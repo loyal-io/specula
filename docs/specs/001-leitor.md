@@ -293,8 +293,8 @@ Faz parte do contrato público (`docs/versioning.md`): mudar o que está aqui é
 - Erro de uso (pasta que não existe, opção desconhecida): mensagem em português no terminal e
   código de saída `1`, sem abrir janela. A conferência acontece antes de abrir o app.
 - App ainda não compilado: mensagem dizendo o comando que compila (`pnpm desktop:build`) e saída `1`.
-- Quem atende o comando é um script Node curto (o mesmo `bin/specula.cmd`): confere, abre o app
-  separado do terminal e sai.
+- Quem atende o comando é um script Node curto (`bin/specula.cmd` → `cli.ts`): confere, abre o
+  `dist/Specula.exe` separado do terminal e sai.
 - Conferido por um teste do contrato, que roda o comando de verdade e confere argumentos,
   mensagens e código de saída.
 
@@ -366,8 +366,8 @@ Vale para o passo 6; o passo 7 só entrega o `stop()` do server (7.4).
   `preventDefault`. Sem command novo, sem permissão para a página, sem dependência nova. Ver spec 003.
 - **Sem ponte com o Rust:** a tela não usa a API do Tauri (nenhuma permissão concedida à página).
   É uma página HTML, como a tela do VS Code, desenhada pelo WebView2 dentro da janela.
-- **Compilar:** `pnpm desktop:build` gera o `.exe` (só precisa de novo quando o Rust muda; mudanças
-  na tela e no server aparecem sem compilar). Exige Rust (MSVC) e o C++ Build Tools, só na máquina
+- **Compilar:** `pnpm desktop:build` gera em `dist/` a tela, o server e o `Specula.exe`, que é o que
+  o `specula .` abre. Mudou só a tela ou o server: basta `pnpm build`. Exige Rust (MSVC) e o C++ Build Tools, só na máquina
   de desenvolvimento.
 - **Em desenvolvimento** o app usa o Node da máquina; o Node embutido vem com o instalador (fase B).
 

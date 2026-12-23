@@ -99,21 +99,21 @@ Cada pasta abre numa janela própria, independente das outras.
 
 ## Instalação
 
-Ainda não há instalador (fase B) nem app compilado: a janela entra no passo 6 da
-[spec 001](docs/specs/001-leitor.md). Por enquanto, só no **Windows** e a partir do código.
+Ainda não há instalador (fase B). Por enquanto, só no **Windows** e a partir do código.
 
-Requisitos hoje:
+Requisitos:
 
 - [Node.js](https://nodejs.org) 24.15 ou mais novo, [pnpm](https://pnpm.io) 12 e Git.
-
-Quando o app existir, também: [Rust](https://www.rust-lang.org/tools/install) (toolchain MSVC) e o
-Microsoft C++ Build Tools (carga "Desktop development with C++"), exigidos pelo
-[Tauri](https://tauri.app), e o WebView2, que já vem no Windows 11.
+- Para compilar o app: [Rust](https://www.rust-lang.org/tools/install) (toolchain MSVC) e o
+  Microsoft C++ Build Tools (carga "Desktop development with C++"), exigidos pelo
+  [Tauri](https://tauri.app).
+- WebView2, que já vem no Windows 11.
 
 ```powershell
 git clone https://github.com/loyal-io/specula.git
 cd specula
 pnpm install
+pnpm desktop:build   # compila o app em dist/
 ```
 
 ### Comando `specula`
@@ -136,11 +136,8 @@ specula C:\caminho\da\pasta    # outra pasta
 specula --version              # a versão
 ```
 
-**Hoje** o comando liga só o servidor, que fica no terminal e escreve o endereço local
-(`http://127.0.0.1:4317`); a tela ainda é provisória. `Ctrl+C` desliga.
-
-**Na `0.1.0`** o comando vai abrir a janela do app e devolver o terminal na hora. Aberto pelo
-ícone, o Specula vai perguntar qual pasta mostrar. Fechar a janela encerra tudo.
+O comando abre a janela do app e devolve o terminal na hora. Aberto pelo ícone, o Specula pergunta
+qual pasta mostrar. Fechar a janela encerra tudo.
 
 ## Segurança
 
@@ -173,7 +170,8 @@ janela:
 | `pnpm test`               | testes ([Vitest](https://vitest.dev))          |
 | `pnpm format`             | Prettier                                       |
 | `pnpm test:e2e`           | testes de ponta a ponta no navegador (Edge)    |
-| `pnpm build`              | gera a produção em `dist/`                     |
+| `pnpm build`              | gera a tela e o server de produção em `dist/`  |
+| `pnpm desktop:build`      | `pnpm build` + compila o app em `dist/`        |
 | `pnpm start <pasta>`      | liga só o servidor, para desenvolvimento       |
 | `pnpm dev:server <pasta>` | liga o server e reinicia ao mudar o código     |
 | `pnpm dev:client`         | liga só a tela (Vite), sem proxy para o server |

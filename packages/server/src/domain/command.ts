@@ -32,6 +32,8 @@ export const MESSAGES = {
     `Nenhuma porta livre entre ${String(first)} e ${String(last)}.`,
   serverFailed: (reason: string) => `Não foi possível iniciar o servidor: ${reason}`,
   versionFailed: 'Não foi possível identificar a versão do Specula.',
+  appNotCompiled: 'O app ainda não foi compilado. Execute: pnpm desktop:build',
+  appFailed: 'Não foi possível abrir o Specula.',
 } as const
 
 /**
@@ -66,6 +68,16 @@ export function parseCommand(args: readonly string[], portVariable: string | und
     return { kind: 'error', message: MESSAGES.invalidPort(portVariable) }
   }
   return { kind: 'serve', folder, port, fixedPort: true, app }
+}
+
+export type Launch =
+  Extract<Command, { kind: 'version' | 'error' }> | { kind: 'open'; folder: string }
+
+/** O comando `specula`: a mesma leitura do server, sem as opções internas dele. */
+export function parseLaunch(args: readonly string[]): Launch {
+  if (args.includes('--app')) return { kind: 'error', message: MESSAGES.unknownOption('--app') }
+  const command = parseCommand(args, undefined)
+  return command.kind === 'serve' ? { kind: 'open', folder: command.folder } : command
 }
 
 /** Prefixo da linha que o app procura no stdout. */

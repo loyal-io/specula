@@ -1,37 +1,32 @@
-// Liga o Specula: `specula C:\caminho\da\pasta` (ou `pnpm start ...` na raiz do projeto).
+// Liga o server: o app faz isso com `--app`; em desenvolvimento, `pnpm start <pasta>`.
 // Roda o TypeScript direto no Node 24 (type stripping), sem build.
-// Contrato público do comando: docs/specs/001-leitor.md, "Comando `specula`".
-import { existsSync, statSync } from 'node:fs'
+// Uso interno (docs/specs/001-leitor.md). O comando `specula` é o `cli.ts`.
 import { homedir } from 'node:os'
 import { createServer } from 'node:http'
 import path from 'node:path'
 import process from 'node:process'
-import { createBuiltVersionSource } from '#data/built-version-source.ts'
 import { createDiskChangeSource } from '#data/disk-change-source.ts'
 import { createDiskFileSource } from '#data/disk-file-source.ts'
 import { createFileStateStore } from '#data/file-state-store.ts'
-import { createGitVersionSource } from '#data/git-version-source.ts'
 import { MAX_PORT_ATTEMPTS, MESSAGES, formatReadyLine, parseCommand } from '#domain/command.ts'
-import { describeVersion } from '#domain/version.ts'
 import { createApp } from '#http/app.ts'
 import { createBuiltUi } from '#http/built-ui.ts'
 import { createDevUi } from '#http/dev-ui.ts'
 import { createListener } from '#http/listener.ts'
 import { createServerStop } from '#http/server-stop.ts'
+import {
+  BUILT_CLIENT,
+  fail,
+  isBuilt,
+  readVersion,
+  resolveFolder,
+  SPECULA_ROOT,
+  versions,
+} from './environment.ts'
 
 const HOSTNAME = '127.0.0.1'
 
-/** A pasta do código do Specula (a raiz do monorepo), de onde sai a versão. */
-const SPECULA_ROOT = path.resolve(import.meta.dirname, '..', '..', '..')
 const CLIENT_ROOT = path.join(SPECULA_ROOT, 'packages', 'client')
-
-/**
- * Em produção, a tela pronta e a versão ficam ao lado do server empacotado (`dist/`).
- * No código-fonte, essa pasta não existe: a tela vem do Vite e a versão, do git.
- */
-const BUILT_CLIENT = path.join(import.meta.dirname, 'client')
-const BUILT_VERSION = path.join(import.meta.dirname, 'version.json')
-const isBuilt = existsSync(BUILT_CLIENT)
 
 /** O que o Specula lembra: `%APPDATA%\Specula\state.json` (fora da pasta mostrada). */
 const STATE_FILE = path.join(
@@ -40,26 +35,10 @@ const STATE_FILE = path.join(
   'state.json',
 )
 
-function fail(message: string): never {
-  console.error(`\n  ✖ ${message}\n`)
-  process.exit(1)
-}
-
-function resolveFolder(folder: string): string {
-  const root = path.resolve(folder)
-  const info = statSync(root, { throwIfNoEntry: false })
-  if (!info) fail(MESSAGES.folderMissing(root))
-  if (!info.isDirectory()) fail(MESSAGES.notAFolder(root))
-  return root
-}
-
 const command = parseCommand(process.argv.slice(2), process.env['SPECULA_PORT'])
 if (command.kind === 'error') fail(command.message)
 
-const versions = isBuilt
-  ? createBuiltVersionSource(BUILT_VERSION)
-  : createGitVersionSource(SPECULA_ROOT)
-const version = await versions.read().then(describeVersion, () => fail(MESSAGES.versionFailed))
+const version = await readVersion()
 
 if (command.kind === 'version') {
   console.log(version.label)
