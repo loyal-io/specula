@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { errorMessageFor, FONT_SIZE, type ThemeChoice } from '@specula/shared'
+import { AppError, errorMessageFor, FONT_SIZE, type ThemeChoice } from '@specula/shared'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, assert, beforeEach, describe, expect, test, vi } from 'vitest'
 import { createMemoryLiveFeed } from '#data/memory-live-feed.ts'
@@ -14,6 +14,8 @@ import App from './components/App.vue'
 const README = '# Exemplo\n\nVeja o [guia](docs/guia.md#instalar).\n'
 const GUIDE = '# Guia\n\n## Instalar\n\nPasso a passo.\n'
 const CODE = "export const nome = 'Ana'\n"
+
+type MemoryApi = ReturnType<typeof createMemorySpeculaApi>
 
 interface Options {
   lastFile?: string | null
@@ -97,8 +99,23 @@ afterEach(() => {
   Reflect.deleteProperty(Range.prototype, 'getBoundingClientRect')
 })
 
-async function openApp(options: Options = {}, attached = false) {
-  const api = createMemorySpeculaApi(makeSeed(options))
+/** Uma leitura que falha (conexão caída) até `restore`. */
+function failing<T>(read: () => Promise<T>) {
+  let down = true
+  return {
+    read: () => (down ? Promise.reject(new AppError('connection_lost')) : read()),
+    restore: () => {
+      down = false
+    },
+  }
+}
+
+async function openApp(
+  options: Options = {},
+  attached = false,
+  change: (api: MemoryApi) => MemoryApi = (api) => api,
+) {
+  const api = change(createMemorySpeculaApi(makeSeed(options)))
   const { feed, server } = createMemoryLiveFeed()
   // Preso ao documento só quando o teste precisa que a tecla suba até a janela.
   const wrapper = mount(App, {
@@ -198,13 +215,59 @@ describe('App: árvore e conteúdo', () => {
     expect((await api.readState()).folder.expanded).toEqual(['src'])
   })
 
+  test('pasta que não abre: aviso com "Tentar de novo", que carrega tudo', async () => {
+    // Pegaria: árvore em branco com "Escolha um arquivo na árvore" quando a leitura falhou.
+    let restore = () => {}
+    const { wrapper } = await openApp({}, true, (api) => {
+      const tree = failing(() => api.tree())
+      restore = tree.restore
+      return { ...api, tree: tree.read }
+    })
+    expect(content(wrapper).find('[role="alert"]').text()).toContain(
+      'Não foi possível ler a pasta.',
+    )
+
+    const retry = content(wrapper).find('button')
+    retry.element.focus()
+    await retry.trigger('click')
+    await flushPromises()
+    expect(content(wrapper).find('[role="alert"]').exists()).toBe(true)
+    expect(document.activeElement).toBe(content(wrapper).find('button').element)
+
+    restore()
+    await content(wrapper).find('button').trigger('click')
+    await flushPromises()
+    expect(treeItem(wrapper, 'README.md').exists()).toBe(true)
+    expect(content(wrapper).text()).toContain('Exemplo')
+    expect(document.activeElement).toBe(content(wrapper).element)
+  })
+
+  test('arquivo que falhou pela conexão abre com "Tentar de novo"', async () => {
+    let restore = () => {}
+    const { wrapper } = await openApp({ lastFile: 'src/app.ts' }, true, (api) => {
+      const file = failing(() => api.content('src/app.ts'))
+      restore = file.restore
+      return { ...api, content: file.read }
+    })
+    expect(content(wrapper).find('[role="alert"]').text()).toContain(
+      'Não foi possível abrir este arquivo.',
+    )
+    restore()
+    await content(wrapper).find('button').trigger('click')
+    await flushPromises()
+    expect(content(wrapper).find('[role="alert"]').exists()).toBe(false)
+    expect(content(wrapper).text()).toContain('export const nome')
+  })
+
   test('arquivo que não pode ser lido mostra o erro como alerta, no lugar do conteúdo', async () => {
     // Pegaria: falha de leitura silenciosa, ou conteúdo antigo ficando na tela como se fosse o novo.
     const { wrapper } = await openApp()
     await treeItem(wrapper, 'sumiu.ts').trigger('click')
     await flushPromises()
     const alert = content(wrapper).find('[role="alert"]')
-    expect(alert.text()).toBe(errorMessageFor('not_found'))
+    expect(alert.text()).toContain(errorMessageFor('not_found'))
+    // O arquivo não existe mais: tentar de novo não ajuda.
+    expect(content(wrapper).find('button').exists()).toBe(false)
     expect(content(wrapper).find('h1').exists()).toBe(false)
   })
 })

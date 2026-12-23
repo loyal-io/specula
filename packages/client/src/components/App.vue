@@ -12,7 +12,7 @@ import { useReaderSearch } from '#composables/use-reader-search.ts'
 import { useSearchShortcuts } from '#composables/use-search-shortcuts.ts'
 import { useTheme } from '#composables/use-theme.ts'
 import { useViewState } from '#composables/use-view-state.ts'
-import { readerView } from '#domain/reader.ts'
+import { canRetry, readerView } from '#domain/reader.ts'
 import { initialFile } from '#domain/view.ts'
 import CodeView from './CodeView.vue'
 import FileBar from './FileBar.vue'
@@ -39,6 +39,7 @@ const { mode: markdownMode, select: selectMarkdownMode } = useMarkdownMode(store
 const {
   tree,
   loading: treeLoading,
+  error: treeError,
   expanded: openFolders,
   load: loadTree,
   setExpanded,
@@ -73,7 +74,9 @@ const expandedFolders = computed(() => [...openFolders.value])
 // piscar "Escolha um arquivo na árvore" antes de o README abrir).
 const ready = ref(false)
 
-onMounted(async () => {
+/** Carrega tudo do começo; também é o "Tentar de novo" de quando a pasta não abriu. */
+async function start(): Promise<void> {
+  ready.value = false
   // O estado vem primeiro: ele diz qual foi o último arquivo e quais pastas estavam abertas.
   await store.load()
   await Promise.all([loadTree(), loadVersion()])
@@ -85,7 +88,28 @@ onMounted(async () => {
     }
   }
   ready.value = true
-})
+}
+onMounted(start)
+
+/** O botão some quando a leitura termina: o foco vai para o botão novo (falhou) ou o conteúdo. */
+async function keepFocus(): Promise<void> {
+  await nextTick()
+  if (document.activeElement !== document.body) return
+  const root = scroller.value
+  const target = root?.querySelector<HTMLElement>('[data-retry]') ?? root
+  target?.focus()
+}
+
+async function retryFolder(): Promise<void> {
+  await start()
+  await keepFocus()
+}
+
+async function retryFile(): Promise<void> {
+  if (path.value === null) return
+  await open(path.value)
+  await keepFocus()
+}
 
 function onSelectFile(target: string): void {
   void open(target)
@@ -216,13 +240,27 @@ function onOpenLink(target: string, anchor: string): void {
           class="min-h-0 flex-1 overflow-auto bg-canvas focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
         >
           <template v-if="ready">
+            <!-- Só sem árvore: se uma atualização falha, a árvore de antes continua na tela. -->
+            <FileNotice
+              v-if="tree === null && treeError !== null"
+              kind="tree-error"
+              :code="treeError.code"
+              retry
+              @retry="retryFolder"
+            />
             <!-- Apagado vale mais que o resto; se o arquivo voltar, a releitura desliga o aviso. -->
-            <FileNotice v-if="gone" kind="gone" />
+            <FileNotice v-else-if="gone" kind="gone" />
             <FileNotice
               v-else-if="view.kind === 'none' || view.kind === 'empty'"
               :kind="view.kind"
             />
-            <FileNotice v-else-if="view.kind === 'notice'" :kind="view.reason" :code="view.code" />
+            <FileNotice
+              v-else-if="view.kind === 'notice'"
+              :kind="view.reason"
+              :code="view.code"
+              :retry="canRetry(view.code)"
+              @retry="retryFile"
+            />
             <template v-else>
               <!-- No modo Código, o renderizado fica montado e escondido, convertendo aos poucos. -->
               <MarkdownView

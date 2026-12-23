@@ -1,6 +1,6 @@
 import type { ErrorCode, FileContent } from '@specula/shared'
 import { describe, expect, test } from 'vitest'
-import { readerView } from './reader.ts'
+import { canRetry, readerView } from './reader.ts'
 
 function content(path: string, text: string): FileContent {
   return { path, text, size: text.length }
@@ -70,6 +70,24 @@ describe('readerView: erro vale mais que o arquivo', () => {
       reason: 'error',
       code,
     })
+  })
+})
+
+describe('canRetry', () => {
+  test.each<ErrorCode>(['connection_lost', 'unknown'])('%s: vale tentar de novo', (code) => {
+    expect(canRetry(code)).toBe(true)
+  })
+
+  test.each<ErrorCode>([
+    'not_found',
+    'not_a_file',
+    'path_outside_root',
+    'file_too_large',
+    'binary_file',
+    'unsupported_image_type',
+  ])('%s: ler de novo daria o mesmo', (code) => {
+    // Pegaria: botão "Tentar de novo" que nunca resolve.
+    expect(canRetry(code)).toBe(false)
   })
 })
 

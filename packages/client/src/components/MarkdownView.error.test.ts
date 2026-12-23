@@ -45,7 +45,7 @@ describe('MarkdownView: falha ao converter', () => {
     render.mockImplementation(failWithForeignError)
     const wrapper = view()
 
-    expect(wrapper.find('[role="alert"]').text()).toBe(UNKNOWN_MESSAGE)
+    expect(wrapper.find('[role="alert"]').text()).toContain(UNKNOWN_MESSAGE)
     expect(wrapper.find('[data-markdown-view]').exists()).toBe(false)
   })
 
@@ -54,7 +54,7 @@ describe('MarkdownView: falha ao converter', () => {
     render.mockImplementation(() => {
       throw new AppError('unknown')
     })
-    expect(view().find('[role="alert"]').text()).toBe(UNKNOWN_MESSAGE)
+    expect(view().find('[role="alert"]').text()).toContain(UNKNOWN_MESSAGE)
   })
 
   test('o aviso não mostra o texto do documento nem a mensagem técnica do erro', () => {

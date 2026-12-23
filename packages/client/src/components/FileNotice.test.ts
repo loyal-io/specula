@@ -13,6 +13,10 @@ function notice(kind: Kind, code?: ErrorCode) {
   return wrapper.find('p')
 }
 
+function lines(paragraph: ReturnType<typeof notice>): string[] {
+  return paragraph.findAll('span').map((span) => span.text())
+}
+
 const TOO_LARGE =
   'Arquivo grande demais para abrir (mais de 1 MB). O Specula não abre arquivos desse tamanho.'
 
@@ -50,13 +54,34 @@ describe('FileNotice', () => {
     // Pegaria: falha de leitura sem ser anunciada, ou mensagem que não vem do código do erro.
     const paragraph = notice('error', 'not_found')
     expect(paragraph.attributes('role')).toBe('alert')
-    expect(paragraph.text()).toBe(errorMessageFor('not_found'))
+    expect(lines(paragraph)).toEqual([
+      'Não foi possível abrir este arquivo.',
+      errorMessageFor('not_found'),
+    ])
+  })
+
+  test('erro ao ler a pasta: alerta com o texto da pasta e o motivo', () => {
+    const wrapper = mount(FileNotice, { props: { kind: 'tree-error', code: 'connection_lost' } })
+    expect(wrapper.find('p').attributes('role')).toBe('alert')
+    expect(lines(wrapper.find('p'))).toEqual([
+      'Não foi possível ler a pasta.',
+      errorMessageFor('connection_lost'),
+    ])
+  })
+
+  test('"Tentar de novo" só aparece quando pedido, e o clique avisa', async () => {
+    const wrapper = mount(FileNotice, { props: { kind: 'error', code: 'unknown' } })
+    expect(wrapper.find('button').exists()).toBe(false)
+    await wrapper.setProps({ retry: true })
+    await wrapper.find('button').trigger('click')
+    expect(wrapper.find('button').text()).toBe('Tentar de novo')
+    expect(wrapper.emitted('retry')).toHaveLength(1)
   })
 
   test('cada código de erro mostra a sua mensagem', () => {
     // Pegaria: todo erro com o mesmo texto genérico.
     const codes: ErrorCode[] = ['not_found', 'path_outside_root', 'connection_lost', 'git_failed']
-    const texts = codes.map((code) => notice('error', code).text())
+    const texts = codes.map((code) => lines(notice('error', code))[1])
     expect(texts).toEqual(codes.map((code) => errorMessageFor(code)))
     expect(new Set(texts).size).toBe(codes.length)
   })
@@ -64,7 +89,7 @@ describe('FileNotice', () => {
   test('erro sem código cai na mensagem genérica, sem escrever "undefined"', () => {
     // Pegaria: aviso vazio ou com "undefined" quando o código não chegou.
     const paragraph = notice('error')
-    expect(paragraph.text()).toBe(errorMessageFor('unknown'))
+    expect(lines(paragraph)[1]).toBe(errorMessageFor('unknown'))
     expect(paragraph.text()).not.toContain('undefined')
   })
 

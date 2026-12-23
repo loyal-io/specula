@@ -27,6 +27,14 @@ function noticeReason(code: ErrorCode): NoticeReason {
   return 'error'
 }
 
+/** Erros em que ler de novo dá sempre o mesmo resultado: o caminho não existe ou não é um arquivo. */
+const FINAL_ERRORS: readonly ErrorCode[] = ['not_found', 'not_a_file', 'path_outside_root']
+
+/** Vale oferecer "Tentar de novo" para este erro? (Grande e binário têm aviso próprio, sem botão.) */
+export function canRetry(code: ErrorCode): boolean {
+  return noticeReason(code) === 'error' && !FINAL_ERRORS.includes(code)
+}
+
 /** Escolhe o que mostrar: aviso, nada, vazio, `.md` renderizado ou código. */
 export function readerView({ file, error, mode }: ReaderInput): ReaderView {
   if (error !== null) return { kind: 'notice', reason: noticeReason(error), code: error }

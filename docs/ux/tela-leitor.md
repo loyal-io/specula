@@ -53,7 +53,8 @@ Público: devs que usam IA, em máquina limitada. Tela leve, sem enfeite, sem an
 | `.md` vazio                                    | "Este arquivo está vazio."                                                                                                                                         |
 | Arquivo apagado enquanto aberto                | "Este arquivo foi apagado." + "Ele não está mais na pasta. Escolha outro arquivo na árvore." (sem botão); árvore se atualiza; se o arquivo voltar, reabre sozinho. |
 | Ao vivo / conexão                              | Rodapé, antes da pasta: um dos 4 estados da seção 9. Conteúdo anterior fica visível.                                                                               |
-| Erro ao ler arquivo                            | Bloco de erro no conteúdo (ver seção 6).                                                                                                                           |
+| Erro ao ler arquivo                            | No conteúdo: "Não foi possível abrir este arquivo." + o motivo (seção 6) e o botão "Tentar de novo", só quando ler de novo pode resolver.                          |
+| Erro ao ler a pasta                            | No conteúdo: "Não foi possível ler a pasta." + o motivo e "Tentar de novo". Se a árvore já estava na tela e só a atualização falhou, ela continua, sem aviso.      |
 
 ## 4. Teclado e acessibilidade
 
@@ -91,7 +92,7 @@ Os códigos e o texto final ficam no `app-error.ts`; aqui só a redação propos
 | Sem permissão de leitura     | "Não foi possível ler este arquivo. Verifique as permissões no Windows."                      |
 | Arquivo não existe mais      | "Este arquivo não existe mais. Escolha outro na árvore."                                      |
 | Imagem de tipo não suportado | "Tipo de imagem não suportado. Use png, jpg, gif ou webp."                                    |
-| Server indisponível          | "Conexão com o Specula perdida. Feche e abra a janela de novo."                               |
+| Server indisponível          | "A conexão com o Specula caiu."                                                               |
 | Link fora da pasta           | "Link para fora da pasta aberta. O Specula não o abre."                                       |
 
 ## 7. Decisões para o software-architect / mantenedor
