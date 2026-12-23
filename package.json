@@ -17,6 +17,7 @@
     "dev:server": "node --watch packages/server/src/main.ts",
     "dev:client": "pnpm --filter @specula/client exec vite",
     "desktop:build": "pnpm --filter @specula/desktop build",
+    "desktop:dev": "pnpm --filter @specula/desktop dev",
     "format": "prettier --write ."
   },
   "engines": {

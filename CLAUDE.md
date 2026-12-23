@@ -10,17 +10,18 @@ Monorepo pnpm: `packages/server` (Hono, Node 24), `packages/client` (Vue + Shiki
 
 ## Comandos
 
-| Comando                   | O que faz                                      |
-| ------------------------- | ---------------------------------------------- |
-| `pnpm lint`               | ESLint, inclusive as regras de pacote e camada |
-| `pnpm type-check`         | `tsc`/`vue-tsc` em cada pacote                 |
-| `pnpm test`               | Vitest, um projeto por pacote                  |
-| `pnpm format`             | Prettier em tudo                               |
-| `pnpm test:e2e`           | E2E no Edge (`packages/e2e`), fora do `test`   |
-| `pnpm test:e2e:evidence`  | E2E com imagens, ARIA, trace e vídeo           |
-| `pnpm start <pasta>`      | liga só o server (desenvolvimento e testes)    |
-| `pnpm dev:server <pasta>` | liga o server e reinicia ao mudar o código     |
-| `pnpm dev:client`         | liga só a tela (Vite), sem proxy para o server |
+| Comando                    | O que faz                                                  |
+| -------------------------- | ---------------------------------------------------------- |
+| `pnpm lint`                | ESLint, inclusive as regras de pacote e camada             |
+| `pnpm type-check`          | `tsc`/`vue-tsc` em cada pacote                             |
+| `pnpm test`                | Vitest, um projeto por pacote                              |
+| `pnpm format`              | Prettier em tudo                                           |
+| `pnpm test:e2e`            | E2E no Edge (`packages/e2e`), fora do `test`               |
+| `pnpm test:e2e:evidence`   | E2E com imagens, ARIA, trace e vídeo                       |
+| `pnpm start <pasta>`       | liga só o server (desenvolvimento e testes)                |
+| `pnpm dev:server <pasta>`  | liga o server e reinicia ao mudar o código                 |
+| `pnpm dev:client`          | liga só a tela (Vite), sem proxy para o server             |
+| `pnpm desktop:dev <pasta>` | abre o app (Tauri em modo dev); use `-- --` antes da pasta |
 
 ## Regras de ouro
 
