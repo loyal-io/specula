@@ -150,6 +150,17 @@ describe('FileTree', () => {
     expect(itemNamed(wrapper, 'app.ts').attributes('data-selected')).toBeUndefined()
   })
 
+  test('só o arquivo aberto fica marcado, mesmo clicando nele de novo ou numa pasta', async () => {
+    // Pegaria: a marca sumindo ao clicar no arquivo já aberto, ou passando para a pasta clicada.
+    const { wrapper } = view({ selected: 'README.md' })
+    for (const name of ['README.md', 'src']) {
+      await itemNamed(wrapper, name).trigger('click')
+      await flushPromises()
+      expect(itemNamed(wrapper, 'README.md').attributes('data-selected')).toBeDefined()
+      expect(itemNamed(wrapper, 'src').attributes('data-selected')).toBeUndefined()
+    }
+  })
+
   test('arquivo aberto que não está na árvore não marca nada nem derruba', () => {
     // Pegaria: erro ao abrir por link um arquivo que já sumiu da árvore.
     const { wrapper } = view({ selected: 'sumiu/x.ts' })

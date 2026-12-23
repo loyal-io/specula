@@ -71,7 +71,12 @@ function getChildren(node: TreeNode): TreeNode[] | undefined {
   return node.kind === 'directory' ? node.children : undefined
 }
 
-function onSelect(node: TreeNode): void {
+/**
+ * Sem o `preventDefault`, o Reka guarda a própria seleção: clicar no arquivo aberto o desmarcaria e
+ * clicar numa pasta levaria a marca para ela. Quem diz o que está marcado é só a prop `selected`.
+ */
+function onSelect(event: Event, node: TreeNode): void {
+  event.preventDefault()
   if (node.kind === 'file') emit('select', node.path)
 }
 
@@ -123,7 +128,7 @@ function indent(level: number): string {
           v-bind="item.bind"
           class="flex w-full cursor-pointer items-center gap-1.5 py-1 pr-2 text-sm text-fg select-none hover:bg-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent data-[selected]:bg-selected data-[selected]:shadow-[inset_3px_0_0_var(--sp-accent)] data-[selected]:hover:bg-selected"
           :style="{ paddingLeft: indent(item.level) }"
-          @select="onSelect(item.value)"
+          @select="onSelect($event, item.value)"
         >
           <template v-for="icon in [iconFor(item.value, isExpanded)]" :key="icon">
             <template v-if="isLogo(icon)">
