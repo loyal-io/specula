@@ -85,7 +85,7 @@ describe('busca no Markdown renderizado, com realce', () => {
         content: () => content,
         scroller: () => scroller,
         units: markdownUnitMap,
-        uniformHeight: false,
+        uniformHeight: () => false,
         port: {
           set: (name, ranges) => {
             sets.set(name, [...ranges])

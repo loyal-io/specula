@@ -8,6 +8,7 @@ import { useLiveUpdates } from '#composables/use-live-updates.ts'
 import { useImageUrl } from '#composables/use-image-url.ts'
 import { useMarkdownMode } from '#composables/use-markdown-mode.ts'
 import { useOpenFile } from '#composables/use-open-file.ts'
+import { useReaderSearch } from '#composables/use-reader-search.ts'
 import { useSearchShortcuts } from '#composables/use-search-shortcuts.ts'
 import { useTheme } from '#composables/use-theme.ts'
 import { useViewState } from '#composables/use-view-state.ts'
@@ -18,6 +19,7 @@ import FileBar from './FileBar.vue'
 import FileNotice from './FileNotice.vue'
 import FileTree from './FileTree.vue'
 import MarkdownView from './MarkdownView.vue'
+import SearchBar from './SearchBar.vue'
 import StatusBar from './StatusBar.vue'
 
 // Só monta e liga (spec 001, "Estrutura da tela"): as regras moram nos composables e em `domain`.
@@ -54,21 +56,6 @@ const { status: liveStatus } = useLiveUpdates(props.feed, {
 const situation = computed(() => liveSituation(liveStatus.value, import.meta.env.DEV))
 
 const imageUrl = useImageUrl()
-
-// Teclas da busca (spec 003, 6.4b): valem em qualquer foco e bloqueiam a busca nativa. Ainda sem
-// barra: cada tecla só grava a última ação em `data-search-last`, que a prova no app lê. Some no 6.5.
-const searchLast = ref<string | null>(null)
-useSearchShortcuts({
-  open: () => {
-    searchLast.value = 'open'
-  },
-  next: () => {
-    searchLast.value = 'next'
-  },
-  previous: () => {
-    searchLast.value = 'previous'
-  },
-})
 
 const view = computed(() =>
   readerView({ file: file.value, error: error.value, mode: markdownMode.value }),
@@ -124,6 +111,28 @@ watch(
   { flush: 'post' },
 )
 
+// Busca no arquivo (spec 003): a barra, o realce e as teclas, que valem em qualquer foco e
+// bloqueiam a busca nativa. Vem depois da rolagem ao topo: na troca de arquivo, a atual é escolhida
+// a partir do topo já rolado.
+const searchBar = useTemplateRef<InstanceType<typeof SearchBar>>('searchBar')
+const readerSearch = useReaderSearch({
+  view: () => view.value,
+  gone: () => gone.value,
+  ready: () => ready.value,
+  scroller: () => scroller.value,
+  focusBar: () => {
+    void nextTick(() => {
+      searchBar.value?.focus()
+    })
+  },
+})
+const { search } = readerSearch
+useSearchShortcuts({
+  open: readerSearch.open,
+  next: readerSearch.next,
+  previous: readerSearch.previous,
+})
+
 /** Rola até o título com esse id (já com o prefixo `md-`); devolve se achou. */
 function scrollToAnchor(id: string): boolean {
   for (const element of scroller.value?.querySelectorAll('[data-markdown-view] [id]') ?? []) {
@@ -160,7 +169,7 @@ function onOpenLink(target: string, anchor: string): void {
 </script>
 
 <template>
-  <div class="flex h-screen flex-col bg-canvas text-fg" :data-search-last="searchLast ?? undefined">
+  <div class="flex h-screen flex-col bg-canvas text-fg">
     <div class="flex min-h-0 flex-1">
       <aside class="w-65 shrink-0 overflow-hidden border-r border-border">
         <FileTree
@@ -181,6 +190,20 @@ function onOpenLink(target: string, anchor: string): void {
           :slow="slow"
           @select-mode="selectMarkdownMode"
           @cycle-theme="cycleTheme"
+        />
+        <SearchBar
+          v-if="search.open.value"
+          ref="searchBar"
+          :query="search.query.value"
+          :status="search.status.value"
+          :index="search.index.value"
+          :total="search.total.value"
+          :capped="search.capped.value"
+          :notice="search.notice.value"
+          @update:query="search.setQuery"
+          @next="readerSearch.next"
+          @previous="readerSearch.previous"
+          @close="readerSearch.close"
         />
         <main
           ref="scroller"

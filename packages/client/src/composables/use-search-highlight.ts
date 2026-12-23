@@ -106,7 +106,7 @@ export interface SearchHighlightOptions {
    * Todas as unidades têm a mesma altura (linhas do código)? Então dá para rolar até uma que ainda
    * não foi montada. Padrão: sim.
    */
-  uniformHeight?: boolean
+  uniformHeight?: () => boolean
   port?: HighlightPort
   /** O "próximo quadro", injetável para testar. */
   schedule?: FrameScheduler
@@ -190,7 +190,7 @@ export function useSearchHighlight(options: SearchHighlightOptions): void {
       return
     }
     // Não montada: usa uma linha montada como régua (todas têm a mesma altura).
-    if (options.uniformHeight === false) return
+    if (options.uniformHeight?.() === false) return
     const [reference] = units
     if (reference === undefined) return
     const [referenceUnit, { element }] = reference

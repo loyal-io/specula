@@ -86,12 +86,15 @@ beforeEach(() => {
   }))
   scrollIntoView.mockClear()
   Element.prototype.scrollIntoView = scrollIntoView
+  // E não mede `Range` (a busca rola até a ocorrência): sem layout, ela fica sempre à vista.
+  Range.prototype.getBoundingClientRect = () => new DOMRect(0, 0, 10, 10)
 })
 
 afterEach(() => {
   // Desmonta para soltar o ouvinte de teclas da janela (um teste não pode ouvir o do outro).
   for (const wrapper of mounted.splice(0)) wrapper.unmount()
   vi.unstubAllGlobals()
+  Reflect.deleteProperty(Range.prototype, 'getBoundingClientRect')
 })
 
 async function openApp(options: Options = {}, attached = false) {
@@ -315,7 +318,7 @@ describe('App: ao vivo', () => {
   })
 })
 
-describe('App: teclas da busca (spec 003, 6.4b)', () => {
+describe('App: busca no arquivo (spec 003, 6.4 a 6.7)', () => {
   /** Aperta a tecla a partir de um elemento (o foco), subindo até a janela como no navegador. */
   function pressFrom(target: Element, init: KeyboardEventInit) {
     const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init })
@@ -323,39 +326,122 @@ describe('App: teclas da busca (spec 003, 6.4b)', () => {
     return event
   }
 
-  const KEYS: [string, KeyboardEventInit, string][] = [
-    ['Ctrl+F', { key: 'f', ctrlKey: true }, 'open'],
-    ['F3', { key: 'F3' }, 'next'],
-    ['Shift+F3', { key: 'F3', shiftKey: true }, 'previous'],
-    ['Ctrl+G', { key: 'g', ctrlKey: true }, 'next'],
-    ['Ctrl+Shift+G', { key: 'G', ctrlKey: true, shiftKey: true }, 'previous'],
+  const BAR = '[role="search"]'
+  const COUNTER = '[role="search"] [aria-live="polite"]'
+
+  const KEYS: [string, KeyboardEventInit][] = [
+    ['Ctrl+F', { key: 'f', ctrlKey: true }],
+    ['F3', { key: 'F3' }],
+    ['Shift+F3', { key: 'F3', shiftKey: true }],
+    ['Ctrl+G', { key: 'g', ctrlKey: true }],
+    ['Ctrl+Shift+G', { key: 'G', ctrlKey: true, shiftKey: true }],
   ]
 
-  test.each(KEYS)(
-    '%s bloqueia a busca nativa com o foco na árvore',
-    async (_name, init, action) => {
-      // Pegaria: atalho que só funciona com o foco no conteúdo (a busca nativa abriria no resto).
-      const { wrapper } = await openApp({}, true)
-      const event = pressFrom(treeItem(wrapper, 'README.md').element, init)
-      expect(event.defaultPrevented).toBe(true)
-      await wrapper.vm.$nextTick()
-      expect(wrapper.attributes('data-search-last')).toBe(action)
-    },
-  )
-
-  test('vale também com o foco no conteúdo e sem arquivo aberto', async () => {
-    // Pegaria: atalho que depende de haver arquivo aberto.
-    const { wrapper } = await openApp({ withReadme: false }, true)
-    const event = pressFrom(content(wrapper).element, { key: 'f', ctrlKey: true })
+  test.each(KEYS)('%s bloqueia a busca nativa com o foco na árvore', async (_name, init) => {
+    // Pegaria: atalho que só funciona com o foco no conteúdo (a busca nativa abriria no resto).
+    const { wrapper } = await openApp({}, true)
+    const event = pressFrom(treeItem(wrapper, 'README.md').element, init)
     expect(event.defaultPrevented).toBe(true)
-    await wrapper.vm.$nextTick()
-    expect(wrapper.attributes('data-search-last')).toBe('open')
   })
 
-  test('outras teclas passam sem marcar nada', async () => {
+  test('outras teclas passam e não abrem a barra', async () => {
     const { wrapper } = await openApp({}, true)
     const event = pressFrom(content(wrapper).element, { key: 'p', ctrlKey: true })
     expect(event.defaultPrevented).toBe(false)
-    expect(wrapper.attributes('data-search-last')).toBeUndefined()
+    expect(wrapper.find(BAR).exists()).toBe(false)
+  })
+
+  test('Ctrl+F abre a barra com o foco no campo, em qualquer foco', async () => {
+    // Pegaria: barra que abre sem o foco no campo, ou só com o foco no conteúdo.
+    const { wrapper } = await openApp({}, true)
+    pressFrom(treeItem(wrapper, 'README.md').element, { key: 'f', ctrlKey: true })
+    await vi.waitFor(() => {
+      expect(wrapper.find(BAR).exists()).toBe(true)
+      expect(document.activeElement).toBe(wrapper.find(`${BAR} input`).element)
+    })
+  })
+
+  test('sem arquivo aberto, Ctrl+F abre a barra com "Nada para buscar" e campo desabilitado', async () => {
+    // Pegaria: atalho que "não faz nada" sem arquivo (ou cai na busca nativa).
+    const { wrapper } = await openApp({ withReadme: false }, true)
+    pressFrom(content(wrapper).element, { key: 'f', ctrlKey: true })
+    await wrapper.vm.$nextTick()
+    expect(wrapper.find(COUNTER).text()).toBe('Nada para buscar')
+    expect(wrapper.find(`${BAR} input`).attributes('disabled')).toBeDefined()
+  })
+
+  test('digitar acha no código, mostra "n de total" e Enter anda', async () => {
+    const { wrapper } = await openApp({ lastFile: 'src/app.ts' }, true)
+    pressFrom(content(wrapper).element, { key: 'f', ctrlKey: true })
+    await wrapper.vm.$nextTick()
+    await wrapper.find(`${BAR} input`).setValue('n')
+    // "export const nome = 'Ana'": `n` em "const", "nome" e "Ana" (ignora maiúsculas).
+    await vi.waitFor(() => {
+      expect(wrapper.find(COUNTER).text()).toBe('1 de 3')
+    })
+    await wrapper.find(`${BAR} input`).trigger('keydown', { key: 'Enter' })
+    expect(wrapper.find(COUNTER).text()).toBe('2 de 3')
+  })
+
+  test('acha no Markdown renderizado, no texto sem marcação', async () => {
+    // Pegaria: busca no Markdown cru (acharia o endereço do link) ou sem esperar a conversão.
+    const { wrapper } = await openApp({}, true)
+    pressFrom(content(wrapper).element, { key: 'f', ctrlKey: true })
+    await wrapper.vm.$nextTick()
+    await wrapper.find(`${BAR} input`).setValue('guia')
+    await vi.waitFor(() => {
+      expect(wrapper.find(COUNTER).text()).toBe('1 de 1')
+    })
+    await wrapper.find(`${BAR} input`).setValue('docs/guia')
+    await vi.waitFor(() => {
+      expect(wrapper.find(COUNTER).text()).toBe('Nenhum resultado')
+    })
+  })
+
+  test('Esc fecha a barra e devolve o foco ao conteúdo', async () => {
+    const { wrapper } = await openApp({ lastFile: 'src/app.ts' }, true)
+    const main = content(wrapper).element
+    assert(main instanceof HTMLElement)
+    main.focus()
+    pressFrom(content(wrapper).element, { key: 'f', ctrlKey: true })
+    await vi.waitFor(() => {
+      expect(document.activeElement).toBe(wrapper.find(`${BAR} input`).element)
+    })
+    await wrapper.find(`${BAR} input`).trigger('keydown', { key: 'Escape' })
+    expect(wrapper.find(BAR).exists()).toBe(false)
+    expect(document.activeElement).toBe(content(wrapper).element)
+  })
+
+  test('troca de arquivo mantém a barra aberta e a consulta, e recalcula', async () => {
+    // Decisão do mantenedor (2026-12-22): varrer o mesmo termo em vários arquivos sem redigitar.
+    const { wrapper } = await openApp({ lastFile: 'src/app.ts', expanded: ['src'] }, true)
+    pressFrom(content(wrapper).element, { key: 'f', ctrlKey: true })
+    await wrapper.vm.$nextTick()
+    await wrapper.find(`${BAR} input`).setValue('nome')
+    await vi.waitFor(() => {
+      expect(wrapper.find(COUNTER).text()).toBe('1 de 1')
+    })
+    await treeItem(wrapper, 'README.md').trigger('click')
+    await vi.waitFor(() => {
+      expect(wrapper.find(COUNTER).text()).toBe('Nenhum resultado')
+    })
+    expect(wrapper.find(BAR).exists()).toBe(true)
+    expect(wrapper.find<HTMLInputElement>(`${BAR} input`).element.value).toBe('nome')
+  })
+
+  test('F3 com a barra fechada reabre com a última consulta', async () => {
+    const { wrapper } = await openApp({ lastFile: 'src/app.ts' }, true)
+    pressFrom(content(wrapper).element, { key: 'f', ctrlKey: true })
+    await wrapper.vm.$nextTick()
+    await wrapper.find(`${BAR} input`).setValue('nome')
+    await vi.waitFor(() => {
+      expect(wrapper.find(COUNTER).text()).toBe('1 de 1')
+    })
+    await wrapper.find(`${BAR} input`).trigger('keydown', { key: 'Escape' })
+    pressFrom(content(wrapper).element, { key: 'F3' })
+    await vi.waitFor(() => {
+      expect(wrapper.find(COUNTER).text()).toBe('1 de 1')
+    })
+    expect(wrapper.find<HTMLInputElement>(`${BAR} input`).element.value).toBe('nome')
   })
 })
