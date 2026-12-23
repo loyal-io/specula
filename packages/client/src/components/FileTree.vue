@@ -120,7 +120,7 @@ function indent(level: number): string {
           :key="item._id"
           v-slot="{ isExpanded }"
           v-bind="item.bind"
-          class="flex w-full cursor-pointer items-center gap-1.5 py-1 pr-2 text-sm text-fg select-none hover:bg-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent data-[selected]:bg-selected"
+          class="flex w-full cursor-pointer items-center gap-1.5 py-1 pr-2 text-sm text-fg select-none hover:bg-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent data-[selected]:bg-selected data-[selected]:shadow-[inset_3px_0_0_var(--sp-accent)] data-[selected]:hover:bg-selected"
           :style="{ paddingLeft: indent(item.level) }"
           @select="onSelect(item.value)"
         >

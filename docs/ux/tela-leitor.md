@@ -59,6 +59,7 @@ Público: devs que usam IA, em máquina limitada. Tela leve, sem enfeite, sem an
 ## 4. Teclado e acessibilidade
 
 - Árvore: `↑`/`↓` movem, `→` abre pasta, `←` fecha (ou sobe ao pai), `Enter` abre arquivo, `Home`/`End` primeiro/último. Padrão de árvore ARIA (`role=tree`, `aria-expanded`).
+- Arquivo aberto na árvore: fundo `--sp-selected` e faixa azul de 3 px à esquerda, também com o mouse em cima.
 - Foco visível em tudo (anel de 2 px com contraste), nos dois temas.
 - Ordem de tab: árvore → barra do arquivo → conteúdo → rodapé. O conteúdo é focável para rolar com teclado.
 - Atalhos: `Ctrl +` / `Ctrl −` / `Ctrl 0` (fonte, da spec). Nenhum outro atalho na `0.1.0` (`Ctrl+B` e `Ctrl+Shift+M` cortados em 2026-12-23).
