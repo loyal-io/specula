@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <!-- Ícone do Specula, desenho mestre (48 px ou mais). Conceito, paleta e exportação: docs/ux/icone-do-app.md -->
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2b1a63" />
+      <stop offset="1" stop-color="#0e0826" />
+    </linearGradient>
+    <linearGradient id="back" x1="0.2" y1="0" x2="0.7" y2="1">
+      <stop offset="0" stop-color="#c09bff" />
+      <stop offset="0.5" stop-color="#8b4dfa" />
+      <stop offset="1" stop-color="#5a1fd1" />
+    </linearGradient>
+    <linearGradient id="front" x1="0.8" y1="0" x2="0.4" y2="1">
+      <stop offset="0" stop-color="#62b0ff" />
+      <stop offset="0.42" stop-color="#4f7bff" />
+      <stop offset="1" stop-color="#5b2be0" />
+    </linearGradient>
+    <linearGradient id="lens" x1="0.25" y1="0" x2="0.75" y2="1">
+      <stop offset="0" stop-color="#ffffff" />
+      <stop offset="0.55" stop-color="#e6d9ff" />
+      <stop offset="1" stop-color="#b48cff" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#tile)" />
+  <rect x="2" y="2" width="508" height="508" rx="110" fill="none" stroke="#ffffff" stroke-opacity="0.08" stroke-width="4" />
+  <g transform="translate(256 256) scale(0.82) translate(-256 -256)">
+    <path id="layer-back" fill="url(#back)" d="M168.89 131.11A44 44 0 0 1 231.11 131.11L324.89 224.89A44 44 0 0 1 324.89 287.11L231.11 380.89A44 44 0 0 1 168.89 380.89L75.11 287.11A44 44 0 0 1 75.11 224.89Z" />
+    <path id="layer-front" fill="url(#front)" d="M280.89 131.11A44 44 0 0 1 343.11 131.11L436.89 224.89A44 44 0 0 1 436.89 287.11L343.11 380.89A44 44 0 0 1 280.89 380.89L187.11 287.11A44 44 0 0 1 187.11 224.89Z" />
+    <path id="layer-lens" fill="url(#lens)" stroke="#ffffff" stroke-opacity="0.55" stroke-width="3" d="M256 156L187.11 224.89A44 44 0 0 0 187.11 287.11L256 356L324.89 287.11A44 44 0 0 0 324.89 224.89Z" />
+  </g>
+</svg>

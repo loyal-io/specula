@@ -44,9 +44,8 @@ main {
   text-align: center;
 }
 .brand {
-  width: 3rem;
-  height: 3rem;
-  color: var(--accent);
+  width: 4rem;
+  height: 4rem;
 }
 .brand-name {
   margin: 0;

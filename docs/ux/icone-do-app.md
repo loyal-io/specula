@@ -53,6 +53,9 @@ A camada da frente termina em roxo, para as duas parecerem do mesmo material.
 | `icon.png`          | gerado do mestre, 512 × 512                                               |
 | `icon.ico`          | gerado: 16, 24 e 32 px do desenho pequeno; 48, 64, 128 e 256 px do mestre |
 
+As telas locais do app (Abrindo, Reconectando, erro e Encerrando) usam `src-tauri/ui/specula.svg`, uma
+cópia do mestre: o app só serve arquivos de `ui/`. Mudou o mestre, copiar de novo.
+
 Nunca editar o `icon.png` e o `icon.ico`: mudar o SVG e exportar de novo.
 
 ## 6. Exportar de novo
