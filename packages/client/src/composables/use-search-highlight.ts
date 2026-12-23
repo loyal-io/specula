@@ -39,25 +39,42 @@ export function browserHighlights(): HighlightPort {
   }
 }
 
+/** Uma unidade da busca no DOM: o elemento (para medir) e os nós de texto, em ordem. */
+export interface SearchUnit {
+  element: Element
+  nodes: readonly Text[]
+}
+
+/** Os nós de texto de um elemento, em ordem. */
+export function textNodesOf(element: Element): Text[] {
+  const walker = element.ownerDocument.createTreeWalker(element, NodeFilter.SHOW_TEXT)
+  const nodes: Text[] = []
+  for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+    if (node instanceof Text) nodes.push(node)
+  }
+  return nodes
+}
+
 /** Código: a linha `n` é o elemento com `data-line="n"`; só as montadas estão no DOM. */
-export function codeUnits(content: HTMLElement): Map<number, Element> {
-  const units = new Map<number, Element>()
+export function codeUnits(content: HTMLElement): Map<number, SearchUnit> {
+  const units = new Map<number, SearchUnit>()
   for (const element of content.querySelectorAll('[data-code-line][data-line]')) {
     const unit = Number(element.getAttribute('data-line'))
-    if (Number.isInteger(unit)) units.set(unit, element)
+    if (Number.isInteger(unit)) units.set(unit, { element, nodes: textNodesOf(element) })
   }
   return units
 }
 
-/** O `Range` de `length` caracteres a partir de `start` no texto do elemento (todos os nós de texto). */
-export function rangeIn(element: Element, start: number, length: number): Range | null {
-  const walker = element.ownerDocument.createTreeWalker(element, NodeFilter.SHOW_TEXT)
-  const range = element.ownerDocument.createRange()
+/** O `Range` de `length` caracteres a partir de `start` no texto da unidade (nós de texto em ordem). */
+export function rangeIn(nodes: readonly Text[], start: number, length: number): Range | null {
+  const first = nodes[0]
+  if (first === undefined) return null
+  const range = first.ownerDocument.createRange()
   const end = start + length
   let offset = 0
   let started = false
-  for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
-    const size = node.textContent?.length ?? 0
+  for (const node of nodes) {
+    const size = node.data.length
     if (!started && start < offset + size) {
       range.setStart(node, start - offset)
       started = true
@@ -84,7 +101,12 @@ export interface SearchHighlightOptions {
   /** O contêiner que rola. */
   scroller: () => HTMLElement | null
   /** Unidade → elemento, só as montadas. Padrão: as linhas do código. */
-  units?: (content: HTMLElement) => Map<number, Element>
+  units?: (content: HTMLElement) => Map<number, SearchUnit>
+  /**
+   * Todas as unidades têm a mesma altura (linhas do código)? Então dá para rolar até uma que ainda
+   * não foi montada. Padrão: sim.
+   */
+  uniformHeight?: boolean
   port?: HighlightPort
   /** O "próximo quadro", injetável para testar. */
   schedule?: FrameScheduler
@@ -131,9 +153,9 @@ export function useSearchHighlight(options: SearchHighlightOptions): void {
     const others: Range[] = []
     let currentRange: Range | null = null
     for (const match of search.matches.value) {
-      const element = units.get(match.unit)
-      if (element === undefined) continue
-      const range = rangeIn(element, match.start, match.length)
+      const unit = units.get(match.unit)
+      if (unit === undefined) continue
+      const range = rangeIn(unit.nodes, match.start, match.length)
       if (range === null) continue
       if (match === current) currentRange = range
       else others.push(range)
@@ -148,7 +170,7 @@ export function useSearchHighlight(options: SearchHighlightOptions): void {
    * Leva a tela até a atual: visível, não rola; senão centraliza. Linha ainda não montada
    * (arquivo virtualizado): rola pela altura da linha e espera ela montar (`pendingReveal`).
    */
-  function reveal(units: Map<number, Element>, currentRange: Range | null): void {
+  function reveal(units: Map<number, SearchUnit>, currentRange: Range | null): void {
     const current = search.current.value
     const scroller = options.scroller()
     if (current === null || scroller === null) {
@@ -168,9 +190,10 @@ export function useSearchHighlight(options: SearchHighlightOptions): void {
       return
     }
     // Não montada: usa uma linha montada como régua (todas têm a mesma altura).
+    if (options.uniformHeight === false) return
     const [reference] = units
     if (reference === undefined) return
-    const [referenceUnit, element] = reference
+    const [referenceUnit, { element }] = reference
     const rect = element.getBoundingClientRect()
     if (rect.height <= 0) return
     const top = rect.top + (current.unit - referenceUnit) * rect.height
