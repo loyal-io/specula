@@ -233,6 +233,7 @@ useCopyAll({
   font-size: 0.85em;
 }
 [data-markdown-view] .md-copy {
+  min-height: 1.5rem; /* alvo de clique de 24 px */
   margin-left: 0.35em;
   padding: 0 0.4em;
   border: 1px solid var(--sp-border);
