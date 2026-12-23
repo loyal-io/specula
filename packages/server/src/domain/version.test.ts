@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { describeVersion, isReleaseVersion, releaseTag } from './version.ts'
+import { describeVersion, isReleaseVersion, releaseTag, stampBuild } from './version.ts'
 
 const COMMIT = 'abc1234def5678abc1234def5678abc1234def56'
 
@@ -72,4 +72,28 @@ describe('isReleaseVersion', () => {
 
 test('releaseTag', () => {
   expect(releaseTag('0.4.0-rc.1')).toBe('v0.4.0-rc.1')
+})
+
+describe('stampBuild', () => {
+  const onTag = {
+    kind: 'source',
+    since: 'release',
+    commitsSince: 0,
+    commit: COMMIT,
+    dirty: false,
+  } as const
+
+  test('código exatamente no commit da tag vira release', () => {
+    expect(stampBuild({ version: '0.4.0', origin: onTag }).origin).toEqual({ kind: 'release' })
+  })
+
+  test.each([
+    ['com alterações sem commit', { ...onTag, dirty: true }],
+    ['com commits depois da tag', { ...onTag, commitsSince: 1 }],
+    ['sem tag nenhuma', { ...onTag, since: 'start' } as const],
+    ['fora do git', { kind: 'source-without-git' } as const],
+  ])('%s continua sendo código', (_name, origin) => {
+    // Pegaria: um build de teste se apresentando como a versão oficial.
+    expect(stampBuild({ version: '0.4.0', origin }).origin).toEqual(origin)
+  })
 })

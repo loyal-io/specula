@@ -4,7 +4,7 @@ import type { VersionInfo } from '@specula/shared'
 
 /** De onde veio o Specula que está rodando. */
 export type BuildOrigin =
-  /** Uma release (build de produção, passo 9). */
+  /** Uma release: o build feito no commit da tag, sem alterações. */
   | { kind: 'release' }
   /** O código do repositório. */
   | {
@@ -35,6 +35,42 @@ export function isReleaseVersion(text: string): boolean {
 
 export function releaseTag(version: string): string {
   return `v${version}`
+}
+
+/** O que o build grava: código exatamente no commit da tag da versão é a própria release. */
+export function stampBuild({ version, origin }: BuildInfo): BuildInfo {
+  const isRelease =
+    origin.kind === 'source' &&
+    origin.since === 'release' &&
+    origin.commitsSince === 0 &&
+    !origin.dirty
+  return { version, origin: isRelease ? { kind: 'release' } : origin }
+}
+
+/** Lê o que o build gravou. `null`: não é um registro válido. */
+export function parseBuildInfo(text: string): BuildInfo | null {
+  let data: unknown
+  try {
+    data = JSON.parse(text)
+  } catch {
+    return null
+  }
+  if (!isRecord(data) || typeof data['version'] !== 'string') return null
+  const origin = parseOrigin(data['origin'])
+  return origin && isReleaseVersion(data['version']) ? { version: data['version'], origin } : null
+}
+
+function parseOrigin(data: unknown): BuildOrigin | null {
+  if (!isRecord(data)) return null
+  const { kind, since, commitsSince, commit, dirty } = data
+  if (kind === 'release' || kind === 'source-without-git') return { kind }
+  if (kind !== 'source' || (since !== 'release' && since !== 'start')) return null
+  if (typeof commitsSince !== 'number' || typeof commit !== 'string') return null
+  return typeof dirty === 'boolean' ? { kind, since, commitsSince, commit, dirty } : null
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null
 }
 
 const SHORT_COMMIT = 7

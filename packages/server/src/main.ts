@@ -6,6 +6,7 @@ import { homedir } from 'node:os'
 import { createServer } from 'node:http'
 import path from 'node:path'
 import process from 'node:process'
+import { createBuiltVersionSource } from '#data/built-version-source.ts'
 import { createDiskChangeSource } from '#data/disk-change-source.ts'
 import { createDiskFileSource } from '#data/disk-file-source.ts'
 import { createFileStateStore } from '#data/file-state-store.ts'
@@ -24,8 +25,13 @@ const HOSTNAME = '127.0.0.1'
 const SPECULA_ROOT = path.resolve(import.meta.dirname, '..', '..', '..')
 const CLIENT_ROOT = path.join(SPECULA_ROOT, 'packages', 'client')
 
-/** A tela pronta, ao lado do server empacotado (`dist/`). No código-fonte, esta pasta não existe. */
+/**
+ * Em produção, a tela pronta e a versão ficam ao lado do server empacotado (`dist/`).
+ * No código-fonte, essa pasta não existe: a tela vem do Vite e a versão, do git.
+ */
 const BUILT_CLIENT = path.join(import.meta.dirname, 'client')
+const BUILT_VERSION = path.join(import.meta.dirname, 'version.json')
+const isBuilt = existsSync(BUILT_CLIENT)
 
 /** O que o Specula lembra: `%APPDATA%\Specula\state.json` (fora da pasta mostrada). */
 const STATE_FILE = path.join(
@@ -50,7 +56,9 @@ function resolveFolder(folder: string): string {
 const command = parseCommand(process.argv.slice(2), process.env['SPECULA_PORT'])
 if (command.kind === 'error') fail(command.message)
 
-const versions = createGitVersionSource(SPECULA_ROOT)
+const versions = isBuilt
+  ? createBuiltVersionSource(BUILT_VERSION)
+  : createGitVersionSource(SPECULA_ROOT)
 const version = await versions.read().then(describeVersion, () => fail(MESSAGES.versionFailed))
 
 if (command.kind === 'version') {
@@ -71,9 +79,7 @@ const { port: firstPort, fixedPort } = command
 
 // Uma porta só: `/api` vai para o Hono; o resto, para a tela (arquivos prontos ou, em desenvolvimento, o Vite).
 const server = createServer()
-const ui = existsSync(BUILT_CLIENT)
-  ? createBuiltUi(BUILT_CLIENT)
-  : await createDevUi(CLIENT_ROOT, server)
+const ui = isBuilt ? createBuiltUi(BUILT_CLIENT) : await createDevUi(CLIENT_ROOT, server)
 server.on('request', createListener(app.fetch, ui.handle))
 
 // Encerrar sem travar: fecha os fluxos SSE e os watchers, depois o server, em até 1 s.

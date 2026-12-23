@@ -2,6 +2,8 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, test } from 'vitest'
+import type { BuildInfo } from '#domain/version.ts'
+import { createBuiltVersionSource } from './built-version-source.ts'
 import { runGit } from './git.ts'
 import { createGitVersionSource } from './git-version-source.ts'
 import { createMemoryVersionSource, type MemoryRepo } from './memory-version-source.ts'
@@ -54,6 +56,36 @@ runVersionSourceContract('git', async (repo) => {
   const root = await makeTemporaryDir()
   await writeRepo(root, repo)
   return createGitVersionSource(root)
+})
+
+runVersionSourceContract('build', async (repo) => {
+  const file = path.join(await makeTemporaryDir(), 'version.json')
+  // Versão inválida: a memória recusa, mas aqui ela precisa chegar ao arquivo.
+  const info = await createMemoryVersionSource(repo)
+    .read()
+    .catch((): BuildInfo => ({ version: repo.version, origin: { kind: 'source-without-git' } }))
+  await writeFile(file, JSON.stringify(info))
+  return createBuiltVersionSource(file)
+})
+
+describe('VersionSource (build): casos só do disco', () => {
+  test.each([
+    ['arquivo que falta', null],
+    ['texto que não é JSON', '{'],
+    ['origem desconhecida', '{"version":"0.2.0","origin":{"kind":"outra"}}'],
+    ['origem incompleta', '{"version":"0.2.0","origin":{"kind":"source","since":"start"}}'],
+  ])('%s: recusa', async (_name, text) => {
+    const file = path.join(await makeTemporaryDir(), 'version.json')
+    if (text !== null) await writeFile(file, text)
+    await expect(createBuiltVersionSource(file).read()).rejects.toMatchObject({ code: 'unknown' })
+  })
+
+  test('release gravada volta como release', async () => {
+    const file = path.join(await makeTemporaryDir(), 'version.json')
+    const info: BuildInfo = { version: '0.2.0', origin: { kind: 'release' } }
+    await writeFile(file, JSON.stringify(info))
+    expect(await createBuiltVersionSource(file).read()).toEqual(info)
+  })
 })
 
 describe('VersionSource (git): casos só do disco', () => {
