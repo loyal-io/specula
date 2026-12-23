@@ -1,7 +1,7 @@
 // Liga o Specula: `specula C:\caminho\da\pasta` (ou `pnpm start ...` na raiz do projeto).
 // Roda o TypeScript direto no Node 24 (type stripping), sem build.
 // Contrato público do comando: docs/specs/001-leitor.md, "Comando `specula`".
-import { statSync } from 'node:fs'
+import { existsSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { createServer } from 'node:http'
 import path from 'node:path'
@@ -13,6 +13,7 @@ import { createGitVersionSource } from '#data/git-version-source.ts'
 import { MAX_PORT_ATTEMPTS, MESSAGES, formatReadyLine, parseCommand } from '#domain/command.ts'
 import { describeVersion } from '#domain/version.ts'
 import { createApp } from '#http/app.ts'
+import { createBuiltUi } from '#http/built-ui.ts'
 import { createDevUi } from '#http/dev-ui.ts'
 import { createListener } from '#http/listener.ts'
 import { createServerStop } from '#http/server-stop.ts'
@@ -22,6 +23,9 @@ const HOSTNAME = '127.0.0.1'
 /** A pasta do código do Specula (a raiz do monorepo), de onde sai a versão. */
 const SPECULA_ROOT = path.resolve(import.meta.dirname, '..', '..', '..')
 const CLIENT_ROOT = path.join(SPECULA_ROOT, 'packages', 'client')
+
+/** A tela pronta, ao lado do server empacotado (`dist/`). No código-fonte, esta pasta não existe. */
+const BUILT_CLIENT = path.join(import.meta.dirname, 'client')
 
 /** O que o Specula lembra: `%APPDATA%\Specula\state.json` (fora da pasta mostrada). */
 const STATE_FILE = path.join(
@@ -65,9 +69,11 @@ const app = createApp({
 })
 const { port: firstPort, fixedPort } = command
 
-// Uma porta só: `/api` vai para o Hono; o resto, para a tela (Vite embutido, em desenvolvimento).
+// Uma porta só: `/api` vai para o Hono; o resto, para a tela (arquivos prontos ou, em desenvolvimento, o Vite).
 const server = createServer()
-const ui = await createDevUi(CLIENT_ROOT, server)
+const ui = existsSync(BUILT_CLIENT)
+  ? createBuiltUi(BUILT_CLIENT)
+  : await createDevUi(CLIENT_ROOT, server)
 server.on('request', createListener(app.fetch, ui.handle))
 
 // Encerrar sem travar: fecha os fluxos SSE e os watchers, depois o server, em até 1 s.

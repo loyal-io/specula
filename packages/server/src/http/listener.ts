@@ -4,8 +4,13 @@ import { AppError, toErrorBody } from '@specula/shared'
 import { isApiPath, isLocalHost } from '#domain/hosts.ts'
 import { STATUS_BY_CODE } from './errors.ts'
 
-/** Quem entrega a tela: o Vite em desenvolvimento; os arquivos do build na produção (passo 9). */
 export type UiHandler = (request: IncomingMessage, response: ServerResponse) => void
+
+/** Quem entrega a tela: o Vite em desenvolvimento; os arquivos do build em produção. */
+export interface Ui {
+  handle: UiHandler
+  close(): Promise<void>
+}
 
 /**
  * Uma porta só para tudo: `/api` vai para o Hono; o resto, para a tela.

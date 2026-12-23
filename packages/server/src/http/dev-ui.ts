@@ -1,17 +1,12 @@
 import type { Server } from 'node:http'
 import path from 'node:path'
-import type { UiHandler } from './listener.ts'
-
-export interface DevUi {
-  handle: UiHandler
-  close(): Promise<void>
-}
+import type { Ui } from './listener.ts'
 
 /**
  * Tela em desenvolvimento: o Vite embutido no server (modo middleware), com recarga ao vivo
- * pela mesma porta. Carregado só aqui (`import()`): a produção (passo 9) não leva o Vite.
+ * pela mesma porta. Carregado só aqui (`import()`): a produção não leva o Vite (ver `built-ui.ts`).
  */
-export async function createDevUi(clientRoot: string, httpServer: Server): Promise<DevUi> {
+export async function createDevUi(clientRoot: string, httpServer: Server): Promise<Ui> {
   const { createServer } = await import('vite')
   const vite = await createServer({
     root: clientRoot,
