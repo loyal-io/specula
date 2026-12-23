@@ -11,7 +11,12 @@ import type { GrammarState, HighlighterCore } from 'shiki/core'
 import { languageFor } from '#domain/language.ts'
 import { commonEdges } from '#domain/line-diff.ts'
 import { animationFrame, type FrameScheduler } from './frame-scheduler.ts'
-import { HIGHLIGHT_THEMES, PLAIN_TEXT_LANGUAGE, useHighlighter } from './use-highlighter.ts'
+import {
+  HIGHLIGHT_THEMES,
+  lineTimeLimit,
+  PLAIN_TEXT_LANGUAGE,
+  useHighlighter,
+} from './use-highlighter.ts'
 
 /** Um pedaço de texto de uma cor só. Cor ausente = a cor padrão do texto. */
 export interface CodeToken {
@@ -43,6 +48,7 @@ function coloredLines(highlighter: HighlighterCore, text: string, language: stri
   const rows = highlighter.codeToTokensWithThemes(text, {
     lang: language,
     themes: HIGHLIGHT_THEMES,
+    tokenizeTimeLimit: lineTimeLimit(text),
   })
   return rows.map((row) => ({
     tokens: row.map((token) => ({
@@ -160,6 +166,7 @@ export function createLineColorer(
     const rows = highlighter.codeToTokensWithThemes(text, {
       lang: language,
       themes: HIGHLIGHT_THEMES,
+      tokenizeTimeLimit: lineTimeLimit(text),
       ...(state === undefined ? {} : { grammarState: state }),
     })
     const end = highlighter.getLastGrammarState(rows)

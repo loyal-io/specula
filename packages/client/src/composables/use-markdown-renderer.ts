@@ -1,6 +1,11 @@
 import { fromHighlighter } from '@shikijs/markdown-it/core'
 import { createMarkdownRenderer, type MarkdownRenderer } from '#domain/markdown/render.ts'
-import { HIGHLIGHT_THEMES, PLAIN_TEXT_LANGUAGE, useHighlighter } from './use-highlighter.ts'
+import {
+  HIGHLIGHT_THEMES,
+  lineTimeLimit,
+  PLAIN_TEXT_LANGUAGE,
+  useHighlighter,
+} from './use-highlighter.ts'
 
 /**
  * Realce dos blocos de código dentro do `.md`: o mesmo Shiki e os mesmos dois temas do código da
@@ -12,6 +17,14 @@ function createCodeHighlighting() {
     themes: HIGHLIGHT_THEMES,
     defaultColor: false,
     fallbackLanguage: PLAIN_TEXT_LANGUAGE,
+    transformers: [
+      {
+        name: 'specula:line-time-limit',
+        preprocess(code, options) {
+          options.tokenizeTimeLimit = lineTimeLimit(code)
+        },
+      },
+    ],
   })
 }
 

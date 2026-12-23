@@ -77,6 +77,20 @@ function createHighlighter(): HighlighterCore {
   })
 }
 
+/** Acima disto (minificado), colorir uma linha pode levar segundos: aí o limite de tempo vale. */
+const LONG_LINE = 20_000
+const LONG_LINE_LIMIT_MS = 500
+
+/**
+ * Limite de tempo do Shiki por linha (`0` = sem limite). O padrão dele, 500 ms para toda linha,
+ * deixava uma linha comum com a cor pela metade quando o computador estava ocupado. Medido: linha
+ * de 20 KB leva ~0,2 s; uma de 400 KB de JavaScript minificado, 15 s sem limite.
+ */
+export function lineTimeLimit(text: string): number {
+  const isLong = text.length > LONG_LINE && text.split('\n').some((line) => line.length > LONG_LINE)
+  return isLong ? LONG_LINE_LIMIT_MS : 0
+}
+
 let highlighter: HighlighterCore | null = null
 
 /**
