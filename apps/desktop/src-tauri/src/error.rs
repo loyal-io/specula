@@ -1,8 +1,18 @@
+use crate::node::REQUIRED;
+
+fn required_node() -> String {
+    format!("{}.{}", REQUIRED.0, REQUIRED.1)
+}
+
 /// Erros da casca. Cada um tem um código estável; o texto livre só vem do próprio server.
 #[derive(Debug, PartialEq, Eq)]
 pub enum ShellError {
     FolderInvalid,
-    RootNotFound,
+    /// O server não está onde deveria (o `.exe` foi separado dos outros arquivos).
+    FilesMissing,
+    NodeMissing,
+    /// Leva a versão encontrada.
+    NodeOutdated(String),
     NodeSpawn,
     ReadyInvalid,
     WindowFailed,
@@ -16,7 +26,9 @@ impl ShellError {
     pub fn code(&self) -> &'static str {
         match self {
             Self::FolderInvalid => "FOLDER_INVALID",
-            Self::RootNotFound => "ROOT_NOT_FOUND",
+            Self::FilesMissing => "FILES_MISSING",
+            Self::NodeMissing => "NODE_MISSING",
+            Self::NodeOutdated(_) => "NODE_OUTDATED",
             Self::NodeSpawn => "NODE_SPAWN_FAILED",
             Self::ReadyInvalid => "READY_INVALID",
             Self::WindowFailed => "WINDOW_FAILED",
@@ -25,11 +37,37 @@ impl ShellError {
         }
     }
 
+    pub fn title(&self) -> &'static str {
+        match self {
+            Self::FilesMissing => "Arquivos do Specula não encontrados",
+            Self::NodeMissing => "Node.js não encontrado",
+            Self::NodeOutdated(_) => "Versão do Node.js não compatível",
+            _ => "Não foi possível abrir",
+        }
+    }
+
+    /// Sem Node, tentar de novo não adianta: o app aberto não enxerga um Node instalado depois.
+    pub fn can_retry(&self) -> bool {
+        *self != Self::NodeMissing
+    }
+
     /// Texto mostrado na janela. Nunca inclui caminho completo.
     pub fn message(&self) -> String {
         match self {
             Self::FolderInvalid => "A pasta escolhida não existe ou não é uma pasta.".into(),
-            Self::RootNotFound => "Não encontrei os arquivos do Specula.".into(),
+            Self::FilesMissing => "O executável deve permanecer na pasta original, junto com os \
+                demais arquivos. Restaure a pasta ou baixe o Specula novamente."
+                .into(),
+            Self::NodeMissing => format!(
+                "O Specula requer o Node.js {} ou superior. Instale-o em nodejs.org e reinicie o \
+                 Specula.",
+                required_node()
+            ),
+            Self::NodeOutdated(found) => format!(
+                "Versão instalada: {found}. Versão mínima: {}. Atualize o Node.js em nodejs.org e \
+                 tente novamente.",
+                required_node()
+            ),
             Self::NodeSpawn => "Não consegui ligar o Node.".into(),
             Self::ReadyInvalid => "O servidor respondeu de um jeito inesperado.".into(),
             Self::WindowFailed => "Não consegui abrir a janela.".into(),

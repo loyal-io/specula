@@ -11,7 +11,8 @@ use tauri::{
 use tauri_plugin_dialog::DialogExt;
 
 use crate::error::ShellError;
-use crate::root::find_root;
+use crate::node;
+use crate::root::find_server;
 use crate::server::{self, ServerProcess};
 use crate::supervisor::{Decision, Supervisor, MAX_RESTARTS};
 
@@ -145,9 +146,10 @@ fn start_server(app: &AppHandle) -> Result<(ServerProcess, String), ShellError> 
     let folder = lock(&app.state::<Shell>().folder)
         .clone()
         .ok_or(ShellError::FolderInvalid)?;
-    let exe = std::env::current_exe().map_err(|_| ShellError::RootNotFound)?;
-    let root = find_root(&exe).ok_or(ShellError::RootNotFound)?;
-    server::start(&root, &folder)
+    let exe = std::env::current_exe().map_err(|_| ShellError::FilesMissing)?;
+    let entry = find_server(&exe, cfg!(debug_assertions)).ok_or(ShellError::FilesMissing)?;
+    node::check()?;
+    server::start(&entry, &folder)
 }
 
 fn create_window(app: &AppHandle, folder: &std::path::Path) -> Result<WebviewWindow, ShellError> {
@@ -253,7 +255,12 @@ fn show_local(app: &AppHandle, query: &[(&str, &str)]) {
 fn show_error(app: &AppHandle, error: &ShellError) {
     show_local(
         app,
-        &[("error", error.code()), ("message", &error.message())],
+        &[
+            ("error", error.code()),
+            ("title", error.title()),
+            ("message", &error.message()),
+            ("retry", if error.can_retry() { "1" } else { "0" }),
+        ],
     );
 }
 

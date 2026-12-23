@@ -1,19 +1,13 @@
 use std::io::{BufRead, BufReader, Read};
 use std::path::Path;
-use std::process::{Child, ChildStdin, Command, Stdio};
+use std::process::{Child, ChildStdin, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
 
 use crate::error::ShellError;
+use crate::node;
 use crate::ready::parse_ready;
-use crate::root::SERVER_ENTRY;
 
-#[cfg(windows)]
-use std::os::windows::process::CommandExt;
-
-/// Sem janela de console no Windows.
-#[cfg(windows)]
-const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 const STDERR_LIMIT: u64 = 4096;
 
 /// O processo do server e a entrada padrão que o app segura aberta.
@@ -53,20 +47,20 @@ impl ServerProcess {
     }
 }
 
-/// Liga `node <raiz>/packages/server/src/main.ts <pasta> --app` e espera a linha `specula:ready`.
+/// Liga `node <entry> <pasta> --app` e espera a linha `specula:ready`.
 /// Bloqueia: nunca chamar na thread da janela.
-pub fn start(root: &Path, folder: &Path) -> Result<(ServerProcess, String), ShellError> {
-    let mut command = Command::new("node");
+pub fn start(entry: &Path, folder: &Path) -> Result<(ServerProcess, String), ShellError> {
+    let mut command = node::command();
     command
-        .arg(root.join(SERVER_ENTRY))
+        .arg(entry)
         .arg(folder)
         .arg("--app")
-        .current_dir(root)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
-    #[cfg(windows)]
-    command.creation_flags(CREATE_NO_WINDOW);
+    if let Some(dir) = entry.parent() {
+        command.current_dir(dir);
+    }
 
     let mut child = command.spawn().map_err(|_| ShellError::NodeSpawn)?;
     let (Some(stdin), Some(stdout), Some(mut stderr)) =

@@ -1,14 +1,20 @@
 use std::path::{Path, PathBuf};
 
-/// Arquivo do server, a partir da raiz do repositório.
-pub const SERVER_ENTRY: &str = "packages/server/src/main.ts";
+/// Server no código do repositório, a partir da raiz.
+const SOURCE_ENTRY: &str = "packages/server/src/main.ts";
+/// Server do `pnpm build`, na mesma pasta do `.exe`.
+const BUILT_ENTRY: &str = "server.mjs";
 
-/// Só em desenvolvimento: sobe a partir de `start` até achar a raiz do repositório.
-pub fn find_root(start: &Path) -> Option<PathBuf> {
-    start
-        .ancestors()
-        .find(|dir| dir.join(SERVER_ENTRY).is_file())
-        .map(Path::to_path_buf)
+/// Onde está o server. Em desenvolvimento, sobe a partir do `.exe` até a raiz do repositório;
+/// no app final, só ao lado do `.exe` (nunca pega código de outra pasta por engano).
+pub fn find_server(exe: &Path, development: bool) -> Option<PathBuf> {
+    if development {
+        return exe
+            .ancestors()
+            .map(|dir| dir.join(SOURCE_ENTRY))
+            .find(|entry| entry.is_file());
+    }
+    Some(exe.parent()?.join(BUILT_ENTRY)).filter(|entry| entry.is_file())
 }
 
 #[cfg(test)]
@@ -16,24 +22,39 @@ mod tests {
     use super::*;
     use std::fs;
 
-    #[test]
-    fn finds_the_root_from_a_nested_folder() {
-        let base = std::env::temp_dir().join(format!("specula-root-{}", std::process::id()));
-        let entry = base.join(SERVER_ENTRY);
-        let nested = base.join("apps/desktop/src-tauri/target/debug");
-        fs::create_dir_all(entry.parent().expect("has parent")).expect("create server dir");
-        fs::create_dir_all(&nested).expect("create nested dir");
-        fs::write(&entry, "").expect("write entry");
+    /// Pasta com o server do código e, se pedido, o do build ao lado do `.exe`.
+    fn setup(name: &str, built: bool) -> (PathBuf, PathBuf) {
+        let base = std::env::temp_dir().join(format!("specula-{name}-{}", std::process::id()));
+        let source = base.join(SOURCE_ENTRY);
+        let exe = base.join("apps/desktop/target/specula-desktop.exe");
+        fs::create_dir_all(source.parent().expect("has parent")).expect("create server dir");
+        fs::create_dir_all(exe.parent().expect("has parent")).expect("create exe dir");
+        fs::write(&source, "").expect("write source");
+        if built {
+            fs::write(exe.with_file_name(BUILT_ENTRY), "").expect("write built");
+        }
+        (base, exe)
+    }
 
-        assert_eq!(find_root(&nested), Some(base.clone()));
+    #[test]
+    fn development_uses_the_source_code() {
+        let (base, exe) = setup("dev", true);
+        assert_eq!(find_server(&exe, true), Some(base.join(SOURCE_ENTRY)));
         fs::remove_dir_all(&base).expect("cleanup");
     }
 
     #[test]
-    fn returns_none_when_there_is_no_root() {
-        let empty = std::env::temp_dir().join(format!("specula-noroot-{}", std::process::id()));
-        fs::create_dir_all(&empty).expect("create dir");
-        assert_eq!(find_root(&empty), None);
-        fs::remove_dir_all(&empty).expect("cleanup");
+    fn final_app_uses_the_server_beside_it() {
+        let (base, exe) = setup("built", true);
+        let expected = exe.with_file_name(BUILT_ENTRY);
+        assert_eq!(find_server(&exe, false), Some(expected));
+        fs::remove_dir_all(&base).expect("cleanup");
+    }
+
+    #[test]
+    fn final_app_never_falls_back_to_the_source_code() {
+        let (base, exe) = setup("alone", false);
+        assert_eq!(find_server(&exe, false), None);
+        fs::remove_dir_all(&base).expect("cleanup");
     }
 }

@@ -2,6 +2,7 @@
 //! A lógica de leitura e de localização fica em módulos puros, testáveis sem janela.
 
 mod error;
+mod node;
 mod ready;
 mod root;
 mod server;
