@@ -1,5 +1,5 @@
-// Prova da spec 003 (6.4c): no app compilado, as teclas da busca nunca deixam o padrão do
-// navegador (busca nativa) passar. Liga o Playwright ao WebView2 por porta de depuração.
+// Prova da spec 003 (6.4c e 6.8): no app compilado, as teclas da busca nunca deixam o padrão do
+// navegador (busca nativa) passar, e a barra de busca própria abre com o foco no campo. Liga o Playwright ao WebView2 por porta de depuração.
 // Uso: node apps/desktop/scripts/verify-shortcuts.mjs   (depois de `cargo build` em src-tauri)
 // Limite: a automação injeta as teclas por fora; a prova final continua sendo o roteiro manual.
 import { spawn, spawnSync } from 'node:child_process'
@@ -14,12 +14,13 @@ const port = 9222
 const require = createRequire(`${root}packages/e2e/package.json`)
 const { chromium } = require('@playwright/test')
 
+// Com a barra fechada, todas abrem a barra própria (F3 e Ctrl+G reabrem com a última consulta).
 const KEYS = [
-  { name: 'Ctrl+F', press: 'Control+F', action: 'open' },
-  { name: 'F3', press: 'F3', action: 'next' },
-  { name: 'Shift+F3', press: 'Shift+F3', action: 'previous' },
-  { name: 'Ctrl+G', press: 'Control+G', action: 'next' },
-  { name: 'Ctrl+Shift+G', press: 'Control+Shift+G', action: 'previous' },
+  { name: 'Ctrl+F', press: 'Control+F' },
+  { name: 'F3', press: 'F3' },
+  { name: 'Shift+F3', press: 'Shift+F3' },
+  { name: 'Ctrl+G', press: 'Control+G' },
+  { name: 'Ctrl+Shift+G', press: 'Control+Shift+G' },
 ]
 
 const FOCI = [
@@ -92,6 +93,8 @@ try {
     for (const key of KEYS) {
       await page.evaluate((selector) => {
         window.__prevented = []
+        // Cada caso começa com a barra fechada.
+        document.querySelector('[role="search"] button[aria-label="Fechar"]')?.click()
         if (selector === null) {
           if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
         } else {
@@ -99,18 +102,46 @@ try {
         }
       }, focus.selector)
       await page.keyboard.press(key.press)
+      // A barra abre e o foco vai ao campo no quadro seguinte.
+      await page
+        .waitForFunction(() => document.querySelector('[role="search"] input') !== null, null, {
+          timeout: 2000,
+        })
+        .catch(() => undefined)
+      await page.waitForTimeout(100)
       const seen = await page.evaluate(() => ({
         prevented: window.__prevented,
-        last: document.querySelector('[data-search-last]')?.getAttribute('data-search-last'),
+        barOpen: document.querySelector('[role="search"]') !== null,
+        fieldFocused: document.activeElement === document.querySelector('[role="search"] input'),
       }))
       const ok =
-        seen.prevented.length === 1 && seen.prevented[0] === true && seen.last === key.action
+        seen.prevented.length === 1 &&
+        seen.prevented[0] === true &&
+        seen.barOpen &&
+        seen.fieldFocused
       if (!ok) failures += 1
       console.log(
-        `${ok ? 'OK  ' : 'FAIL'} ${focus.name.padEnd(16)} ${key.name.padEnd(13)} prevented=${seen.prevented.join(',')} action=${seen.last}`,
+        `${ok ? 'OK  ' : 'FAIL'} ${focus.name.padEnd(16)} ${key.name.padEnd(13)} prevented=${seen.prevented.join(',')} bar=${seen.barOpen} field=${seen.fieldFocused}`,
       )
     }
   }
+
+  // Busca de verdade: digitar acha no arquivo aberto e o contador mostra "n de total".
+  await page.evaluate(() => {
+    document.querySelector('[role="search"] button[aria-label="Fechar"]')?.click()
+  })
+  await page.keyboard.press('Control+F')
+  await page.keyboard.type('a')
+  const counter = page.locator('[role="search"] [aria-live="polite"]')
+  const found = await counter
+    .filter({ hasText: /^\d+ de [\d.]+\+?$/ })
+    .waitFor({ timeout: 5000 })
+    .then(() => true)
+    .catch(() => false)
+  if (!found) failures += 1
+  console.log(
+    `${found ? 'OK  ' : 'FAIL'} digitar acha no arquivo: contador="${await counter.innerText()}"`,
+  )
   await browser.close()
 } finally {
   stopApp()
