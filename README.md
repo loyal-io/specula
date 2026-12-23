@@ -173,6 +173,7 @@ janela:
 | `pnpm test`               | testes ([Vitest](https://vitest.dev))          |
 | `pnpm format`             | Prettier                                       |
 | `pnpm test:e2e`           | testes de ponta a ponta no navegador (Edge)    |
+| `pnpm build`              | gera a produção em `dist/`                     |
 | `pnpm start <pasta>`      | liga só o servidor, para desenvolvimento       |
 | `pnpm dev:server <pasta>` | liga o server e reinicia ao mudar o código     |
 | `pnpm dev:client`         | liga só a tela (Vite), sem proxy para o server |

@@ -886,6 +886,8 @@ Build (`pnpm build`), sem dependência nova:
 
 - `dist/client/`: `vite build` (Vue e Shiki embutidos).
 - `dist/server.mjs`: o Vite 8 empacota o server num arquivo só, com Hono e `shared` dentro.
+- `dist/version.json`: a versão, gravada no build (a pasta final não tem git). Só o build feito no
+  commit da tag, sem alterações, se apresenta como release; qualquer outro mostra `dev +N`.
 - O server serve `dist/client/` com o `serveStatic` do `@hono/node-server`.
 
 ## Decisões fechadas na aprovação
@@ -895,7 +897,7 @@ Build (`pnpm build`), sem dependência nova:
 2. O Specula tem **repositório git próprio**.
 3. **Desenvolvimento num processo só** (revisão do passo 5): o Vite roda embutido no server, em
    modo middleware, carregado só em desenvolvimento. Por quê: uma porta por pasta, a lógica da
-   4317 fica igual e o formato é o mesmo da produção (no passo 9, o Vite dá lugar ao
+   4317 fica igual e o formato é o mesmo da produção (no passo 10, o Vite dá lugar ao
    `serveStatic`). Alternativa: server e Vite em dois processos (descartada: duas portas por
    pasta e o comando teria de coordenar os dois).
 4. **`jsdom`, e não `happy-dom`, nos testes de componente.** Por quê: segue o navegador com mais

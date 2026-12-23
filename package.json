@@ -13,6 +13,7 @@
     "test:e2e": "pnpm --filter @specula/e2e test",
     "test:e2e:evidence": "pnpm --filter @specula/e2e test:evidence",
     "e2e:trace": "pnpm --filter @specula/e2e trace",
+    "build": "node scripts/build.mjs",
     "start": "node packages/server/src/main.ts",
     "dev:server": "node --watch packages/server/src/main.ts",
     "dev:client": "pnpm --filter @specula/client exec vite",
