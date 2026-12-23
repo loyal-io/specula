@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { File, FileCode, FileJson, FileText, Folder, FolderOpen } from '@lucide/vue'
+import { File, FileCode, FileJson, FileText } from '@lucide/vue'
 import { TreeItem, TreeRoot } from 'reka-ui'
 import { computed, type Component } from 'vue'
 import type { FileTree, TreeNode } from '@specula/shared'
-import { iconFor, type FileIconName } from '#domain/file-icon.ts'
+import { iconFor, isLogo, type GenericIconName } from '#domain/file-icon.ts'
+import { FILE_LOGOS, type FileLogoName } from '#domain/file-logos.ts'
 import { findNode } from '#domain/tree.ts'
 
 // Árvore de pastas (spec 001, "Estrutura da tela", subpasso 5.5). O comportamento e a acessibilidade
@@ -27,13 +28,23 @@ const emit = defineEmits<{
   select: [path: string]
 }>()
 
-const ICONS: Record<FileIconName, Component> = {
-  folder: Folder,
-  'folder-open': FolderOpen,
+const ICONS: Record<GenericIconName, Component> = {
   file: File,
   text: FileText,
   code: FileCode,
   data: FileJson,
+}
+
+/** Logos que têm versão própria para o tema claro (o desenho sem sufixo é o do escuro). */
+function hasLight(name: FileLogoName): boolean {
+  return FILE_LOGOS[name].light
+}
+
+/** O endereço do logo (SVG em `public/file-logos/`, gerado); só o próprio endereço passa na CSP. */
+function logoUrl(name: FileLogoName, theme: 'light' | 'dark'): string {
+  return theme === 'light' && hasLight(name)
+    ? `/file-logos/${name}.light.svg`
+    : `/file-logos/${name}.svg`
 }
 
 /** Larguras (classes) das barras do esqueleto: só para parecer uma árvore, sem texto. */
@@ -113,10 +124,30 @@ function indent(level: number): string {
           :style="{ paddingLeft: indent(item.level) }"
           @select="onSelect(item.value)"
         >
-          <component
-            :is="ICONS[iconFor(item.value, isExpanded)]"
-            class="size-4 shrink-0 text-muted"
-          />
+          <template v-for="icon in [iconFor(item.value, isExpanded)]" :key="icon">
+            <template v-if="isLogo(icon)">
+              <!-- Logo: 16 px na tela; a grade do desenho (16, 24, 32...) vem no viewBox do SVG. -->
+              <img
+                :src="logoUrl(icon, 'light')"
+                alt=""
+                data-file-logo
+                class="size-4 shrink-0"
+                :class="{ 'dark:hidden': hasLight(icon) }"
+                aria-hidden="true"
+                draggable="false"
+              />
+              <img
+                v-if="hasLight(icon)"
+                :src="logoUrl(icon, 'dark')"
+                alt=""
+                data-file-logo
+                class="hidden size-4 shrink-0 dark:block"
+                aria-hidden="true"
+                draggable="false"
+              />
+            </template>
+            <component :is="ICONS[icon]" v-else class="size-4 shrink-0 text-muted" />
+          </template>
           <span class="truncate">{{ item.value.name }}</span>
         </TreeItem>
       </TreeRoot>

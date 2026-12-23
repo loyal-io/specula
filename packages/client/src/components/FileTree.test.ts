@@ -95,7 +95,8 @@ describe('FileTree', () => {
   test('cada item tem um ícone', () => {
     // Pegaria: item sem ícone (pasta e arquivo indistinguíveis só pelo texto).
     const { wrapper } = view()
-    for (const item of items(wrapper)) expect(item.find('svg').exists()).toBe(true)
+    for (const item of items(wrapper))
+      expect(item.find('svg, img[data-file-logo]').exists()).toBe(true)
   })
 
   test('pasta fechada esconde os filhos; aberta (v-model) mostra, com recuo maior', () => {
@@ -196,7 +197,7 @@ describe('FileTree', () => {
       },
     }
     const { wrapper } = view({ tree })
-    expect(wrapper.find('img').exists()).toBe(false)
+    expect(wrapper.find('img:not([data-file-logo])').exists()).toBe(false)
     expect(items(wrapper).map((item) => item.text())).toEqual([name])
   })
 })
