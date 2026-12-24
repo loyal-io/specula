@@ -1,0 +1,28 @@
+{
+  "version": "../../../package.json",
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "publisher": "Loyal",
+    "copyright": "Copyright (c) 2026 Loyal",
+    "shortDescription": "Ambiente de desktop da Loyal para Engenharia Aplicada em IA",
+    "licenseFile": "../../../LICENSE",
+    "resources": {
+      "../../../dist/server.mjs": "server.mjs",
+      "../../../dist/cli.mjs": "cli.mjs",
+      "../../../dist/client/": "client/",
+      "../../../dist/version.json": "version.json",
+      "../../../dist/specula.cmd": "specula.cmd",
+      "../../../dist/node.exe": "node.exe",
+      "../../../dist/node-LICENSE.txt": "licenses/node-LICENSE.txt",
+      "../../../LICENSE": "LICENSE"
+    },
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": ["PortugueseBR"],
+        "displayLanguageSelector": false
+      }
+    }
+  }
+}
