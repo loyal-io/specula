@@ -67,3 +67,15 @@ test('a API lê a pasta e devolve a versão gravada no build', async () => {
   expect(saved).toHaveProperty('origin.kind')
   expect(await (await fetch(`${url}/api/app/version`)).text()).toContain('Specula ')
 })
+
+test('o comando specula sai no build e acha a versão ao lado dele', async () => {
+  const dist = path.join(base, 'dist')
+  const { stdout } = await promisify(execFile)(process.execPath, [
+    path.join(dist, 'cli.mjs'),
+    '--version',
+  ])
+  expect(stdout).toMatch(/^Specula \d+\.\d+\.\d+/u)
+  const launcher = await readFile(path.join(dist, 'specula.cmd'), 'utf8')
+  expect(launcher).toContain('%~dp0node.exe')
+  expect(launcher).toContain('%~dp0cli.mjs')
+})
