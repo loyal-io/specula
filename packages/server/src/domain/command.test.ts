@@ -1,5 +1,13 @@
 import { describe, expect, test } from 'vitest'
-import { DEFAULT_PORT, MESSAGES, formatReadyLine, parseCommand, parseLaunch } from './command.ts'
+import path from 'node:path'
+import {
+  DEFAULT_PORT,
+  MESSAGES,
+  appPath,
+  formatReadyLine,
+  parseCommand,
+  parseLaunch,
+} from './command.ts'
 
 describe('parseCommand', () => {
   test('pasta: porta padrão, que pode andar', () => {
@@ -74,4 +82,18 @@ test('formatReadyLine: prefixo + JSON numa linha', () => {
   expect(formatReadyLine({ url: 'http://127.0.0.1:52341', version: '0.1.0-dev.5+abc1234' })).toBe(
     'specula:ready {"url":"http://127.0.0.1:52341","version":"0.1.0-dev.5+abc1234"}',
   )
+})
+
+describe('appPath', () => {
+  test('instalado: o app fica ao lado do cli', () => {
+    expect(appPath({ built: true, here: 'inst', root: 'raiz' })).toBe(
+      path.join('inst', 'Specula.exe'),
+    )
+  })
+
+  test('a partir do código: o app fica em dist/ na raiz', () => {
+    expect(appPath({ built: false, here: 'src', root: 'raiz' })).toBe(
+      path.join('raiz', 'dist', 'Specula.exe'),
+    )
+  })
 })

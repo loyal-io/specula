@@ -1,6 +1,8 @@
 // O comando `specula`: lê os argumentos e monta as mensagens. Contrato público
 // (docs/specs/001-leitor.md, "Comando `specula`"): mudar texto ou formato aqui é quebra.
 
+import path from 'node:path'
+
 export const DEFAULT_PORT = 4317
 
 /** Com a padrão ocupada (outra pasta já aberta), tenta as próximas: várias pastas ao mesmo tempo. */
@@ -78,6 +80,16 @@ export function parseLaunch(args: readonly string[]): Launch {
   if (args.includes('--app')) return { kind: 'error', message: MESSAGES.unknownOption('--app') }
   const command = parseCommand(args, undefined)
   return command.kind === 'serve' ? { kind: 'open', folder: command.folder } : command
+}
+
+/**
+ * Onde está o `Specula.exe`. Instalado (`built`), ao lado do `cli`; a partir do código, no `dist/`
+ * que o `pnpm desktop:build` gera na raiz.
+ */
+export function appPath(where: { built: boolean; here: string; root: string }): string {
+  return where.built
+    ? path.join(where.here, 'Specula.exe')
+    : path.join(where.root, 'dist', 'Specula.exe')
 }
 
 /** Prefixo da linha que o app procura no stdout. */
