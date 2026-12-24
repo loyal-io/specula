@@ -1,5 +1,7 @@
-//! Confere o Node da máquina antes de ligar o server (fase A: o Node não vem junto).
+//! Escolhe e confere o Node antes de ligar o server: o `node.exe` ao lado do app (instalado)
+//! ou, sem ele (desenvolvimento), o `node` da máquina.
 
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use crate::error::ShellError;
@@ -14,10 +16,25 @@ const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 /// Menor versão que serve (maior, menor). A mesma do `engines` do `package.json` da raiz.
 pub const REQUIRED: (u32, u32) = (24, 15);
 
-/// `node`, sempre sem janela de console.
+const BUNDLED: &str = "node.exe";
+
+/// O `node.exe` ao lado do app, se existir; senão o `node` do PATH.
+fn pick(app_dir: Option<&Path>, exists: impl Fn(&Path) -> bool) -> PathBuf {
+    app_dir
+        .map(|dir| dir.join(BUNDLED))
+        .filter(|path| exists(path))
+        .unwrap_or_else(|| PathBuf::from("node"))
+}
+
+fn program() -> PathBuf {
+    let exe = std::env::current_exe().ok();
+    pick(exe.as_deref().and_then(Path::parent), |path| path.is_file())
+}
+
+/// O Node escolhido, sempre sem janela de console.
 pub fn command() -> Command {
     #[allow(unused_mut)]
-    let mut command = Command::new("node");
+    let mut command = Command::new(program());
     #[cfg(windows)]
     command.creation_flags(CREATE_NO_WINDOW);
     command
@@ -48,8 +65,25 @@ fn check_version(text: &str) -> Result<(), ShellError> {
 
 #[cfg(test)]
 mod tests {
-    use super::{check_version, REQUIRED};
+    use super::{check_version, pick, REQUIRED};
     use crate::error::ShellError;
+    use std::path::{Path, PathBuf};
+
+    #[test]
+    fn uses_the_node_next_to_the_app_when_it_exists() {
+        let dir = Path::new("app");
+        let chosen = pick(Some(dir), |path| path == dir.join("node.exe"));
+        assert_eq!(chosen, dir.join("node.exe"));
+    }
+
+    #[test]
+    fn falls_back_to_the_machine_node_without_the_bundled_one() {
+        assert_eq!(
+            pick(Some(Path::new("app")), |_| false),
+            PathBuf::from("node")
+        );
+        assert_eq!(pick(None, |_| true), PathBuf::from("node"));
+    }
 
     #[test]
     fn accepts_the_required_version_and_newer() {
