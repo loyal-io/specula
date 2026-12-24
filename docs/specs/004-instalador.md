@@ -1,6 +1,6 @@
 # 004 · Instalador do Windows e primeiro release
 
-Status: **proposta, aguardando aprovação do mantenedor** (2026-12-24). Antecipa a fase B da spec 001
+Status: **aprovada pelo mantenedor** (2026-12-24); implementação em andamento (etapas 2 e 3). Antecipa a fase B da spec 001
 ("Fase B: instalador") para a `0.1.0`. Nenhuma dependência nova no código do projeto; as
 ferramentas de build novas estão em "Ferramentas novas" e cada uma só entra com o ok do mantenedor.
 
@@ -62,8 +62,15 @@ não dispara outro fluxo). Roda só quando o release-please cria a Release, num 
    página oficial do Node.
 4. Monta o instalador NSIS (a ferramenta é baixada pelo Tauri).
 5. **Confere antes de anexar:** a versão mostrada é a de release (nunca `dev`); nenhum caminho de
-   usuário (`C:\Users\…`) nos arquivos que entram no instalador; o `node.exe` bate com o SHA-256.
+   usuário (`C:\Users\…`) nos arquivos que entram no instalador, a não ser o usuário genérico do
+   servidor do GitHub (`runneradmin`); o `node.exe` bate com o SHA-256 gravado em
+   `scripts/node-runtime.json`.
 6. Gera o SHA-256 do instalador e a atestação de origem do GitHub, e anexa tudo à Release.
+
+**Ensaio manual:** o fluxo também roda por disparo manual (Actions, "Run workflow"). Monta o
+instalador a partir do commit escolhido, sem criar Release, sem prova de origem e sem conferir a
+versão de release (ela é `dev` de propósito), e o guarda como arquivo do fluxo por 7 dias. Serve para
+testar o fluxo antes do `0.1.0-rc.1`.
 
 Todas as actions entram **fixadas pelo SHA do commit**, nunca pela tag (também a do release-please,
 o TODO que já existe no workflow).
@@ -74,6 +81,7 @@ o TODO que já existe no workflow).
 | ------------------------------------------------------------- | ---------------------------------- |
 | `actions/checkout`, `pnpm/action-setup`, `actions/setup-node` | baixar o código e preparar o build |
 | `actions/attest-build-provenance`                             | prova de origem do instalador      |
+| `actions/upload-artifact`, só no ensaio manual                | guardar o instalador de ensaio     |
 | NSIS (baixado pelo Tauri na primeira build)                   | gerar o instalador                 |
 
 O Rust e o `gh` já vêm no servidor do GitHub. Nome, versão e SHA de cada uma são apresentados ao
