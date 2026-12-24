@@ -1,22 +1,136 @@
-# Release do Specula (docs/versioning.md, "Processo de release").
+# Release do Specula (docs/versioning.md, "Processo de release" e docs/specs/004-instalador.md).
 # A cada push na main, mantém aberto um PR de release com a próxima versão e o CHANGELOG.
-# Ao fazer o merge desse PR, cria a tag `vX.Y.Z` e a Release no GitHub.
+# Ao fazer o merge desse PR, cria a tag `vX.Y.Z` e a Release no GitHub; em seguida monta o
+# instalador do Windows a partir do commit da tag e o anexa à Release.
+# Disparo manual (Actions > release-please > Run workflow): ensaio. Monta o instalador a partir do
+# commit escolhido, sem criar Release, e o guarda como arquivo do fluxo por 7 dias.
+# Toda action vai fixada pelo SHA do commit (a tag, ao lado, é só para leitura).
 name: release-please
 
 on:
   push:
     branches: [main]
+  workflow_dispatch:
 
-permissions:
-  contents: write
-  pull-requests: write
+permissions: {}
 
 jobs:
   release-please:
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
     steps:
-      # TODO(quando o repositório for para o GitHub): fixar pelo SHA do commit, não pela tag.
-      - uses: googleapis/release-please-action@v4
+      - id: release
+        uses: googleapis/release-please-action@5c625bfb5d1ff62eadeeb3772007f7f66fdcf071 # v4.4.1
         with:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
+
+  # Uma Release criada pelo robô não dispara outro fluxo: por isso o instalador sai neste mesmo.
+  installer:
+    needs: release-please
+    if: ${{ !cancelled() && (needs.release-please.outputs.release_created == 'true' || github.event_name == 'workflow_dispatch') }}
+    runs-on: windows-2025
+    timeout-minutes: 40
+    permissions:
+      contents: write # anexar o instalador à Release
+      id-token: write # prova de origem
+      attestations: write # prova de origem
+    env:
+      TAG: ${{ needs.release-please.outputs.tag_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      # O commit da tag, com o histórico: a versão do app é calculada pelo git.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.release-please.outputs.tag_name || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@9bbca1e9dc2902adb87e8780fe5c98796985a62d # v6.1.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.23.0
+
+      - name: Instala as dependências
+        run: pnpm install --frozen-lockfile
+
+      - name: Confere o projeto
+        run: |
+          pnpm lint
+          pnpm type-check
+          pnpm test
+
+      - name: Gera a tela, o server e o comando
+        run: pnpm build
+
+      # O Node que vai no instalador: o oficial, conferido contra o SHA-256 gravado no repositório.
+      - name: Baixa o Node oficial
+        shell: pwsh
+        run: |
+          $node = Get-Content scripts/node-runtime.json -Raw | ConvertFrom-Json
+          $url = "https://nodejs.org/dist/v$($node.version)/$($node.file)"
+          Invoke-WebRequest -Uri $url -OutFile $node.file
+          $hash = (Get-FileHash $node.file -Algorithm SHA256).Hash.ToLower()
+          if ($hash -ne $node.sha256) { throw "SHA-256 do Node diferente do gravado: $hash" }
+          Expand-Archive $node.file -DestinationPath node-extracted
+          $dir = Join-Path node-extracted ([IO.Path]::GetFileNameWithoutExtension($node.file))
+          Copy-Item (Join-Path $dir 'node.exe') dist/node.exe
+          Copy-Item (Join-Path $dir 'LICENSE') dist/node-LICENSE.txt
+          $found = (& dist/node.exe --version).Trim()
+          if ($found -ne "v$($node.version)") { throw "Node embutido é $found" }
+
+      - name: Monta o instalador
+        working-directory: apps/desktop
+        run: pnpm exec tauri build --config src-tauri/tauri.installer.conf.json --bundles nsis
+
+      - name: Confere o que vai no instalador
+        shell: pwsh
+        run: |
+          # A versão tem de ser a da release, nunca "dev". No ensaio (sem tag) ela é de dev, de propósito.
+          if ($env:TAG) {
+            $version = (& node dist/cli.mjs --version) -join ' '
+            node scripts/installer-checks.ts version $env:TAG $version
+            if ($LASTEXITCODE -ne 0) { throw 'versão de desenvolvimento no build' }
+          }
+          # Só o usuário genérico do servidor do GitHub pode aparecer nos caminhos.
+          node scripts/installer-checks.ts users runneradmin `
+            dist/server.mjs dist/cli.mjs dist/client dist/specula.cmd dist/version.json `
+            apps/desktop/src-tauri/target/release/Specula.exe
+          if ($LASTEXITCODE -ne 0) { throw 'caminho de usuário nos arquivos do instalador' }
+
+      - name: Calcula o SHA-256
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem apps/desktop/src-tauri/target/release/bundle/nsis/*-setup.exe
+          if (@($setup).Count -ne 1) { throw 'esperava 1 instalador' }
+          $hash = (Get-FileHash $setup.FullName -Algorithm SHA256).Hash.ToLower()
+          "$hash  $($setup.Name)" | Out-File "$($setup.FullName).sha256" -Encoding ascii
+          "SETUP=$($setup.FullName)" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+
+      - if: ${{ env.TAG != '' }}
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: ${{ env.SETUP }}
+
+      - name: Anexa à Release
+        if: ${{ env.TAG != '' }}
+        shell: pwsh
+        run: gh release upload $env:TAG $env:SETUP "$($env:SETUP).sha256" --repo $env:GITHUB_REPOSITORY
+
+      - name: Guarda o instalador do ensaio
+        if: ${{ env.TAG == '' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: instalador-ensaio
+          path: |
+            ${{ env.SETUP }}
+            ${{ env.SETUP }}.sha256
+          retention-days: 7
+          if-no-files-found: error
