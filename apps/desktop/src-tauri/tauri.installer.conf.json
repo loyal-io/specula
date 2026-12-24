@@ -1,5 +1,6 @@
 {
   "version": "../../../package.json",
+  "mainBinaryName": "Specula",
   "bundle": {
     "active": true,
     "targets": ["nsis"],
@@ -21,7 +22,8 @@
       "nsis": {
         "installMode": "currentUser",
         "languages": ["PortugueseBR"],
-        "displayLanguageSelector": false
+        "displayLanguageSelector": false,
+        "installerHooks": "./windows/hooks.nsh"
       }
     }
   }
