@@ -16,9 +16,6 @@ export interface FileSource {
   /** A pasta escolhida, só para exibir. */
   readonly folder: FolderInfo
 
-  /** Todos os arquivos e pastas, sem as pastas ignoradas e sem links simbólicos. */
-  listEntries(): Promise<Entry[]>
-
   /**
    * Filhos diretos de uma pasta (`''` = a raiz), sem ordem e sem links simbólicos. Nada é
    * escondido: `.git` e `node_modules` aparecem. Falha com `AppError`: `path_outside_root`,

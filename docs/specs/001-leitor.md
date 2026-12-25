@@ -106,16 +106,17 @@ Protocolo: **REST + SSE**, tudo em HTTP comum.
 
 Rotas separadas em grupos desde o começo (mantém os tipos do Hono rápidos quando crescer).
 
-| Grupo    | Rota                            | Devolve                                          |
-| -------- | ------------------------------- | ------------------------------------------------ |
-| `files`  | `GET /api/files/tree`           | a árvore de pastas, com a marcação de mudança    |
-| `files`  | `GET /api/files/content?path=…` | o conteúdo do arquivo                            |
-| `files`  | `GET /api/files/raw?path=…`     | imagem local usada por um `.md` (passo 5b)       |
-| `git`    | `GET /api/git/diff?path=…`      | o diff do arquivo contra o último commit         |
-| `events` | `GET /api/events`               | fluxo ao vivo (SSE): "algo mudou em tal caminho" |
-| `app`    | `GET /api/app/version`          | a versão do Specula, para o rodapé               |
-| `state`  | `GET /api/state`                | o que o Specula lembra (geral e desta pasta)     |
-| `state`  | `PUT /api/state`                | grava o que o Specula lembra                     |
+| Grupo    | Rota                             | Devolve                                                           |
+| -------- | -------------------------------- | ----------------------------------------------------------------- |
+| `files`  | `GET /api/files/children?path=…` | os filhos diretos de uma pasta (a árvore é lida um nível por vez) |
+| `files`  | `GET /api/files/folder`          | o nome e o caminho da pasta aberta                                |
+| `files`  | `GET /api/files/content?path=…`  | o conteúdo do arquivo                                             |
+| `files`  | `GET /api/files/raw?path=…`      | imagem local usada por um `.md` (passo 5b)                        |
+| `git`    | `GET /api/git/diff?path=…`       | o diff do arquivo contra o último commit                          |
+| `events` | `GET /api/events`                | fluxo ao vivo (SSE): "algo mudou em tal caminho"                  |
+| `app`    | `GET /api/app/version`           | a versão do Specula, para o rodapé                                |
+| `state`  | `GET /api/state`                 | o que o Specula lembra (geral e desta pasta)                      |
+| `state`  | `PUT /api/state`                 | grava o que o Specula lembra                                      |
 
 - Entrada validada com o `validator` que já vem no Hono (sem pacote extra).
 - Erros viram um tipo único de `shared/errors`, com código. A tela mostra a mensagem pelo código.
@@ -434,14 +435,14 @@ Já existe `shared/src/events/types.ts` (`ChangeBatch`, `FileChange`, `CHANGES_E
 
 Regra de dependência igual à de sempre (`domain` → `data` → `http`).
 
-| Camada   | Peça                      | Responsabilidade                                                                                                                                  |
-| -------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `domain` | `watch-path.ts`           | texto cru do evento → caminho relativo com `/` (`null` = sem nome = perda de eventos); `isIgnoredPath` (qualquer trecho em `IGNORED_DIRECTORIES`) |
-| `domain` | `change-accumulator.ts`   | acumula caminhos do lote com a dica de tipo, sem timer nem I/O; passou do limite = estouro                                                        |
-| `data`   | `ChangeSource` (contrato) | `subscribe(listener, onReady) → cancelar`; mensagens `changes`, `resync`, `failure`                                                               |
-| `data`   | `memory-change-source.ts` | versão de teste, com `emit()` e contagem de ouvintes                                                                                              |
-| `data`   | `disk-change-source.ts`   | watchers (ver "Watchers") + relógio + `lstat`; liga no 1º ouvinte e desliga no último                                                             |
-| `http`   | `events-routes.ts`        | `GET /api/events` com `streamSSE`; manda `ready`, repassa mensagens, cancela ao fechar                                                            |
+| Camada   | Peça                      | Responsabilidade                                                                           |
+| -------- | ------------------------- | ------------------------------------------------------------------------------------------ |
+| `domain` | `watch-path.ts`           | texto cru do evento → caminho relativo com `/` (`null` = sem nome = perda de eventos)      |
+| `domain` | `change-accumulator.ts`   | acumula caminhos do lote com a dica de tipo, sem timer nem I/O; passou do limite = estouro |
+| `data`   | `ChangeSource` (contrato) | `subscribe(listener, onReady) → cancelar`; mensagens `changes`, `resync`, `failure`        |
+| `data`   | `memory-change-source.ts` | versão de teste, com `emit()` e contagem de ouvintes                                       |
+| `data`   | `disk-change-source.ts`   | watchers (ver "Watchers") + relógio + `lstat`; liga no 1º ouvinte e desliga no último      |
+| `http`   | `events-routes.ts`        | `GET /api/events` com `streamSSE`; manda `ready`, repassa mensagens, cancela ao fechar     |
 
 - O filtro de ignorados é **o mesmo** de `listEntries`: se hoje ele mora em `data`, sobe para
   `domain` (sem mudar o comportamento) e as duas partes usam a mesma função.

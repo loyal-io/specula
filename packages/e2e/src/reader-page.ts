@@ -28,7 +28,7 @@ export interface Reader {
   savingState(action: () => Promise<void>): Promise<void>
   /** Tamanho da fonte do código aberto, em px. */
   codeFontSize(): Promise<number>
-  /** Começa a contar os `GET` da página a esse caminho (ex.: `/api/files/tree`); devolve o contador. */
+  /** Começa a contar os `GET` da página a esse caminho (ex.: `/api/files/children`); devolve o contador. */
   countRequests(pathname: string): () => number
 }
 

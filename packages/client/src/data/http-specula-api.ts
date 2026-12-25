@@ -15,8 +15,11 @@ export function createHttpSpeculaApi({ baseUrl, fetch }: HttpSpeculaApiOptions):
   const api = hc<AppType>(baseUrl, fetch ? { fetch } : {}).api
 
   return {
-    async tree() {
-      return (await send(() => api.files.tree.$get())).json()
+    async folder() {
+      return (await send(() => api.files.folder.$get())).json()
+    },
+    async children(path) {
+      return (await send(() => api.files.children.$get({ query: { path } }))).json()
     },
     async content(path) {
       return (await send(() => api.files.content.$get({ query: { path } }))).json()

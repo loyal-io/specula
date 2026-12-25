@@ -3,7 +3,6 @@ import { AppError } from '@specula/shared'
 import { describe, expect, test } from 'vitest'
 import {
   MAX_PATH_LENGTH,
-  isIgnoredPath,
   isInside,
   isSafeRelativePath,
   resolveInsideRoot,
@@ -84,18 +83,5 @@ describe('toRelativePath', () => {
 
   test('a raiz vira vazio', () => {
     expect(toRelativePath(root, root)).toBe('')
-  })
-})
-
-describe('isIgnoredPath', () => {
-  test.each(['.git', '.git/config', 'node_modules/vue/index.js', 'packages/a/dist/x.js'])(
-    'ignora %j',
-    (relative) => {
-      expect(isIgnoredPath(relative)).toBe(true)
-    },
-  )
-
-  test.each(['src/app.ts', 'distante/a.ts', 'gitignore', ''])('não ignora %j', (relative) => {
-    expect(isIgnoredPath(relative)).toBe(false)
   })
 })

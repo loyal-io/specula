@@ -33,25 +33,15 @@ async function errorCodeOf(response: Response): Promise<string | undefined> {
   return parseErrorBody(await response.json())?.code
 }
 
-describe('GET /api/files/tree', () => {
-  test('devolve a árvore, sem pastas ignoradas e sem git por enquanto', async () => {
-    const response = await client.api.files.tree.$get()
+describe('GET /api/files/folder', () => {
+  // Pegaria: a tela abrir sem nome/caminho da pasta escolhida.
+  test('devolve o nome e o caminho absoluto da pasta escolhida', async () => {
+    const response = await client.api.files.folder.$get()
     expect(response.status).toBe(200)
-    const tree = await response.json()
-    expect(tree.gitAvailable).toBe(false)
-    // Pegaria: a tela abrir sem nome/caminho da pasta, porque a rota esqueceu o `folder`.
-    expect(path.isAbsolute(tree.folder.path)).toBe(true)
-    expect(tree.folder.name).not.toBe('')
-    expect(path.basename(tree.folder.path)).toBe(tree.folder.name)
-    expect(tree.root.name).toBe('')
-    expect(tree.root.children.map((node) => node.name)).toEqual([
-      'docs',
-      'packages',
-      'src',
-      'grande.txt',
-      'logo.png',
-      'README.md',
-    ])
+    const folder = await response.json()
+    expect(path.isAbsolute(folder.path)).toBe(true)
+    expect(folder.name).not.toBe('')
+    expect(path.basename(folder.path)).toBe(folder.name)
   })
 })
 
@@ -217,13 +207,13 @@ describe('GET /api/files/content', () => {
 
 describe('trava de host', () => {
   test.each(['127.0.0.1:4317', 'localhost:4317', '[::1]:4317'])('atende %s', async (host) => {
-    expect((await get('/api/files/tree', host)).status).toBe(200)
+    expect((await get('/api/files/folder', host)).status).toBe(200)
   })
 
   test.each(['site-malicioso.com', 'site-malicioso.com:4317', '192.168.0.10:4317'])(
     'recusa %s',
     async (host) => {
-      const response = await get('/api/files/tree', host)
+      const response = await get('/api/files/folder', host)
       expect(response.status).toBe(403)
       expect(await errorCodeOf(response)).toBe('host_not_allowed')
     },

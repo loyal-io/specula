@@ -65,11 +65,6 @@ describe('FileSource (disco): links', () => {
     return createDiskFileSource(root)
   }
 
-  test('link para fora não aparece na lista', async () => {
-    const source = await rootWithLinkOutside()
-    expect(await source.listEntries()).toEqual([{ path: 'a.ts', kind: 'file' }])
-  })
-
   // Pegaria: o link para fora aparecer como pasta ao listar o nível.
   test('link para fora não aparece em listChildren', async () => {
     const source = await rootWithLinkOutside()

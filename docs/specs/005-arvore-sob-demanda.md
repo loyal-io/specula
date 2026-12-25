@@ -49,6 +49,8 @@ só é lido quando ela é aberta. A velocidade não depende de lista de nomes.
   filhos dela e com `loaded: false`.
 - `GET /api/files/tree` **sai**: não há mais "a árvore inteira". O contrato muda no mesmo passo em
   server, client e testes (pré-lançamento, sem compatibilidade a manter).
+- Rota nova: `GET /api/files/folder` devolve `{ name, path }` da pasta aberta (antes vinha junto
+  da árvore). Escolha aprovada pelo mantenedor no passo 3.
 - Tipos: `DirectoryNode` perde `children` obrigatório. A pasta lida guarda `children`; a não lida
   não tem (`children: TreeNode[] | null`; `null` = ainda não lida). Cabe ao software-architect
   fechar o desenho final na implementação do passo 1; o requisito é: **a tela nunca confunde

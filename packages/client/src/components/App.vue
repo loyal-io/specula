@@ -37,13 +37,18 @@ const { choice: themeChoice, cycle: cycleTheme } = useTheme(store)
 const { fontSize } = useFontSize(store)
 const { mode: markdownMode, select: selectMarkdownMode } = useMarkdownMode(store)
 const {
-  tree,
+  folder,
+  items: treeItems,
+  loaded: treeLoaded,
   loading: treeLoading,
   error: treeError,
   expanded: openFolders,
   load: loadTree,
   setExpanded,
   reveal,
+  loadAncestors,
+  hasFile,
+  hasNode,
 } = useFileTree(props.api, store)
 const { version, load: loadVersion } = useAppInfo(props.api)
 const openFile = useOpenFile(props.api, store)
@@ -52,7 +57,7 @@ const { path, file, error, slow, gone, open } = openFile
 // Ao vivo (passo 7): a situação vai para o rodapé; o detalhe técnico, só no modo de desenvolvimento.
 const { status: liveStatus } = useLiveUpdates(props.feed, {
   file: openFile,
-  tree: { tree, load: loadTree },
+  tree: { hasNode, load: loadTree },
 })
 const situation = computed(() => liveSituation(liveStatus.value, import.meta.env.DEV))
 
@@ -80,8 +85,11 @@ async function start(): Promise<void> {
   // O estado vem primeiro: ele diz qual foi o último arquivo e quais pastas estavam abertas.
   await store.load()
   await Promise.all([loadTree(), loadVersion()])
-  if (tree.value !== null) {
-    const target = initialFile(tree.value, store.view.value.folder.lastFile)
+  if (treeLoaded.value) {
+    const { lastFile } = store.view.value.folder
+    // O último arquivo pode estar numa pasta que o usuário fechou depois: lê as pastas dele antes.
+    if (lastFile !== null) await loadAncestors(lastFile)
+    const target = initialFile(hasFile, lastFile)
     if (target !== null) {
       await reveal(target)
       await open(target)
@@ -201,7 +209,9 @@ function onOpenLink(target: string, anchor: string): void {
     <div class="flex min-h-0 flex-1">
       <aside class="w-65 shrink-0 overflow-hidden border-r border-border">
         <FileTree
-          :tree="tree"
+          :folder="folder"
+          :items="treeItems"
+          :loaded="treeLoaded"
           :loading="treeLoading"
           :selected="path"
           :expanded="expandedFolders"
@@ -242,7 +252,7 @@ function onOpenLink(target: string, anchor: string): void {
           <template v-if="ready">
             <!-- Só sem árvore: se uma atualização falha, a árvore de antes continua na tela. -->
             <FileNotice
-              v-if="tree === null && treeError !== null"
+              v-if="!treeLoaded && treeError !== null"
               kind="tree-error"
               :code="treeError.code"
               retry
@@ -286,6 +296,6 @@ function onOpenLink(target: string, anchor: string): void {
       </div>
     </div>
 
-    <StatusBar :situation="situation" :folder-path="tree?.folder.path ?? null" :version="version" />
+    <StatusBar :situation="situation" :folder-path="folder?.path ?? null" :version="version" />
   </div>
 </template>

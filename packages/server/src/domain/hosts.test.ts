@@ -27,7 +27,7 @@ describe('isLocalHost', () => {
 })
 
 describe('isApiPath', () => {
-  test.each(['/api', '/api/', '/api/files/tree', '/api/files/content?path=a.ts'])(
+  test.each(['/api', '/api/', '/api/files/folder', '/api/files/content?path=a.ts'])(
     '%s é da API',
     (url) => {
       expect(isApiPath(url)).toBe(true)

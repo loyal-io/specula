@@ -29,12 +29,9 @@ export {
   MAX_FILE_BYTES,
   type ChildNode,
   type DirectoryChildren,
-  type DirectoryNode,
   type FileContent,
   type FileNode,
-  type FileTree,
   type FolderInfo,
-  type TreeNode,
   type UnreadDirectoryNode,
 } from './files/types.ts'
 export type { DiffHunk, DiffLine, FileDiff } from './git/types.ts'

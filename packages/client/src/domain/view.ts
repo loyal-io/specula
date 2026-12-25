@@ -1,6 +1,5 @@
 // Regras puras da tela: tema, tamanho da fonte e qual arquivo mostrar ao abrir (spec 001, "Tela").
-import { FONT_SIZE, type FileTree, type ThemeChoice } from '@specula/shared'
-import { hasFile } from './tree.ts'
+import { FONT_SIZE, type ThemeChoice } from '@specula/shared'
 
 export type Theme = 'light' | 'dark'
 
@@ -41,10 +40,14 @@ export const README_PATH = 'README.md'
 
 /**
  * Ao abrir: o último arquivo visto (se ainda existir), o `README.md` da raiz (se houver) ou nenhum
- * (`null`: a tela mostra "Escolha um arquivo na árvore").
+ * (`null`: a tela mostra "Escolha um arquivo na árvore"). `hasFile` diz se um caminho é um arquivo
+ * já lido; arquivo dentro de pasta ainda não lida não é encontrado.
  */
-export function initialFile(tree: FileTree, lastFile: string | null): string | null {
-  if (lastFile !== null && hasFile(tree.root, lastFile)) return lastFile
-  if (hasFile(tree.root, README_PATH)) return README_PATH
+export function initialFile(
+  hasFile: (path: string) => boolean,
+  lastFile: string | null,
+): string | null {
+  if (lastFile !== null && hasFile(lastFile)) return lastFile
+  if (hasFile(README_PATH)) return README_PATH
   return null
 }

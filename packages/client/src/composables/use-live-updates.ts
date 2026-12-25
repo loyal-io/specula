@@ -1,4 +1,4 @@
-import { CHANGES_EVENT, RESYNC_EVENT, type FileTree } from '@specula/shared'
+import { CHANGES_EVENT, RESYNC_EVENT } from '@specula/shared'
 import { getCurrentScope, onScopeDispose, shallowRef, type Ref } from 'vue'
 import {
   EMPTY_PLAN,
@@ -8,7 +8,6 @@ import {
   type LivePlan,
   type LiveView,
 } from '#domain/live-plan.ts'
-import { findNode } from '#domain/tree.ts'
 import type { LiveFeed, LiveNotice, LiveStatus } from '#data/live-feed.ts'
 import { animationFrame, type FrameScheduler } from './frame-scheduler.ts'
 
@@ -30,7 +29,8 @@ export interface LiveTargets {
     markGone(): void
   }
   tree: {
-    tree: Readonly<Ref<FileTree | null>>
+    /** `true` se o caminho (arquivo ou pasta) já foi lido. */
+    hasNode(path: string): boolean
     load(): Promise<void>
   }
 }
@@ -103,10 +103,9 @@ export function useLiveUpdates(
   let cancelFrame: (() => void) | null = null
 
   function view(): LiveView {
-    const tree = targets.tree.tree.value
     return {
       openPath: targets.file.path.value,
-      inTree: (path) => tree !== null && findNode(tree.root, path) !== null,
+      inTree: (path) => targets.tree.hasNode(path),
     }
   }
 

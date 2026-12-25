@@ -15,9 +15,28 @@ export function runSpeculaApiContract(
   create: (seed: SpeculaSeed) => Promise<SpeculaApi>,
 ): void {
   describe(`SpeculaApi (${name})`, () => {
-    test('devolve a árvore', async () => {
+    test('devolve o nome e o caminho da pasta', async () => {
       const api = await create(SAMPLE_FOLDER)
-      expect(await api.tree()).toEqual(SAMPLE_FOLDER.tree)
+      expect(await api.folder()).toEqual(SAMPLE_FOLDER.folder)
+    })
+
+    test('devolve um nível: pastas primeiro, pasta filha não lida', async () => {
+      const api = await create(SAMPLE_FOLDER)
+      expect(await api.children('')).toEqual({
+        path: '',
+        children: [
+          { kind: 'directory', name: 'src', path: 'src', changed: true, loaded: false },
+          { kind: 'file', name: 'README.md', path: 'README.md', changed: false },
+        ],
+        truncated: null,
+      })
+    })
+
+    test('arquivo no lugar de pasta: `not_a_directory`', async () => {
+      const api = await create(SAMPLE_FOLDER)
+      const error = await api.children('README.md').catch((caught: unknown) => caught)
+      expect(error).toBeInstanceOf(AppError)
+      expect(error).toMatchObject({ code: 'not_a_directory' })
     })
 
     test('devolve o conteúdo, com o tamanho em bytes', async () => {

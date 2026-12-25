@@ -1,4 +1,10 @@
-import type { FileContent, FileTree, VersionInfo, ViewState } from '@specula/shared'
+import type {
+  DirectoryChildren,
+  FileContent,
+  FolderInfo,
+  VersionInfo,
+  ViewState,
+} from '@specula/shared'
 
 /**
  * Contrato do que a tela pede ao server. Toda falha vira `AppError` (o mesmo código do server).
@@ -6,8 +12,13 @@ import type { FileContent, FileTree, VersionInfo, ViewState } from '@specula/sha
  * As duas passam no mesmo teste de contrato (`specula-api.contract.ts`).
  */
 export interface SpeculaApi {
-  /** A árvore inteira da pasta escolhida. */
-  tree(): Promise<FileTree>
+  /** Nome e caminho da pasta escolhida, para o título da árvore e o rodapé. */
+  folder(): Promise<FolderInfo>
+  /**
+   * Os filhos diretos de uma pasta (`''` = a raiz), um nível só. Falha com `not_found`,
+   * `not_a_directory`, `path_outside_root`…
+   */
+  children(path: string): Promise<DirectoryChildren>
   /** Conteúdo de um arquivo. Falha com `not_found`, `not_a_file`, `file_too_large`… */
   content(path: string): Promise<FileContent>
   /** Versão do Specula, para o rodapé. */

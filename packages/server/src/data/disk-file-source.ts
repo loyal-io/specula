@@ -7,12 +7,7 @@ import {
   assertSizeAllowed,
   toFileContent,
 } from '#domain/content.ts'
-import {
-  isIgnoredDirectoryName,
-  isInside,
-  resolveInsideRoot,
-  toRelativePath,
-} from '#domain/paths.ts'
+import { isInside, resolveInsideRoot, toRelativePath } from '#domain/paths.ts'
 import { describeFolder, type Entry } from '#domain/tree.ts'
 import type { FileSource } from './file-source.ts'
 
@@ -21,23 +16,6 @@ export function createDiskFileSource(root: string): FileSource {
   // Caminho real da raiz (sem links), calculado uma vez: é a referência da trava contra fuga.
   let realRoot: Promise<string> | null = null
   const getRealRoot = () => (realRoot ??= realpath(root))
-
-  async function walk(absoluteDir: string, entries: Entry[]): Promise<void> {
-    const children = await readdir(absoluteDir, { withFileTypes: true })
-    for (const child of children) {
-      // Links (e junções do Windows) ficam de fora: poderiam apontar para fora da pasta.
-      if (child.isSymbolicLink()) continue
-      const absolute = path.join(absoluteDir, child.name)
-      const relative = toRelativePath(root, absolute)
-      if (child.isDirectory()) {
-        if (isIgnoredDirectoryName(child.name)) continue
-        entries.push({ path: relative, kind: 'directory' })
-        await walk(absolute, entries)
-      } else if (child.isFile()) {
-        entries.push({ path: relative, kind: 'file' })
-      }
-    }
-  }
 
   /** Caminho pedido → absoluto dentro da pasta. Pasta de dependência ou build também se lê. */
   function resolveVisible(relativePath: string): { absolute: string; normalized: string } {
@@ -70,12 +48,6 @@ export function createDiskFileSource(root: string): FileSource {
 
   return {
     folder: describeFolder(root),
-
-    async listEntries() {
-      const entries: Entry[] = []
-      await walk(root, entries)
-      return entries
-    },
 
     async listChildren(relativePath) {
       const absolute = resolveInsideRoot(root, relativePath)

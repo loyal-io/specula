@@ -1,7 +1,7 @@
 import { isIgnoredDirectoryName, isSafeRelativePath } from './paths.ts'
 
 // Caminhos que o `fs.watch` entrega. Puro: sem disco, sem timer.
-// O filtro de ignorados usa a mesma lista de `listEntries` (`isIgnoredDirectoryName`).
+// O filtro de ignorados usa a lista de pastas de dependência e build (`isIgnoredDirectoryName`).
 
 const SLASH = 47
 const BACKSLASH = 92

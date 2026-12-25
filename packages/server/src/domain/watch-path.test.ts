@@ -6,7 +6,7 @@ import { isIgnoredWatchPath, toWatchPath } from './watch-path.ts'
 // `null` (sem nome, absoluto, com ..) vira `resync`.
 
 describe('isIgnoredWatchPath', () => {
-  // Pegaria: a lista do watcher divergir da de `listEntries` (pasta nova ignorada na árvore, mas
+  // Pegaria: a lista do watcher divergir da lista compartilhada (pasta nova ignorada, mas
   // avisando ao vivo).
   test.each(IGNORED_DIRECTORIES)(
     'toda pasta ignorada da lista compartilhada (%s) é ignorada',

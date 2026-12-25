@@ -1,42 +1,35 @@
 // @vitest-environment jsdom
-import type { FileTree } from '@specula/shared'
+import { AppError, type FolderInfo } from '@specula/shared'
 import { flushPromises, mount } from '@vue/test-utils'
 import { assert, describe, expect, test, vi } from 'vitest'
+import type { FolderItem, TreeItem } from '#domain/tree.ts'
 import FileTreeView from './FileTree.vue'
 
 // Spec 001, passo 5.5 + docs/ux/tela-leitor.md (seções 1, 3 e 4): árvore de pastas. O teclado e o
 // ARIA vêm do Reka UI; aqui se confere a ligação com os dados e o que a tela promete.
 
 // Fixture local: componente não importa `data/` (regra de camada).
-const TREE: FileTree = {
-  folder: { name: 'exemplo', path: '/projetos/exemplo' },
-  gitAvailable: true,
-  root: {
-    kind: 'directory',
-    name: '',
-    path: '',
-    changed: true,
-    children: [
-      {
-        kind: 'directory',
-        name: 'src',
-        path: 'src',
-        changed: true,
-        children: [{ kind: 'file', name: 'app.ts', path: 'src/app.ts', changed: true }],
-      },
-      { kind: 'file', name: 'README.md', path: 'README.md', changed: false },
-    ],
-  },
-}
+const FOLDER: FolderInfo = { name: 'exemplo', path: '/projetos/exemplo' }
 
-const EMPTY_TREE: FileTree = {
-  folder: { name: 'vazia', path: '/projetos/vazia' },
-  gitAvailable: true,
-  root: { kind: 'directory', name: '', path: '', changed: false, children: [] },
-}
+const ITEMS: TreeItem[] = [
+  {
+    kind: 'directory',
+    name: 'src',
+    path: 'src',
+    changed: true,
+    state: 'loaded',
+    error: null,
+    children: [{ kind: 'file', name: 'app.ts', path: 'src/app.ts', changed: true }],
+  },
+  { kind: 'file', name: 'README.md', path: 'README.md', changed: false },
+]
+
+const EMPTY_FOLDER: FolderInfo = { name: 'vazia', path: '/projetos/vazia' }
 
 interface Options {
-  tree?: FileTree | null
+  /** `null`: a árvore ainda não chegou. */
+  items?: TreeItem[] | null
+  folder?: FolderInfo
   loading?: boolean
   selected?: string | null
   expanded?: string[]
@@ -44,9 +37,12 @@ interface Options {
 
 function view(options: Options = {}) {
   const onExpanded = vi.fn()
+  const items = options.items === undefined ? ITEMS : options.items
   const wrapper = mount(FileTreeView, {
     props: {
-      tree: options.tree === undefined ? TREE : options.tree,
+      folder: items === null ? null : (options.folder ?? FOLDER),
+      items: items ?? [],
+      loaded: items !== null,
       loading: options.loading ?? false,
       selected: options.selected ?? null,
       expanded: options.expanded ?? [],
@@ -170,7 +166,7 @@ describe('FileTree', () => {
 
   test('carregando, sem árvore: esqueleto de 6 barras, sem texto e sem árvore', () => {
     // Pegaria: tela em branco (ou spinner girando) enquanto a árvore chega.
-    const { wrapper } = view({ tree: null, loading: true })
+    const { wrapper } = view({ items: null, loading: true })
     const busy = wrapper.find('[aria-busy="true"]')
     expect(busy.exists()).toBe(true)
     expect(busy.findAll('[aria-hidden="true"]')).toHaveLength(6)
@@ -187,7 +183,7 @@ describe('FileTree', () => {
 
   test('pasta sem itens mostra "Pasta vazia" e o nome da pasta', () => {
     // Pegaria: árvore vazia sem aviso (parece que quebrou).
-    const { wrapper } = view({ tree: EMPTY_TREE })
+    const { wrapper } = view({ items: [], folder: EMPTY_FOLDER })
     expect(wrapper.text()).toContain('Pasta vazia')
     expect(wrapper.text()).toContain('vazia')
     expect(wrapper.find('[role="tree"]').exists()).toBe(false)
@@ -195,7 +191,7 @@ describe('FileTree', () => {
 
   test('falha na leitura (sem árvore e sem carregar) não mostra nada', () => {
     // Pegaria: "Pasta vazia" aparecendo quando na verdade a leitura falhou.
-    const { wrapper } = view({ tree: null, loading: false })
+    const { wrapper } = view({ items: null, loading: false })
     expect(wrapper.text()).toBe('')
     expect(wrapper.find('[aria-busy]').exists()).toBe(false)
     expect(wrapper.find('[role="tree"]').exists()).toBe(false)
@@ -204,18 +200,58 @@ describe('FileTree', () => {
   test('nomes com marcação HTML aparecem como texto', () => {
     // Pegaria: nome de arquivo malicioso virando HTML na árvore.
     const name = '<img src=x onerror=alert(1)>.ts'
-    const tree: FileTree = {
-      ...EMPTY_TREE,
-      root: {
-        kind: 'directory',
-        name: '',
-        path: '',
-        changed: false,
-        children: [{ kind: 'file', name, path: name, changed: false }],
-      },
-    }
-    const { wrapper } = view({ tree })
+    const nodes: TreeItem[] = [{ kind: 'file', name, path: name, changed: false }]
+    const { wrapper } = view({ items: nodes })
     expect(wrapper.find('img:not([data-file-logo])').exists()).toBe(false)
     expect(items(wrapper).map((item) => item.text())).toEqual([name])
+  })
+})
+
+describe('FileTree: estados da pasta (spec 005)', () => {
+  function folderItem(overrides: Partial<FolderItem>): TreeItem {
+    return {
+      kind: 'directory',
+      name: 'docs',
+      path: 'docs',
+      changed: false,
+      state: 'unread',
+      error: null,
+      children: [],
+      ...overrides,
+    }
+  }
+
+  test('pasta não lida e pasta lida vazia aparecem como pasta, nunca como arquivo', () => {
+    // Pegaria: pasta ainda não lida virar item sem seta (não dá para abrir e pedir os filhos).
+    const unread = view({ items: [folderItem({ state: 'unread' })] })
+    const empty = view({ items: [folderItem({ state: 'loaded' })] })
+    expect(itemNamed(unread.wrapper, 'docs').attributes('aria-expanded')).toBe('false')
+    expect(itemNamed(empty.wrapper, 'docs').attributes('aria-expanded')).toBe('false')
+  })
+
+  test('pasta carregando: item ocupado (aria-busy); as demais não', () => {
+    // Pegaria: pasta lenta sem sinal de que está carregando (parece vazia ou travada).
+    const { wrapper } = view({
+      items: [
+        folderItem({ state: 'loading' }),
+        folderItem({ name: 'src', path: 'src', state: 'loaded' }),
+      ],
+    })
+    expect(itemNamed(wrapper, 'docs').attributes('aria-busy')).toBe('true')
+    expect(itemNamed(wrapper, 'src').attributes('aria-busy')).toBeUndefined()
+  })
+
+  test('pasta que falhou: o motivo fica na dica do nome; pasta sem falha leva só o nome', () => {
+    // Pegaria: falha de uma pasta sem nenhum jeito de saber o motivo.
+    const { wrapper } = view({
+      items: [
+        folderItem({ state: 'failed', error: new AppError('connection_lost') }),
+        folderItem({ name: 'src', path: 'src', state: 'loaded' }),
+      ],
+    })
+    expect(itemNamed(wrapper, 'docs').find('span').attributes('title')).toBe(
+      'docs: A conexão com o Specula foi interrompida.',
+    )
+    expect(itemNamed(wrapper, 'src').find('span').attributes('title')).toBe('src')
   })
 })

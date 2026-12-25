@@ -1,6 +1,6 @@
 // Qual ícone cada item da árvore usa (spec 001, "Estrutura da tela"). Devolve só um nome neutro;
 // quem desenha é o componente: logo (`file-logos.ts`) ou, no que não tem logo, um ícone genérico.
-import type { TreeNode } from '@specula/shared'
+import type { TreeItem } from './tree.ts'
 import { FILE_LOGOS, type FileLogoName } from './file-logos.ts'
 import { extensionOf, languageFor, TEXT_LANGUAGE } from './language.ts'
 
@@ -164,7 +164,7 @@ function directoryIcon(name: string, expanded: boolean): FileIconName {
 }
 
 /** Logo da pasta (fechada ou aberta), do arquivo por nome ou extensão; sem logo, um ícone genérico. */
-export function iconFor(node: TreeNode, expanded: boolean): FileIconName {
+export function iconFor(node: Pick<TreeItem, 'kind' | 'path'>, expanded: boolean): FileIconName {
   const name = baseName(node.path)
   if (node.kind === 'directory') return directoryIcon(name, expanded)
   if (/\.(test|spec)\.[cm]?tsx?$/.test(name)) return 'test-ts'

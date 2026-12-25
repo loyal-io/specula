@@ -6,11 +6,17 @@ import { expect, test } from '#support/test.ts'
 // Ao vivo (spec 001, passo 7.8): o teste grava na cópia da fixture com a tela aberta e confere só o
 // que o usuário vê. Nunca espera tempo fixo: toda espera é por um estado da tela.
 
-/** A rota que a tela usa para buscar a árvore inteira. */
-const TREE_PATH = '/api/files/tree'
+/** A rota que a tela usa para ler uma pasta (um nível por vez, spec 005). */
+const TREE_PATH = '/api/files/children'
 
-/** Teto de buscas da árvore para a rajada de 50 arquivos (medido: ver o relatório do 7.8). */
-const BURST_MAX_TREE_REQUESTS = 3
+/**
+ * Pedidos de uma releitura da árvore nos testes abaixo: a raiz e a pasta `docs`, que está aberta
+ * (a releitura pede a raiz mais cada pasta aberta).
+ */
+const REQUESTS_PER_RELOAD = 2
+
+/** Teto de releituras da árvore para a rajada de 50 arquivos (medido: ver o relatório do 7.8). */
+const BURST_MAX_RELOADS = 3
 
 const GUIDE_EDITED = '# Guia\n\nTexto novo gravado pelo teste.\n'
 
@@ -86,13 +92,14 @@ test('gravar em node_modules não faz a tela buscar a árvore', async ({ app, re
     await expect(reader.content.getByText('Texto novo gravado pelo teste.')).toBeVisible()
   })
 
-  // Sentinela 2: um arquivo novo pede a árvore uma vez. Se o `node_modules` tivesse pedido também
-  // (a árvore vem um quadro depois do arquivo), a contagem passaria de 1.
+  // Sentinela 2: um arquivo novo pede a árvore uma vez (uma releitura). Se o `node_modules` tivesse
+  // pedido também (a árvore vem um quadro depois do arquivo), a contagem passaria de uma releitura.
+  // A pasta `node_modules` aparece (spec 005: nada fica escondido), mas fechada: sem leitura dela.
   await evidence.step('cria uma sentinela: só ela pediu a árvore', async () => {
     await writeFile(path.join(app.root, 'sentinela.txt'), 'sentinela\n', 'utf8')
     await expect(reader.item('sentinela.txt')).toBeVisible()
-    expect(treeRequests() - before).toBe(1)
-    await expect(reader.item('node_modules')).toHaveCount(0)
+    expect(treeRequests() - before).toBe(REQUESTS_PER_RELOAD)
+    await expect(reader.item('node_modules')).toBeVisible()
   })
 })
 
@@ -128,10 +135,10 @@ test('uma rajada de 50 arquivos chega inteira e com poucas buscas', async ({
   await evidence.step('cria uma sentinela e conta as buscas da árvore', async () => {
     await writeFile(path.join(app.root, 'sentinela.txt'), 'sentinela\n', 'utf8')
     await expect(reader.item('sentinela.txt')).toBeVisible()
-    const burst = treeRequests() - before - 1
+    const burst = (treeRequests() - before) / REQUESTS_PER_RELOAD - 1
     test.info().annotations.push({ type: 'buscas da árvore na rajada', description: String(burst) })
     expect(burst).toBeGreaterThanOrEqual(1)
-    expect(burst).toBeLessThanOrEqual(BURST_MAX_TREE_REQUESTS)
+    expect(burst).toBeLessThanOrEqual(BURST_MAX_RELOADS)
   })
 })
 

@@ -4,7 +4,7 @@
 /** Acima disso o arquivo não é aberto (`file_too_large`). */
 export const MAX_FILE_BYTES = 1024 * 1024
 
-/** Pastas que nunca entram na árvore nem nos avisos ao vivo. */
+/** Pastas de dependência e build: não geram avisos ao vivo. A árvore as mostra, fechadas. */
 export const IGNORED_DIRECTORIES = ['.git', 'node_modules', '.nuxt', '.output', 'dist'] as const
 
 export interface FileNode {
@@ -14,18 +14,6 @@ export interface FileNode {
   /** Diferente do último commit (ou novo, ainda sem commit). */
   changed: boolean
 }
-
-export interface DirectoryNode {
-  kind: 'directory'
-  name: string
-  path: string
-  /** Algum arquivo dentro dela, em qualquer nível, está `changed`. */
-  changed: boolean
-  /** Pastas primeiro, depois arquivos; cada grupo em ordem alfabética. */
-  children: TreeNode[]
-}
-
-export type TreeNode = FileNode | DirectoryNode
 
 /** Mais filhos que isso numa pasta: a resposta traz só os primeiros (`truncated`). */
 export const MAX_CHILDREN = 5000
@@ -57,14 +45,6 @@ export interface FolderInfo {
   name: string
   /** Caminho absoluto, como o sistema escreve. Nunca usado para abrir arquivos. */
   path: string
-}
-
-/** A árvore inteira: a raiz é a própria pasta escolhida (`path` vazio). */
-export interface FileTree {
-  folder: FolderInfo
-  root: DirectoryNode
-  /** `false` quando a pasta não é um repositório git (tudo fica `changed: false`). */
-  gitAvailable: boolean
 }
 
 export interface FileContent {

@@ -45,11 +45,6 @@ export function toRelativePath(root: string, absolute: string): string {
   return path.relative(root, absolute).split(path.sep).join('/')
 }
 
-/** `true` se algum pedaço do caminho é uma pasta ignorada (`.git`, `node_modules`…). */
-export function isIgnoredPath(relativePath: string): boolean {
-  return relativePath.split('/').some((segment) => ignored.has(segment))
-}
-
 export function isIgnoredDirectoryName(name: string): boolean {
   return ignored.has(name)
 }

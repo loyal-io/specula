@@ -28,35 +28,32 @@ interface Options {
 function makeSeed(options: Options = {}): SpeculaSeed {
   const withReadme = options.withReadme ?? true
   return {
-    tree: {
-      folder: { name: 'exemplo', path: '/projetos/exemplo' },
-      gitAvailable: true,
-      root: {
-        kind: 'directory',
-        name: '',
-        path: '',
-        changed: false,
-        children: [
-          ...(withReadme
-            ? [{ kind: 'file' as const, name: 'README.md', path: 'README.md', changed: false }]
-            : []),
-          {
-            kind: 'directory',
-            name: 'docs',
-            path: 'docs',
-            changed: false,
-            children: [{ kind: 'file', name: 'guia.md', path: 'docs/guia.md', changed: false }],
-          },
-          {
-            kind: 'directory',
-            name: 'src',
-            path: 'src',
-            changed: false,
-            children: [{ kind: 'file', name: 'app.ts', path: 'src/app.ts', changed: false }],
-          },
-          { kind: 'file', name: 'sumiu.ts', path: 'sumiu.ts', changed: false },
-        ],
-      },
+    folder: { name: 'exemplo', path: '/projetos/exemplo' },
+    root: {
+      kind: 'directory',
+      name: '',
+      path: '',
+      changed: false,
+      children: [
+        ...(withReadme
+          ? [{ kind: 'file' as const, name: 'README.md', path: 'README.md', changed: false }]
+          : []),
+        {
+          kind: 'directory',
+          name: 'docs',
+          path: 'docs',
+          changed: false,
+          children: [{ kind: 'file', name: 'guia.md', path: 'docs/guia.md', changed: false }],
+        },
+        {
+          kind: 'directory',
+          name: 'src',
+          path: 'src',
+          changed: false,
+          children: [{ kind: 'file', name: 'app.ts', path: 'src/app.ts', changed: false }],
+        },
+        { kind: 'file', name: 'sumiu.ts', path: 'sumiu.ts', changed: false },
+      ],
     },
     // `sumiu.ts` está na árvore mas não tem texto: a leitura falha com `not_found`.
     contents: { 'README.md': README, 'docs/guia.md': GUIDE, 'src/app.ts': CODE },
@@ -219,9 +216,9 @@ describe('App: árvore e conteúdo', () => {
     // Pegaria: árvore em branco com "Escolha um arquivo na árvore" quando a leitura falhou.
     let restore = () => {}
     const { wrapper } = await openApp({}, true, (api) => {
-      const tree = failing(() => api.tree())
+      const tree = failing(() => api.children(''))
       restore = tree.restore
-      return { ...api, tree: tree.read }
+      return { ...api, children: tree.read }
     })
     expect(content(wrapper).find('[role="alert"]').text()).toContain(
       'Não foi possível ler a pasta.',

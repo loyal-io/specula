@@ -29,26 +29,6 @@ async function codeOf(promise: Promise<unknown>): Promise<string | null> {
 /** Todo `FileSource` precisa passar aqui. `create` monta a fonte com `CONTRACT_FILES`. */
 export function runFileSourceContract(name: string, create: () => Promise<FileSource>): void {
   describe(`FileSource (${name})`, () => {
-    test('lista arquivos e pastas, sem as ignoradas', async () => {
-      const source = await create()
-      const entries = await source.listEntries()
-      const listed = entries.map((entry) => `${entry.kind}:${entry.path}`).sort()
-      expect(listed).toEqual(
-        [
-          'directory:docs',
-          'directory:packages',
-          'directory:packages/x',
-          'directory:src',
-          'directory:src/lib',
-          'file:README.md',
-          'file:grande.txt',
-          'file:logo.png',
-          'file:src/app.ts',
-          'file:src/lib/util.ts',
-        ].sort(),
-      )
-    })
-
     // Pegaria: rodapé da tela sem nome, ou com caminho relativo, vindo de uma fonte de arquivos.
     test('a pasta tem nome e caminho absoluto, e o nome é o último trecho do caminho', async () => {
       const { folder } = await create()

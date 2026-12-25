@@ -74,10 +74,10 @@ async function setup() {
   const gate: { tree: Promise<void> | null } = { tree: null }
   const api: SpeculaApi = {
     ...base,
-    async tree() {
+    async children(path) {
       reads.tree++
       if (gate.tree !== null) await gate.tree
-      return base.tree()
+      return base.children(path)
     },
     content(path) {
       reads.content.push(path)

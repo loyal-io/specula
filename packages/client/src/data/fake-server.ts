@@ -9,6 +9,7 @@ const STATUS: Partial<Record<ErrorCode, number>> = {
   invalid_request: 400,
   not_found: 404,
   not_a_file: 422,
+  not_a_directory: 422,
 }
 
 /** Uma rota do server falso: recebe o pedido e o endereço já lido. */
@@ -25,7 +26,15 @@ export function createFakeServerFetch(seed: SpeculaSeed): typeof fetch {
 
   /** As rotas do server, por "método caminho". */
   const routes: ReadonlyMap<string, Route> = new Map<string, Route>([
-    ['GET /api/files/tree', async () => Response.json(await memory.tree())],
+    ['GET /api/files/folder', async () => Response.json(await memory.folder())],
+    [
+      'GET /api/files/children',
+      async (_request, url) => {
+        const path = url.searchParams.get('path')
+        if (path === null) throw new AppError('invalid_request')
+        return Response.json(await memory.children(path))
+      },
+    ],
     [
       'GET /api/files/content',
       async (_request, url) => {

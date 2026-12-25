@@ -62,7 +62,7 @@ test('a página, o script, o estilo e os logos chegam', async () => {
 })
 
 test('a API lê a pasta e devolve a versão gravada no build', async () => {
-  expect(await (await fetch(`${url}/api/files/tree`)).text()).toContain('ola.txt')
+  expect(await (await fetch(`${url}/api/files/children?path=`)).text()).toContain('ola.txt')
   const saved: unknown = JSON.parse(await readFile(path.join(base, 'dist', 'version.json'), 'utf8'))
   expect(saved).toHaveProperty('origin.kind')
   expect(await (await fetch(`${url}/api/app/version`)).text()).toContain('Specula ')

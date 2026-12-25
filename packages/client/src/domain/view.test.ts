@@ -1,4 +1,4 @@
-import { FONT_SIZE, type DirectoryNode, type FileTree, type TreeNode } from '@specula/shared'
+import { FONT_SIZE } from '@specula/shared'
 import { describe, expect, test } from 'vitest'
 import {
   clampFontSize,
@@ -8,26 +8,9 @@ import {
   stepFontSize,
 } from './view.ts'
 
-function file(path: string): TreeNode {
-  return { kind: 'file', name: path.slice(path.lastIndexOf('/') + 1), path, changed: false }
-}
-
-function directory(path: string, children: TreeNode[]): DirectoryNode {
-  return {
-    kind: 'directory',
-    name: path.slice(path.lastIndexOf('/') + 1),
-    path,
-    changed: false,
-    children,
-  }
-}
-
-function tree(children: TreeNode[]): FileTree {
-  return {
-    folder: { name: 'exemplo', path: '/projetos/exemplo' },
-    root: directory('', children),
-    gitAvailable: true,
-  }
+/** Os arquivos já lidos: o que `hasFile` do `useFileTree` responde, em miniatura. */
+function known(...paths: string[]): (path: string) => boolean {
+  return (path) => paths.includes(path)
 }
 
 describe('effectiveTheme', () => {
@@ -80,7 +63,7 @@ describe('clampFontSize', () => {
 })
 
 describe('initialFile', () => {
-  const withReadme = tree([directory('src', [file('src/app.ts')]), file('README.md')])
+  const withReadme = known('src/app.ts', 'README.md')
 
   test('primeiro: o último arquivo visto, se ainda existir', () => {
     expect(initialFile(withReadme, 'src/app.ts')).toBe('src/app.ts')
@@ -95,8 +78,7 @@ describe('initialFile', () => {
   })
 
   test('sem README.md na raiz: nenhum', () => {
-    const noReadme = tree([directory('docs', [file('docs/README.md')])])
-    expect(initialFile(noReadme, null)).toBeNull()
+    expect(initialFile(known('docs/README.md'), null)).toBeNull()
   })
 
   test('último "arquivo" que hoje é pasta não conta', () => {

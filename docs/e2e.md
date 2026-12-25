@@ -82,7 +82,7 @@ packages/e2e/
   igual, o teste falha (o server não anda para outra porta quando ela é fixa).
 - **Ao vivo sem esperar tempo:** o que não deve acontecer (busca da árvore por `node_modules`, buscas
   a mais na rajada) é provado com um arquivo **sentinela** gravado depois: quando ele aparece na tela,
-  tudo o que veio antes já foi tratado, e a contagem de `GET /api/files/tree` da página fecha a conta.
+  tudo o que veio antes já foi tratado, e a contagem de `GET /api/files/children` da página fecha a conta.
   Só o fluxo de reconexão aceita erro de conexão no console (`guards.allowConnectionLoss()`) e o
   aviso exato de CSP do cliente do Vite ao criar um worker `blob:` do próprio endereço
   (`guards.allowViteWorkerCsp()`). Qualquer outro erro, inclusive outro aviso de CSP, reprova.

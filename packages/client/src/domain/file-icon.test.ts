@@ -1,4 +1,5 @@
-import type { DirectoryNode, FileNode } from '@specula/shared'
+import type { FileNode } from '@specula/shared'
+import type { FolderItem } from './tree.ts'
 import { describe, expect, test } from 'vitest'
 import { iconFor, isLogo } from './file-icon.ts'
 import { FILE_LOGOS } from './file-logos.ts'
@@ -7,13 +8,15 @@ function file(path: string): FileNode {
   return { kind: 'file', name: path.slice(path.lastIndexOf('/') + 1), path, changed: false }
 }
 
-function directory(path: string): DirectoryNode {
+function directory(path: string): FolderItem {
   return {
     kind: 'directory',
     name: path.slice(path.lastIndexOf('/') + 1),
     path,
     changed: false,
+    state: 'loaded',
     children: [],
+    error: null,
   }
 }
 

@@ -3,7 +3,7 @@ import { Hono } from 'hono'
 import { validator } from 'hono/validator'
 import type { FileSource } from '#data/file-source.ts'
 import { isSafeRelativePath, resolveInsideRoot, toRelativePath } from '#domain/paths.ts'
-import { buildChildren, buildTree } from '#domain/tree.ts'
+import { buildChildren } from '#domain/tree.ts'
 
 /**
  * `?path=` obrigatório e com cara de caminho relativo comum (primeira barreira do `../`).
@@ -16,13 +16,10 @@ const pathQuery = validator('query', (query) => {
   return { path: value }
 })
 
-/** Grupo `/api/files`: árvore, conteúdo e imagens de um `.md` (`raw`). */
+/** Grupo `/api/files`: pasta escolhida, filhos de uma pasta, conteúdo e imagens de um `.md` (`raw`). */
 export function filesRoutes(files: FileSource) {
   return new Hono()
-    .get('/tree', async (c) => {
-      // Marcação de mudança chega no passo 7 (git). Até lá, a árvore vai sem git.
-      return c.json(buildTree(files.folder, await files.listEntries(), new Set(), false))
-    })
+    .get('/folder', (c) => c.json(files.folder))
     .get('/children', pathQuery, async (c) => {
       // Normaliza (`src/../lib` vira `lib`) e recusa o que sai da pasta, antes de tocar no disco.
       const root = files.folder.path
