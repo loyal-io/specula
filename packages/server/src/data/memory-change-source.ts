@@ -6,6 +6,8 @@ export interface MemoryChangeSource extends ChangeSource {
   emit(message: ChangeMessage): void
   /** Com `holdReady`: avisa "pronto" a quem está esperando (como os watchers terminando de abrir). */
   releaseReady(): void
+  /** O último conjunto pedido por `setFolders` (vazio sem ouvinte, como a fonte real). */
+  readonly folders: readonly string[]
   /** Quantos ouvintes estão inscritos (0 = a fonte real estaria desligada). */
   readonly listenerCount: number
 }
@@ -22,6 +24,7 @@ export function createMemoryChangeSource(options: MemoryChangeOptions = {}): Mem
   const listeners = new Set<ChangeListener>()
   let ready = options.holdReady !== true
   const waiting = new Set<() => void>()
+  let folders: string[] = []
 
   return {
     subscribe(listener, onReady) {
@@ -43,7 +46,14 @@ export function createMemoryChangeSource(options: MemoryChangeOptions = {}): Mem
       return () => {
         listeners.delete(entry)
         waiting.delete(notify)
+        if (listeners.size === 0) folders = []
       }
+    },
+
+    setFolders(paths, onWatching) {
+      if (onWatching !== undefined) queueMicrotask(onWatching)
+      if (listeners.size === 0) return
+      folders = [...new Set(paths)]
     },
 
     emit(message) {
@@ -54,6 +64,10 @@ export function createMemoryChangeSource(options: MemoryChangeOptions = {}): Mem
       ready = true
       for (const notify of waiting) queueMicrotask(notify)
       waiting.clear()
+    },
+
+    get folders() {
+      return folders
     },
 
     get listenerCount() {

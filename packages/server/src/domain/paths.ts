@@ -1,10 +1,8 @@
 import path from 'node:path'
-import { AppError, IGNORED_DIRECTORIES } from '@specula/shared'
+import { AppError } from '@specula/shared'
 
 // Caminhos: o client sempre fala em caminho relativo à pasta escolhida, com `/`.
 // Tudo que vem de fora passa por `resolveInsideRoot` antes de tocar no disco.
-
-const ignored = new Set<string>(IGNORED_DIRECTORIES)
 
 /**
  * Transforma o caminho pedido em absoluto, garantindo que fica dentro de `root`.
@@ -43,8 +41,4 @@ export function isInside(root: string, target: string): boolean {
 /** Caminho relativo à `root`, com `/` (também no Windows). A própria `root` vira `''`. */
 export function toRelativePath(root: string, absolute: string): string {
   return path.relative(root, absolute).split(path.sep).join('/')
-}
-
-export function isIgnoredDirectoryName(name: string): boolean {
-  return ignored.has(name)
 }

@@ -57,7 +57,7 @@ export function createApp({
     .route('/api/files', filesRoutes(files))
     .route('/api/app', appRoutes(versions))
     .route('/api/state', stateRoutes(state))
-    .route('/api/events', eventsRoutes(changes, shutdown))
+    .route('/api/events', eventsRoutes(changes, shutdown, files.folder.path))
 
   app.notFound((c) => c.json(toErrorBody(new AppError('not_found')), STATUS_BY_CODE.not_found))
 
