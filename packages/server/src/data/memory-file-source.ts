@@ -44,6 +44,19 @@ export function createMemoryFileSource(initial: MemoryFiles): FileSource {
       return Promise.resolve(entries.filter((entry) => !isIgnoredPath(entry.path)))
     },
 
+    listChildren(relativePath) {
+      return Promise.resolve().then(() => {
+        const normalized = toRelativePath(ROOT, resolveInsideRoot(ROOT, relativePath))
+        if (files.has(normalized)) throw new AppError('not_a_directory')
+        if (normalized !== '' && !directories.has(normalized)) throw new AppError('not_found')
+        const entries: Entry[] = [
+          ...[...directories].map((dirPath): Entry => ({ path: dirPath, kind: 'directory' })),
+          ...[...files.keys()].map((filePath): Entry => ({ path: filePath, kind: 'file' })),
+        ]
+        return entries.filter((entry) => parentOf(entry.path) === normalized)
+      })
+    },
+
     readFile(relativePath) {
       // Dentro do `then`, o que for lançado vira promessa rejeitada (igual à versão do disco).
       return Promise.resolve().then(() => {

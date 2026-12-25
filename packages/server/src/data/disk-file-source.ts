@@ -80,6 +80,25 @@ export function createDiskFileSource(root: string): FileSource {
       return entries
     },
 
+    async listChildren(relativePath) {
+      const absolute = resolveInsideRoot(root, relativePath)
+      return guarded(async () => {
+        // Um link dentro da pasta não abre listagem fora dela (mesma trava da leitura).
+        const real = await realpath(absolute)
+        if (!isInside(await getRealRoot(), real)) throw new AppError('path_outside_root')
+        if (!(await stat(real)).isDirectory()) throw new AppError('not_a_directory')
+        const entries: Entry[] = []
+        for (const child of await readdir(absolute, { withFileTypes: true })) {
+          // Links (e junções do Windows) ficam de fora, como na lista inteira.
+          if (child.isSymbolicLink()) continue
+          const childPath = toRelativePath(root, path.join(absolute, child.name))
+          if (child.isDirectory()) entries.push({ path: childPath, kind: 'directory' })
+          else if (child.isFile()) entries.push({ path: childPath, kind: 'file' })
+        }
+        return entries
+      })
+    },
+
     async readFile(relativePath) {
       const { absolute, normalized } = resolveVisible(relativePath)
       return guarded(async () => {

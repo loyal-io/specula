@@ -1,7 +1,7 @@
 import path from 'node:path'
 import type { DirectoryNode, FolderInfo, TreeNode } from '@specula/shared'
 import { describe, expect, test } from 'vitest'
-import { buildTree, describeFolder, type Entry } from './tree.ts'
+import { buildChildren, buildTree, describeFolder, type Entry } from './tree.ts'
 
 const FOLDER: FolderInfo = { name: 'projeto', path: '/projetos/projeto' }
 
@@ -151,5 +151,74 @@ describe('describeFolder', () => {
     const info = describeFolder('projeto')
     expect(path.isAbsolute(info.path)).toBe(true)
     expect(info.name).toBe('projeto')
+  })
+})
+
+describe('buildChildren', () => {
+  // Pegaria: pasta filha vir com `children: []`, e a tela achar que está vazia sem ter lido.
+  test('pasta filha vem não lida: loaded false e sem children', () => {
+    const level = buildChildren('', [dir('src')])
+    expect(level.children).toEqual([
+      { kind: 'directory', name: 'src', path: 'src', changed: false, loaded: false },
+    ])
+    expect(level.children[0] && 'children' in level.children[0]).toBe(false)
+  })
+
+  // Pegaria: arquivo antes de pasta, ou ordem por maiúscula/minúscula e "10" antes de "2".
+  test('pastas primeiro; cada grupo em ordem alfabética, sem diferenciar maiúscula, com números', () => {
+    const level = buildChildren('a', [
+      file('a/b10.ts'),
+      file('a/B2.ts'),
+      dir('a/zeta'),
+      dir('a/Alfa'),
+      file('a/A.ts'),
+    ])
+    expect(level.children.map((node) => node.name)).toEqual([
+      'Alfa',
+      'zeta',
+      'A.ts',
+      'B2.ts',
+      'b10.ts',
+    ])
+  })
+
+  // Pegaria: filho com nome de caminho inteiro, ou `path` da pasta pedida perdido.
+  test('o nome é o último trecho, o caminho fica inteiro e a pasta pedida volta junto', () => {
+    const level = buildChildren('src/lib', [file('src/lib/util.ts')])
+    expect(level.path).toBe('src/lib')
+    expect(level.children).toEqual([
+      { kind: 'file', name: 'util.ts', path: 'src/lib/util.ts', changed: false },
+    ])
+  })
+
+  // Pegaria: pasta vazia virar erro, ou `truncated` aparecer sem necessidade.
+  test('pasta sem filhos: lista vazia e sem truncated', () => {
+    expect(buildChildren('docs', [])).toEqual({ path: 'docs', children: [], truncated: null })
+  })
+
+  // Pegaria: o teto (5.000) errar por um: cortar 5.000 certinhos, ou deixar passar o 5.001º.
+  test('exatamente 5.000 filhos: vêm todos, sem truncated', () => {
+    const entries = Array.from({ length: 5000 }, (_, i) => file(`f${String(i)}.txt`))
+    const level = buildChildren('', entries)
+    expect(level.children).toHaveLength(5000)
+    expect(level.truncated).toBeNull()
+  })
+
+  test('5.001 filhos: vêm os 5.000 primeiros e truncated diz o total', () => {
+    const entries = Array.from({ length: 5001 }, (_, i) => file(`f${String(i)}.txt`))
+    const level = buildChildren('', entries)
+    expect(level.children).toHaveLength(5000)
+    expect(level.truncated).toEqual({ total: 5001 })
+  })
+
+  // Pegaria: cortar antes de ordenar, e a pasta (que vem primeiro) ficar de fora dos 5.000.
+  test('o corte vem depois da ordem: a pasta que chegou por último continua dentro', () => {
+    const entries = [
+      ...Array.from({ length: 5000 }, (_, i) => file(`f${String(i)}.txt`)),
+      dir('zzz'),
+    ]
+    const level = buildChildren('', entries)
+    expect(level.children[0]?.name).toBe('zzz')
+    expect(level.truncated).toEqual({ total: 5001 })
   })
 })

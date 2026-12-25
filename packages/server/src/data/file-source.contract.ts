@@ -87,5 +87,57 @@ export function runFileSourceContract(name: string, create: () => Promise<FileSo
       const source = await create()
       expect(await codeOf(source.readFile(relativePath))).toBe(code)
     })
+
+    async function childrenOf(source: FileSource, relativePath: string): Promise<string[]> {
+      const entries = await source.listChildren(relativePath)
+      return entries.map((entry) => `${entry.kind}:${entry.path}`).sort()
+    }
+
+    // Pegaria: a raiz devolver a árvore inteira (neto junto), ou esconder .git e node_modules.
+    test('listChildren da raiz traz só o primeiro nível, sem esconder nenhuma pasta', async () => {
+      const source = await create()
+      expect(await childrenOf(source, '')).toEqual(
+        [
+          'directory:.git',
+          'directory:docs',
+          'directory:node_modules',
+          'directory:packages',
+          'directory:src',
+          'file:README.md',
+          'file:grande.txt',
+          'file:logo.png',
+        ].sort(),
+      )
+    })
+
+    // Pegaria: pasta vazia virar erro, ou pasta de dependência não abrir.
+    test.each([
+      ['src', ['directory:src/lib', 'file:src/app.ts']],
+      ['src/lib', ['file:src/lib/util.ts']],
+      ['node_modules', ['directory:node_modules/vue']],
+      ['.git', ['file:.git/config']],
+      ['docs', []],
+    ])('listChildren(%j) traz os filhos diretos', async (relativePath, expected) => {
+      const source = await create()
+      expect(await childrenOf(source, relativePath)).toEqual(expected)
+    })
+
+    test('listChildren normaliza o caminho pedido', async () => {
+      const source = await create()
+      expect(await childrenOf(source, 'src/lib/../lib')).toEqual(['file:src/lib/util.ts'])
+    })
+
+    test.each([
+      ['../fora', 'path_outside_root'],
+      ['src/../../fora', 'path_outside_root'],
+      ['nao-existe', 'not_found'],
+      ['src/nao-existe', 'not_found'],
+      ['README.md', 'not_a_directory'],
+      ['src/app.ts', 'not_a_directory'],
+      ['README.md/dentro', 'not_found'],
+    ])('listChildren(%j) falha com %s', async (relativePath, code) => {
+      const source = await create()
+      expect(await codeOf(source.listChildren(relativePath))).toBe(code)
+    })
   })
 }

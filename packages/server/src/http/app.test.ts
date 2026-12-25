@@ -55,6 +55,55 @@ describe('GET /api/files/tree', () => {
   })
 })
 
+describe('GET /api/files/children', () => {
+  // Pegaria: a rota devolver a árvore inteira, esconder .git/node_modules ou mandar neto.
+  test('path vazio: os filhos da raiz, ordenados, pastas não lidas', async () => {
+    const response = await client.api.files.children.$get({ query: { path: '' } })
+    expect(response.status).toBe(200)
+    const body = await response.json()
+    expect(body.path).toBe('')
+    expect(body.truncated).toBeNull()
+    expect(body.children.map((node) => node.name)).toEqual([
+      '.git',
+      'docs',
+      'node_modules',
+      'packages',
+      'src',
+      'grande.txt',
+      'logo.png',
+      'README.md',
+    ])
+    expect(
+      body.children
+        .filter((node) => node.kind === 'directory')
+        .every((n) => 'loaded' in n && !n.loaded),
+    ).toBe(true)
+  })
+
+  test('com path: só os filhos daquela pasta', async () => {
+    const response = await client.api.files.children.$get({ query: { path: 'src' } })
+    expect(response.status).toBe(200)
+    const body = await response.json()
+    expect(body.path).toBe('src')
+    expect(body.children.map((node) => node.path)).toEqual(['src/lib', 'src/app.ts'])
+  })
+
+  // Pegaria: caminho com `..` ou absoluto listar o que está fora da pasta escolhida.
+  test.each([
+    ['..%2Ffora', 403, 'path_outside_root'],
+    ['src%2F..%2F..%2Ffora', 403, 'path_outside_root'],
+    ['C%3A%2FWindows', 403, 'path_outside_root'],
+    ['%2Fetc', 403, 'path_outside_root'],
+    ['a%00b', 403, 'path_outside_root'],
+    ['README.md', 422, 'not_a_directory'],
+    ['nao-existe', 404, 'not_found'],
+  ])('path=%s responde %i com %s', async (query, status, code) => {
+    const response = await get(`/api/files/children?path=${query}`)
+    expect(response.status).toBe(status)
+    expect(await errorCodeOf(response)).toBe(code)
+  })
+})
+
 describe('GET /api/app/version', () => {
   test('devolve a versão nas três formas', async () => {
     const response = await client.api.app.version.$get()

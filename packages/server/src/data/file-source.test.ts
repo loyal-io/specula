@@ -70,6 +70,20 @@ describe('FileSource (disco): links', () => {
     expect(await source.listEntries()).toEqual([{ path: 'a.ts', kind: 'file' }])
   })
 
+  // Pegaria: o link para fora aparecer como pasta ao listar o nível.
+  test('link para fora não aparece em listChildren', async () => {
+    const source = await rootWithLinkOutside()
+    expect(await source.listChildren('')).toEqual([{ path: 'a.ts', kind: 'file' }])
+  })
+
+  // Pegaria: pedir `atalho` direto e listar a pasta de fora (vazamento do que há fora da pasta).
+  test('listar através do link é recusado', async () => {
+    const source = await rootWithLinkOutside()
+    const error: unknown = await source.listChildren('atalho').catch((e: unknown) => e)
+    expect(error).toBeInstanceOf(AppError)
+    expect(error instanceof AppError ? error.code : null).toBe('path_outside_root')
+  })
+
   test('ler através do link é recusado', async () => {
     const source = await rootWithLinkOutside()
     const error: unknown = await source.readFile('atalho/segredo.txt').catch((e: unknown) => e)

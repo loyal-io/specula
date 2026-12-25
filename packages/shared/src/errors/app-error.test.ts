@@ -17,6 +17,7 @@ const ALL_CODES = [
   'path_outside_root',
   'not_found',
   'not_a_file',
+  'not_a_directory',
   'file_too_large',
   'binary_file',
   'unsupported_image_type',

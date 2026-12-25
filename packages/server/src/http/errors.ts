@@ -9,6 +9,7 @@ export const STATUS_BY_CODE = {
   path_outside_root: 403,
   not_found: 404,
   not_a_file: 422,
+  not_a_directory: 422,
   file_too_large: 413,
   binary_file: 415,
   unsupported_image_type: 415,

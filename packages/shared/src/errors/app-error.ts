@@ -9,6 +9,7 @@ const ERROR_MESSAGES = {
   path_outside_root: 'O caminho está fora da pasta selecionada.',
   not_found: 'O arquivo ou a pasta não existe mais.',
   not_a_file: 'O caminho corresponde a uma pasta, não a um arquivo.',
+  not_a_directory: 'O caminho corresponde a um arquivo, não a uma pasta.',
   file_too_large: 'O arquivo excede o limite de 1 MB e não pode ser exibido.',
   binary_file: 'Arquivo binário. O Specula exibe apenas arquivos de texto.',
   unsupported_image_type: 'Tipo de imagem não suportado (só png, jpg, gif e webp).',

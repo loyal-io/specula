@@ -20,6 +20,13 @@ export interface FileSource {
   listEntries(): Promise<Entry[]>
 
   /**
+   * Filhos diretos de uma pasta (`''` = a raiz), sem ordem e sem links simbólicos. Nada é
+   * escondido: `.git` e `node_modules` aparecem. Falha com `AppError`: `path_outside_root`,
+   * `not_found` ou `not_a_directory`.
+   */
+  listChildren(relativePath: string): Promise<Entry[]>
+
+  /**
    * Conteúdo de um arquivo. Falha com `AppError`:
    * `path_outside_root`, `not_found` (inclusive dentro de pasta ignorada), `not_a_file`,
    * `file_too_large` ou `binary_file`.
