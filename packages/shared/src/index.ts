@@ -14,6 +14,7 @@ export { parseLiveEvent } from './events/live-event.ts'
 export {
   CHANGES_EVENT,
   FAILURE_EVENT,
+  MAX_WATCHED_FOLDERS,
   READY_EVENT,
   RESYNC_EVENT,
   type ChangeBatch,
@@ -21,6 +22,7 @@ export {
   type FileChange,
   type LiveEvent,
   type LiveEventName,
+  type WatchedFolders,
 } from './events/types.ts'
 export { MAX_IMAGE_BYTES, imageMimeType } from './files/images.ts'
 export {

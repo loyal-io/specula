@@ -25,6 +25,17 @@ export interface ChangeBatch {
   changes: FileChange[]
 }
 
+/** Quantas pastas abertas a tela pode pedir para observar de uma vez (um watcher cada). */
+export const MAX_WATCHED_FOLDERS = 500
+
+/**
+ * Corpo do `PUT /api/events/folders`: o conjunto completo de pastas abertas na tela (relativas, com
+ * `/`; a raiz é sempre observada e não precisa vir). Substitui o conjunto anterior. Spec 005.
+ */
+export interface WatchedFolders {
+  paths: string[]
+}
+
 /** Um evento do fluxo, já validado (`parseLiveEvent`). */
 export type LiveEvent =
   | { name: typeof READY_EVENT }

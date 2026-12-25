@@ -1,5 +1,4 @@
 import { isErrorCode } from '#errors/app-error.ts'
-import { IGNORED_DIRECTORIES } from '#files/types.ts'
 import {
   CHANGES_EVENT,
   FAILURE_EVENT,
@@ -15,8 +14,6 @@ import {
 
 /** Mesmo limite do pedido de caminho do server (`MAX_PATH_LENGTH`): `shared` não importa o server. */
 const MAX_PATH_LENGTH = 1024
-
-const IGNORED: ReadonlySet<string> = new Set(IGNORED_DIRECTORIES)
 
 const CHANGE_KINDS: ReadonlySet<string> = new Set<ChangeKind>(['created', 'modified', 'deleted'])
 
@@ -75,15 +72,14 @@ function parseFailure(value: unknown): LiveEvent | null {
 
 /**
  * Caminho como o aviso promete: relativo à pasta, com `/`, sem `..`, sem pedaço vazio, nunca
- * absoluto (nem com letra de unidade), sem barra invertida e nunca dentro de pasta ignorada.
+ * absoluto (nem com letra de unidade) e sem barra invertida. Pasta de dependência ou build aberta
+ * na tela também avisa (spec 005): nenhum nome é filtrado aqui.
  */
 function isLivePath(path: string): boolean {
   if (path.length === 0 || path.length > MAX_PATH_LENGTH) return false
   if (path.includes('\0') || path.includes('\\')) return false
   if (path.startsWith('/') || /^[a-zA-Z]:/.test(path)) return false
-  return path
-    .split('/')
-    .every((part) => part !== '' && part !== '.' && part !== '..' && !IGNORED.has(part))
+  return path.split('/').every((part) => part !== '' && part !== '.' && part !== '..')
 }
 
 function isChangeKind(value: string): value is ChangeKind {

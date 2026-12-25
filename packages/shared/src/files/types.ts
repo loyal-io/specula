@@ -4,7 +4,7 @@
 /** Acima disso o arquivo não é aberto (`file_too_large`). */
 export const MAX_FILE_BYTES = 1024 * 1024
 
-/** Pastas de dependência e build: não geram avisos ao vivo. A árvore as mostra, fechadas. */
+/** Pastas de dependência e build: só apresentação (a árvore as mostra apagadas). Nada se esconde. */
 export const IGNORED_DIRECTORIES = ['.git', 'node_modules', '.nuxt', '.output', 'dist'] as const
 
 export interface FileNode {
