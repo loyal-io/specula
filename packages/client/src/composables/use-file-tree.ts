@@ -75,6 +75,39 @@ export function useFileTree(api: SpeculaApi, store: ViewStateStore) {
     }
   }
 
+  /**
+   * Esquece as pastas que `gone` aponta: a leitura delas e o lugar na lista de abertas. Se uma for
+   * recriada, volta fechada e sem a lista velha.
+   */
+  async function forget(gone: (path: string) => boolean): Promise<void> {
+    if ([...entries.value.keys()].some(gone)) {
+      entries.value = new Map([...entries.value].filter(([key]) => !gone(key)))
+    }
+    if (!expanded.value.some(gone)) return
+    await store.update((view) => ({
+      ...view,
+      folder: { ...view.folder, expanded: view.folder.expanded.filter((key) => !gone(key)) },
+    }))
+  }
+
+  /**
+   * A pasta `parent` acabou de ser relida: esquece as que estavam dentro dela e não existem mais. No
+   * disco, a pasta apagada só chega como mudança do pai. Lista cortada (`truncated`) não prova que
+   * algo sumiu, então não esquece nada.
+   */
+  function forgetMissing(parent: string, { listing, error: failure }: Read): void {
+    if (failure !== null || listing === null || listing.truncated !== null) return
+    const prefix = parent === '' ? '' : `${parent}/`
+    const present = new Set(
+      listing.children.filter((child) => child.kind === 'directory').map((child) => child.path),
+    )
+    void forget((key) => {
+      if (key === '' || !key.startsWith(prefix)) return false
+      const [name = ''] = key.slice(prefix.length).split('/')
+      return !present.has(prefix + name)
+    })
+  }
+
   /** Nome e caminho da pasta escolhida. Só se pede uma vez. */
   async function readInfo(): Promise<AppError | null> {
     if (folder.value !== null) return null
@@ -112,11 +145,15 @@ export function useFileTree(api: SpeculaApi, store: ViewStateStore) {
         return
       }
       error.value = null
+      forgetMissing('', root)
       let level = openFoldersIn(root.listing)
       while (level.length > 0) {
-        const results = await Promise.all(level.map((path) => read(path)))
+        const results = await Promise.all(
+          level.map(async (path) => ({ path, result: await read(path) })),
+        )
         if (id !== latest) return
-        level = results.flatMap((result) => openFoldersIn(result.listing))
+        for (const { path, result } of results) forgetMissing(path, result)
+        level = results.flatMap(({ result }) => openFoldersIn(result.listing))
       }
     } finally {
       if (id === latest) loading.value = false
@@ -169,26 +206,20 @@ export function useFileTree(api: SpeculaApi, store: ViewStateStore) {
     return listingOf(path) !== null
   }
 
+  /** `true` se a pasta já foi pedida (lida, chegando ou com falha). */
+  function isRequested(path: string): boolean {
+    return entries.value.has(path)
+  }
+
   /**
-   * Relê só os filhos de uma pasta (o ao vivo). Se ela não existe mais, esquece a leitura dela e
-   * das pastas dentro dela e tira todas da lista de abertas: se for recriada, volta fechada e sem
-   * a lista velha.
+   * Relê só os filhos de uma pasta (o ao vivo). Se ela não existe mais, esquece ela e as pastas
+   * dentro dela.
    */
   async function reloadFolder(path: string): Promise<void> {
-    const { error: failure } = await read(path)
-    if (failure?.code !== 'not_found' || path === '') return
-    const next = new Map(entries.value)
-    for (const key of next.keys()) {
-      if (key === path || key.startsWith(`${path}/`)) next.delete(key)
-    }
-    entries.value = next
-    const inside = (key: string) => key === path || key.startsWith(`${path}/`)
-    if (expanded.value.some(inside)) {
-      await store.update((view) => ({
-        ...view,
-        folder: { ...view.folder, expanded: view.folder.expanded.filter((key) => !inside(key)) },
-      }))
-    }
+    const result = await read(path)
+    forgetMissing(path, result)
+    if (result.error?.code !== 'not_found' || path === '') return
+    await forget((key) => key === path || key.startsWith(`${path}/`))
   }
 
   /** `true` se o caminho (arquivo ou pasta) já foi lido. */
@@ -209,6 +240,7 @@ export function useFileTree(api: SpeculaApi, store: ViewStateStore) {
     loadAncestors,
     reloadFolder,
     isRead,
+    isRequested,
     hasFile,
     hasNode,
   }

@@ -72,6 +72,18 @@ export function planResync(view: LiveView): LivePlan {
 }
 
 /**
+ * Plano de quando o server passa a observar pastas novas: o que mudou entre a leitura delas e a
+ * abertura do watcher não gerou aviso, então relê essas pastas e, se está numa delas, o arquivo aberto.
+ */
+export function planWatching(folders: readonly string[], openPath: string | null): LivePlan {
+  return {
+    ...EMPTY_PLAN,
+    reloadFile: openPath !== null && folders.includes(parentOf(openPath)),
+    reloadFolders: folders,
+  }
+}
+
+/**
  * Junta dois planos (o mais antigo primeiro), para quando chega aviso novo enquanto o anterior
  * ainda está sendo buscado:
  * - árvore: refaz se qualquer um dos dois pede;

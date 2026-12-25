@@ -30,6 +30,9 @@ export function createHttpSpeculaApi({ baseUrl, fetch }: HttpSpeculaApiOptions):
     async readState() {
       return (await send(() => api.state.$get())).json()
     },
+    async watchFolders(paths) {
+      await send(() => api.events.folders.$put({ json: { paths: [...paths] } }))
+    },
     async writeState(view) {
       await send(() => api.state.$put({ json: view }))
     },

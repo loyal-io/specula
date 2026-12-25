@@ -87,6 +87,9 @@ export function createMemorySpeculaApi(seed: SpeculaSeed): SpeculaApi {
 
     readState: () => Promise.resolve(structuredClone(state)),
 
+    // O server de mentira não observa nada: aceita o conjunto e não faz mais nada.
+    watchFolders: () => Promise.resolve(),
+
     writeState(view) {
       state = structuredClone(view)
       return Promise.resolve()

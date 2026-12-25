@@ -7,6 +7,7 @@ import { liveSituation } from '#composables/live-situation.ts'
 import { useLiveUpdates } from '#composables/use-live-updates.ts'
 import { useImageUrl } from '#composables/use-image-url.ts'
 import { useMarkdownMode } from '#composables/use-markdown-mode.ts'
+import { useWatchedFolders } from '#composables/use-watched-folders.ts'
 import { useOpenFile } from '#composables/use-open-file.ts'
 import { useReaderSearch } from '#composables/use-reader-search.ts'
 import { useSearchShortcuts } from '#composables/use-search-shortcuts.ts'
@@ -49,6 +50,7 @@ const {
   loadAncestors,
   reloadFolder,
   isRead,
+  isRequested,
   hasFile,
   hasNode,
 } = useFileTree(props.api, store)
@@ -57,10 +59,16 @@ const openFile = useOpenFile(props.api, store)
 const { path, file, error, slow, gone, open } = openFile
 
 // Ao vivo (passo 7): a situação vai para o rodapé; o detalhe técnico, só no modo de desenvolvimento.
-const { status: liveStatus } = useLiveUpdates(props.feed, {
+const { status: liveStatus, onWatching } = useLiveUpdates(props.feed, {
   file: openFile,
-  tree: { hasNode, isRead, load: loadTree, reloadFolder },
+  tree: { hasNode, isRead, isRequested, load: loadTree, reloadFolder },
 })
+// O server só observa as pastas abertas, a do arquivo aberto e a raiz (spec 005).
+useWatchedFolders(
+  props.api,
+  { expanded: openFolders, openFile: path, status: liveStatus },
+  { onWatching },
+)
 const situation = computed(() => liveSituation(liveStatus.value, import.meta.env.DEV))
 
 const imageUrl = useImageUrl()

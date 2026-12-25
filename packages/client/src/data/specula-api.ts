@@ -25,6 +25,12 @@ export interface SpeculaApi {
   version(): Promise<VersionInfo>
   /** O que o Specula lembra: o geral e o desta pasta. */
   readState(): Promise<ViewState>
+  /**
+   * Diz ao server quais pastas observar (conjunto completo, relativo, sem a raiz; substitui o
+   * anterior). Vale só para a conexão ao vivo atual. Falha com `path_outside_root`,
+   * `invalid_request`, `request_too_large`… Spec 005.
+   */
+  watchFolders(paths: readonly string[]): Promise<void>
   /** Grava o geral e o desta pasta, de uma vez. */
   writeState(view: ViewState): Promise<void>
 }

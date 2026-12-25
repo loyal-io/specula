@@ -5,6 +5,7 @@ import {
   mergePlans,
   planChanges,
   planResync,
+  planWatching,
   type LivePlan,
   type LiveView,
 } from '#domain/live-plan.ts'
@@ -33,6 +34,8 @@ export interface LiveTargets {
     hasNode(path: string): boolean
     /** `true` se os filhos da pasta (`''` = a raiz) já foram lidos. */
     isRead(folder: string): boolean
+    /** `true` se a pasta já foi pedida, mesmo que a leitura não tenha terminado ou tenha falhado. */
+    isRequested(folder: string): boolean
     /** Refaz a raiz e as pastas abertas. */
     load(): Promise<void>
     /** Relê só os filhos desta pasta. */
@@ -213,6 +216,20 @@ export function useLiveUpdates(
     status.value = next
   }
 
+  /**
+   * O server acabou de abrir os watchers destas pastas: relê as que a tela já pediu (inclusive a
+   * que ainda está chegando, que pode ser de antes da abertura).
+   */
+  function onWatching(folders: readonly string[]): void {
+    if (disposed) return
+    const { reloadFile, reloadFolders } = planWatching(folders, targets.file.path.value)
+    request({
+      ...EMPTY_PLAN,
+      reloadFile,
+      reloadFolders: reloadFolders.filter((folder) => targets.tree.isRequested(folder)),
+    })
+  }
+
   const unsubscribe = feed.subscribe({ onNotice, onStatus })
   const stopVisibility = visibility.onChange(pump)
 
@@ -230,5 +247,5 @@ export function useLiveUpdates(
 
   if (getCurrentScope()) onScopeDispose(dispose)
 
-  return { status, dispose }
+  return { status, onWatching, dispose }
 }
