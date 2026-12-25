@@ -1,6 +1,7 @@
 # 005 · Árvore sob demanda (abrir rápido em qualquer pasta)
 
-Status: **aprovada pelo mantenedor** (2026-12-25), ainda sem implementação. Decisões da
+Status: **aprovada pelo mantenedor** (2026-12-25); passos 1 a 5 implementados (ver "Como ficou o
+passo 5"), ainda sem commit do passo 5. Decisões da
 aprovação: `.git` fica visível, como as outras pastas; links e junções continuam fora (decisão
 separada, ver "Lacunas"). Escopo da `0.1.0` aprovado
 pelo mantenedor em 2026-12-25 ("letra A": corrigir antes da versão final). Muda o contrato `files`
@@ -89,7 +90,8 @@ Proposto:
   ou outra.
 - Como o servidor sabe quais pastas observar: rota nova `PUT /api/events/folders`, corpo
   `{ paths: string[] }` (conjunto completo, substitui o anterior; limite de tamanho e caminho
-  conferido como em `PUT /api/state`). Vale para a conexão SSE da janela. Sem conexão, nada observa.
+  conferido como em `PUT /api/state`). Sem conexão, nada observa. (Como ficou: o conjunto é da fonte
+  inteira, não da conexão; ver "Como ficou o passo 5".)
 - Mantém o que a spec 001 já decidiu: lotes, debounce de 100 ms, 1 lote por segundo, `resync`
   acima de 500 caminhos, reabertura com espera crescente por pasta, evento com caminho absoluto
   (laço do Windows) fecha só aquele watcher, `failure` na raiz, nenhum timer parado.
@@ -158,6 +160,63 @@ não lidas isso deixa de valer: o servidor calcula a marcação das pastas a par
 arquivos mudados do git (um `git status` só, não da leitura da árvore). Fica registrado para a
 spec do passo 8.
 
+## Como ficou o passo 5 (registro do que foi feito)
+
+Registro do diff do passo 5, para a spec bater com o código. Onde diferir do texto proposto acima,
+vale este.
+
+**Contrato e limites**
+
+- `MAX_WATCHED_FOLDERS = 500` em `shared` (`events/types.ts`). A 501ª pasta aberta fica **sem aviso
+  ao vivo**, sem mensagem para a pessoa (limitação aceita). A tela corta o conjunto em 500, com
+  prioridade para a pasta do arquivo aberto e depois as abertas, na ordem em que a árvore as guarda.
+  O servidor recusa mais de 500 com `invalid_request`.
+- Corpo do `PUT /api/events/folders` acima de **256 KB** vira `request_too_large` (código que já
+  existia). Cabem 500 caminhos de ~255 letras; 500 caminhos do tamanho máximo não cabem.
+- Corpo fora do formato: `invalid_request`. Caminho com `..` (mesmo que não saia da pasta, como
+  `a/../b`), absoluto ou com caractere nulo: `path_outside_root`. Os caminhos são normalizados
+  (`./src/` vira `src`), sem repetição e sem a raiz. O `PUT` não toca o disco no passo de validação:
+  pasta que não existe é ignorada por quem observa.
+- Resposta `204`, **só depois de abrir os watchers** (`onWatching`). A tela relê as pastas novas
+  depois da resposta (inclusive a que ainda está chegando), então o que mudou entre o pedido e a
+  abertura não se perde.
+
+**Server (`ChangeSource`)**
+
+- Novo `setFolders(paths, onWatching?)`: conjunto completo, substitui o anterior. A fonte em memória
+  e a em disco passam no mesmo teste de contrato. Sem ouvinte, não faz nada e o conjunto volta a
+  vazio; o último ouvinte que sai também zera o conjunto.
+- `ready` cobre **só a raiz** (o conjunto começa vazio em cada ligação). As pastas abertas vêm pelo
+  `PUT` logo depois, e a tela envia o conjunto de novo a cada `ready`.
+- O watcher de cada pasta **não é recursivo**; o filtro por nome (`isIgnoredWatchPath`,
+  `isIgnoredDirectoryName`) foi removido. Nenhum nome é descartado.
+- O `PUT` resolve `realpath` e **recusa link ou junção em qualquer ponto do caminho**, no meio
+  também (`ligacao/sub` com `ligacao` apontando para fora): o caminho real precisa ser exatamente a
+  pasta pedida dentro da raiz real. Pasta recusada fica sem watcher.
+- Abertura que o sistema recusou é **repetida com espera crescente** (1, 2, 4 s… até 30 s), a mesma
+  do watcher que dá erro. A espera de uma pasta não é furada nem aumentada quando se abre outra.
+- Evento com caminho absoluto: na raiz é `failure`; em outra pasta fecha só o watcher dela.
+
+**Tela**
+
+- `useWatchedFolders` envia o conjunto (abertas + pasta do arquivo aberto) só com o ao vivo ativo,
+  um pedido por vez, no máximo um por quadro; ao ficar ao vivo envia na hora.
+- Pasta apagada **sai de `expanded`** (e a leitura dela é esquecida); se for recriada, volta
+  fechada. Vale também quando o pai relido mostra que a pasta não está mais lá.
+- A falha do `PUT` é **silenciosa** (limitação aceita): o conjunto é reenviado na próxima mudança
+  ou reconexão, sem mensagem.
+
+**Limitações conhecidas (aceitas ou a acompanhar)**
+
+1. Conjunto da fonte inteira, não por conexão/aba (ver "Lacunas", item 4).
+2. 501ª pasta aberta sem aviso ao vivo, sem aviso na tela.
+3. Falha do `PUT` sem aviso na tela.
+4. Primeira abertura do app: uma mudança na raiz entre a leitura da raiz e o início do ao vivo pode
+   se perder. **Já existia antes** do passo 5 (a tela não relê no 1º `ready`).
+5. Pasta do arquivo aberto, quando os pais dela não estão abertos, pode ficar **sem aviso se for
+   apagada**: o pai não é observado, então ninguém conta que ela sumiu.
+6. O `PUT` não tem **teto de tempo**: se abrir um watcher travar, a resposta espera.
+
 ## Passos de construção (cada um pequeno, com teste e commit depois do OK do mantenedor)
 
 1. `shared` + `server`: tipos, `listChildren`, rota `children`, remoção de `tree`, testes.
@@ -178,8 +237,10 @@ spec do passo 8.
 2. **`.git` visível:** decidido em 2026-12-25: sim, como as outras pastas.
 3. **Teto de 5.000 filhos:** número proposto, sem medição. Medir numa pasta real grande antes de
    fechar.
-4. **Mais de uma janela/conexão:** o conjunto observado é por conexão SSE; a spec 001 prevê uma
-   janela. Se um dia houver duas, o conjunto vira a união.
+4. **Mais de uma janela/conexão:** o conjunto observado é **da fonte inteira**, não por conexão
+   (como ficou no passo 5; limitação aceita pelo mantenedor). A spec 001 prevê uma janela. Com duas
+   conexões ou abas, vale o último `PUT`, e a outra pode perder avisos de pastas que só ela abriu.
+   Se um dia houver duas, o conjunto vira a união por conexão.
 5. **Estado antigo (`expanded`):** pastas abertas gravadas por versões anteriores continuam
    válidas (o formato não muda); se uma não existe mais, é ignorada sem erro.
 6. **Medição pendente:** tempo de montagem da tela com 13 mil itens (causa provável de parte da

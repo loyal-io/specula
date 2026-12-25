@@ -382,7 +382,8 @@ Nenhuma dependência nova.
 ### Resumo
 
 O server observa a pasta com `fs.watch` (nativo no Node 24, sem pacote extra): a raiz sem
-recursão e um watcher recursivo por subpasta de 1º nível não ignorada (ver "Watchers"). Ele
+recursão e um watcher, também sem recursão, por pasta que a tela mostra aberta (ver "Watchers" e a
+spec 005). Ele
 junta os eventos em lotes e avisa a tela por SSE. O aviso diz só **o que mudou** (caminho e tipo);
 a tela decide o que buscar por REST. O server não guarda lista de arquivos nem histórico: o que
 sobra de memória no server é o lote em andamento. Parado, nada roda e nada trafega.
@@ -414,12 +415,12 @@ Já existe `shared/src/events/types.ts` (`ChangeBatch`, `FileChange`, `CHANGES_E
   (medido no 7.3). Para a tela dá no mesmo: o arquivo aberto em `created` ou `modified` é relido.
 - Eventos do fluxo (`event:` do SSE), todos com `data:` em JSON de uma linha:
 
-| Evento    | Quando                                                     | `data`                       | A tela faz                                    |
-| --------- | ---------------------------------------------------------- | ---------------------------- | --------------------------------------------- |
-| `ready`   | quando a raiz e **todas** as subpastas já estão observadas | `{}`                         | marca "Ao vivo"; refaz tudo, **exceto** no 1º |
-| `changes` | fim de cada lote                                           | `ChangeBatch`                | planeja a busca (ver "A tela busca só…")      |
-| `resync`  | lote grande demais ou o Windows perdeu eventos             | `{}`                         | refaz árvore e arquivo aberto                 |
-| `failure` | o watcher parou (pasta sumiu ou o sistema recusou)         | `ErrorBody` (`watch_failed`) | mostra "ao vivo indisponível"                 |
+| Evento    | Quando                                                                        | `data`                       | A tela faz                                    |
+| --------- | ----------------------------------------------------------------------------- | ---------------------------- | --------------------------------------------- |
+| `ready`   | quando a **raiz** já está observada (as outras pastas vêm depois, pelo `PUT`) | `{}`                         | marca "Ao vivo"; refaz tudo, **exceto** no 1º |
+| `changes` | fim de cada lote                                                              | `ChangeBatch`                | planeja a busca (ver "A tela busca só…")      |
+| `resync`  | lote grande demais ou o Windows perdeu eventos                                | `{}`                         | refaz árvore e arquivo aberto                 |
+| `failure` | o watcher parou (pasta sumiu ou o sistema recusou)                            | `ErrorBody` (`watch_failed`) | mostra "ao vivo indisponível"                 |
 
 - O `ready` existe porque o `EventSource` só avisa "abriu" quando o server escreve algo; ele é
   também o ponto de ressincronia depois de uma queda.
@@ -429,7 +430,8 @@ Já existe `shared/src/events/types.ts` (`ChangeBatch`, `FileChange`, `CHANGES_E
 - `shared` ganha `parseLiveEvent(name, data)` (valida o formato; dado fora do formato vira `null`,
   nunca exceção) e o código de erro novo **`watch_failed`** (chave e mensagem em `app-error.ts` +
   caso no teste). `connection_lost` já existe e continua para a queda da conexão.
-- Caminhos no aviso: relativos, com `/`, nunca absolutos, nunca de pasta ignorada.
+- Caminhos no aviso: relativos, com `/`, nunca absolutos. Nenhum nome é filtrado (spec 005): pasta de
+  dependência aberta na tela avisa como qualquer outra.
 
 ### Server: camadas e peças
 
@@ -444,10 +446,10 @@ Regra de dependência igual à de sempre (`domain` → `data` → `http`).
 | `data`   | `disk-change-source.ts`   | watchers (ver "Watchers") + relógio + `lstat`; liga no 1º ouvinte e desliga no último      |
 | `http`   | `events-routes.ts`        | `GET /api/events` com `streamSSE`; manda `ready`, repassa mensagens, cancela ao fechar     |
 
-- O filtro de ignorados é **o mesmo** de `listEntries`: se hoje ele mora em `data`, sobe para
-  `domain` (sem mudar o comportamento) e as duas partes usam a mesma função.
+- Não há filtro de ignorados no ao vivo (spec 005): `listEntries` saiu e nenhum nome é descartado.
+  `ChangeSource` ganha `setFolders(paths, onWatching)`; `events-routes.ts` ganha `PUT /folders`.
 - `createApp` ganha `changes: ChangeSource` em `AppDependencies`; `main.ts` liga a versão em disco.
-- `http` continua fina: sem regra de lote nem de ignorados.
+- `http` continua fina: sem regra de lote.
 
 ### Rajadas e debounce
 
@@ -459,9 +461,9 @@ Regra de dependência igual à de sempre (`domain` → `data` → `http`).
   segundo**. O 1º lote depois de um período quieto não espera: sai em ~100 ms.
 - **Limite de 500 caminhos distintos por lote.** Passou, o acumulador descarta o lote e o server
   manda um único `resync`. Barato para o server e para a tela, e correto.
-- **Ignorados saem antes de tudo:** o filtro roda no primeiro passo do callback do `fs.watch`, sem
-  alocar objeto, para que uma rajada dentro de `node_modules` (um `pnpm install`) custe quase nada
-  e não gere aviso nenhum.
+- **Pasta fechada não custa:** uma rajada dentro de `node_modules` (um `pnpm install`) não gera
+  evento nem aviso enquanto a pasta está fechada na tela, pois ninguém a observa (spec 005). Não há
+  filtro por nome.
 - **Tipo do evento é só dica.** Para cada caminho do lote, o server faz `lstat` e decide:
   não existe → `deleted`; é link → ignora; é pasta e a dica é só `change` → ignora (mudança de
   data da pasta); existe e a dica traz `rename` → `created`; existe e só `change` → `modified`.
@@ -472,7 +474,11 @@ Regra de dependência igual à de sempre (`domain` → `data` → `http`).
 - Sem `setInterval` em lugar nenhum do ao vivo. O lint barra `setInterval` em `server/src` e
   `client/src` (regra no passo 7.2).
 
-### Watchers (medido no 7.3, decisão do mantenedor)
+### Watchers (medido no 7.3; desenho vigente definido na spec 005)
+
+> O desenho do 7.3 (um watcher recursivo por subpasta de 1º nível, com lista de ignorados) foi
+> **substituído** pela spec 005 ("Ao vivo: observa só o que está aberto"). A medição abaixo continua
+> valendo: é o motivo de nenhum watcher ser recursivo.
 
 Medido no Windows com Node 24 antes de codar:
 
@@ -482,41 +488,42 @@ Medido no Windows com Node 24 antes de codar:
 | Do salvar ao evento                                         | 2,5–4 ms                           | idem                                         |
 | `pnpm install` de 10 000 arquivos em `node_modules` da raiz | ~4 s de CPU de sistema no server   | ~15 ms (a pasta não é observada)             |
 
-O custo de um watcher recursivo é por evento, dentro do próprio watcher, mesmo com o filtro de
-ignorados rodando no 1º passo do callback. Por isso (opção B, aprovada pelo mantenedor):
+O custo de um watcher recursivo é por evento, dentro do próprio watcher. Por isso, vigente:
 
-- A **raiz** é observada **sem recursão**. Cada **subpasta de 1º nível** que não é ignorada nem
-  link/junção tem o seu watcher **recursivo**. `node_modules`, `.git` e as outras ignoradas da raiz
-  nunca são observadas. Ignorados mais fundo (ex.: `packages/x/node_modules`) ainda passam pelo
-  filtro de texto e continuam caros; o intervalo de 1 s limita os avisos.
-- **Pasta de 1º nível criada, apagada ou renomeada:** todo `rename` de um nome da raiz fecha o
-  watcher daquele nome e reabre se ainda for pasta (medido: pasta renomeada continua observada com o
-  nome antigo). Evento sem nome na raiz refaz a lista de subpastas.
+- **Nenhum watcher é recursivo.** Há um por pasta que a tela mostra aberta, mais a raiz, mais a pasta
+  do arquivo aberto. Pasta fechada ou nunca aberta (`node_modules`, `target`, qualquer nome) não tem
+  watcher e não custa nada. Nenhum nome é filtrado: não há lista de ignorados no ao vivo.
+- **Quem diz o que observar:** `PUT /api/events/folders`, corpo `{ paths: string[] }` (conjunto
+  completo, substitui o anterior). Detalhes (limites, resposta, repetição) na spec 005.
+- **Conjunto da fonte, não da conexão:** o conjunto pedido pertence à fonte inteira; com mais de uma
+  conexão ou aba, vale o último pedido (limitação aceita pelo mantenedor; ver spec 005, "Lacunas").
+  Sem ouvinte, o conjunto volta a vazio e nada é observado.
 - **Pasta observada que some:** o Windows não emite `error`; o watcher dela entra em laço com o
   caminho **absoluto** dela como nome (dezenas de milhares por segundo). Na raiz: `failure` e tudo
-  fecha. Numa subpasta: fecha só o watcher dela; o evento da raiz conta o que sumiu.
+  fecha. Em outra pasta: fecha só o watcher dela; o evento da pasta pai conta o que sumiu.
 - Erro do watcher da **raiz** (ou da leitura da raiz): `failure` e tudo fecha. Uma nova inscrição
   tenta de novo.
-- Erro do watcher de **uma subpasta** (7.4, pedido do mantenedor): fecha só o dela e manda
-  `resync`; o ao vivo do resto continua. A subpasta é **reaberta com espera crescente** (pedido do
-  mantenedor): 1 s, 2 s, 4 s, 8 s, 16 s e depois a cada 30 s (teto), sem limite de tentativas
-  enquanto ela for pasta. Reaberta, sai outro `resync` (o que mudou enquanto estava fechada não
-  chegou). Se ela não é mais pasta, desiste (o evento da raiz conta o que sumiu). Um `rename` dela
-  na raiz, ou uma nova inscrição, também a reabre e cancela a tentativa marcada.
+- Erro do watcher de **outra pasta aberta**: fecha só o dela e manda `resync`; o resto segue ao vivo.
+  A pasta é **reaberta com espera crescente**: 1 s, 2 s, 4 s, 8 s, 16 s e depois a cada 30 s (teto),
+  sem limite de tentativas enquanto ela for pasta e a tela a mostrar aberta. Abertura que o sistema
+  recusa segue a mesma espera. Reaberta, sai outro `resync`. Se não é mais pasta, desiste.
   - Erro logo depois de reabrir continua dobrando a espera; depois de 30 s sem erro, a próxima
     espera volta a 1 s.
-  - O timer da tentativa só existe enquanto a subpasta espera; ao desligar (`stop()` ou último
+  - O timer da tentativa só existe enquanto a pasta espera; ao desligar (`stop()` ou último
     ouvinte), é cancelado: com o app parado, **nenhum timer**. Testado com relógio falso.
-- **Cobertura (conferida no 7.4):** arquivos soltos na raiz são do watcher da raiz; cada subpasta
-  de 1º nível tem watcher **recursivo**, que cobre todos os níveis abaixo dela. Pasta de 1º nível
-  criada depois abre o dela pelo `rename` da raiz (o que for gravado dentro dela antes disso chega
-  como o `created` da própria pasta, e a tela busca a árvore).
+- **`rename`:** um nome que é (ou contém) pasta aberta fecha o watcher dela e reabre o que ainda for
+  pasta; a tela, ao receber o aviso, relê o pai.
+- **Cobertura:** cada watcher cobre só os filhos diretos da sua pasta. Arquivo dentro de pasta
+  fechada não gera aviso; a tela o lê quando a pasta é aberta.
 
 ### Fluxo SSE no server (7.4)
 
-- `ChangeSource.subscribe(listener, onReady)`: `onReady` sai uma vez, quando a raiz e todas as
-  subpastas já estão abertas. A rota manda `ready` só nessa hora; o que chegar antes espera e sai
-  logo depois dele, na ordem.
+- `ChangeSource.subscribe(listener, onReady)`: `onReady` sai uma vez, quando a **raiz** já está
+  aberta (o conjunto de pastas começa vazio; cada ligação o recebe pelo `PUT`). A rota manda `ready`
+  só nessa hora; o que chegar antes espera e sai logo depois dele, na ordem.
+- `PUT /api/events/folders` (spec 005): só responde depois de abrir os watchers das pastas novas
+  (`onWatching`); a tela relê essas pastas depois da resposta, e assim a mudança entre o pedido e a
+  abertura não se perde.
 - Depois de `failure`, o fluxo **termina**: a tela reabre com a espera crescente, e a nova
   inscrição tenta ligar o watcher de novo.
 - O fluxo termina também quando a tela fecha e quando o server para; nos três casos o ouvinte é
@@ -610,7 +617,7 @@ passarem pela medição.
 | Parado (nada muda)                           | 0 timers, 0 bytes no SSE, CPU ≈ 0                                       | teste com timers falsos (`getTimerCount() === 0`) + medição             |
 | RAM extra do server                          | ≤ 5 MB (RSS) numa pasta de 10 000 arquivos                              | medição no 7.9                                                          |
 | RAM extra da tela                            | ≤ 2 MB                                                                  | medição no 7.9                                                          |
-| Rajada só em ignorados (10 000 eventos)      | 0 avisos; CPU total < 200 ms (ignorados da raiz; ver "Watchers")        | teste de estresse (7.3)                                                 |
+| Rajada em pasta fechada (10 000 eventos)     | 0 avisos; CPU ≈ 0 (nenhum watcher na pasta; spec 005)                   | teste de estresse (7.3, refeito no passo 5)                             |
 | Rajada em arquivos reais                     | ≤ 1 lote por segundo; ≤ 500 caminhos por lote; acima disso, 1 `resync`  | teste de unidade + estresse                                             |
 | Pedidos da tela por lote                     | ≤ 1 de árvore e ≤ 1 de arquivo, nunca em paralelo com o mesmo tipo      | teste de composable com API em memória                                  |
 | Do salvar ao ver na tela                     | ≤ 500 ms no caso comum (arquivo pequeno)                                | E2E mede e registra (não falha por tempo)                               |
@@ -624,7 +631,7 @@ passarem pela medição.
 | Camada               | O que testa                                                                                                                                                                                                                                                                             |
 | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `shared`             | `parseLiveEvent` (formato certo, errado, caminho absoluto recusado) e o código `watch_failed`                                                                                                                                                                                           |
-| `server/domain`      | `watch-path` (barra invertida, `null`, ignorados em qualquer nível, `.git` e `node_modules`) e acumulador (mesmo caminho várias vezes, estouro, dica `rename` vence)                                                                                                                    |
+| `server/domain`      | `watch-path` (barra invertida, `null`, `parseWatchedFolders`: `..`, absoluto, nulo, formato, teto de 500) e acumulador (mesmo caminho várias vezes, estouro, dica `rename` vence)                                                                                                       |
 | `server/data`        | teste de contrato do `ChangeSource` contra a memória e contra o disco (pasta temporária; espera por condição, nunca por tempo fixo). Estresse: 10 000 arquivos em ignorados; 2 000 em lote; sem nome → `resync`. Ouvinte cancelado = watcher fechado                                    |
 | `server/http`        | `app.request()` lê o fluxo: `ready` primeiro, formato dos eventos, `failure`, cancelar ao abortar, `Host` e `Origin` de fora recusados                                                                                                                                                  |
 | `client/domain`      | `live-plan.ts`: cada linha da tabela acima, inclusive pasta apagada acima do arquivo aberto                                                                                                                                                                                             |
@@ -665,8 +672,9 @@ fica só o `stop()` do 7.4 e o aviso de conexão da tela, que cobre a janela em 
 
 ### Para o passo 8 (anotação, fora do escopo agora)
 
-`.git` está nos ignorados, então um `git commit` não gera aviso, e a marcação de "alterado" não
-limparia sozinha. O passo 8 terá de observar `.git/HEAD` e `.git/index` como exceção ao filtro.
+Pelo desenho da spec 005, `.git` só é observada se estiver aberta na tela, então um `git commit` não
+gera aviso por si. O passo 8 terá de observar `.git/HEAD` e `.git/index` à parte, fora do conjunto
+das pastas abertas.
 
 ### Lacunas da spec apontadas (nada inventado)
 
@@ -686,8 +694,9 @@ limparia sozinha. O passo 8 terá de observar `.git/HEAD` e `.git/index` como ex
 4. **Janela oculta:** juntar os planos e aplicar ao voltar, **de forma gradual** (desempenho e
    velocidade andam juntos).
 5. **Aviso de conexão:** só quando há problema, detalhado só no modo de desenvolvimento.
-6. **Watchers e ritmo dos lotes (7.3):** raiz sem recursão + um watcher recursivo por subpasta de
-   1º nível (opção B, ver "Watchers"); intervalo mínimo de 1 s entre lotes; salvamento atômico
+6. **Watchers e ritmo dos lotes (7.3):** decidido no 7.3 (raiz sem recursão + um watcher recursivo
+   por subpasta de 1º nível); **substituído** pela spec 005: nenhum watcher recursivo, um por pasta
+   aberta na tela (ver "Watchers"). Mantidos: intervalo mínimo de 1 s entre lotes; salvamento atômico
    chega como `created`.
 
 ## Fase B: instalador (depois)
