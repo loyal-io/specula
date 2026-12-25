@@ -47,6 +47,8 @@ const {
   setExpanded,
   reveal,
   loadAncestors,
+  reloadFolder,
+  isRead,
   hasFile,
   hasNode,
 } = useFileTree(props.api, store)
@@ -57,7 +59,7 @@ const { path, file, error, slow, gone, open } = openFile
 // Ao vivo (passo 7): a situação vai para o rodapé; o detalhe técnico, só no modo de desenvolvimento.
 const { status: liveStatus } = useLiveUpdates(props.feed, {
   file: openFile,
-  tree: { hasNode, load: loadTree },
+  tree: { hasNode, isRead, load: loadTree, reloadFolder },
 })
 const situation = computed(() => liveSituation(liveStatus.value, import.meta.env.DEV))
 

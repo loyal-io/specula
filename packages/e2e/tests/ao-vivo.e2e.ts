@@ -10,10 +10,10 @@ import { expect, test } from '#support/test.ts'
 const TREE_PATH = '/api/files/children'
 
 /**
- * Pedidos de uma releitura da árvore nos testes abaixo: a raiz e a pasta `docs`, que está aberta
- * (a releitura pede a raiz mais cada pasta aberta).
+ * Pedidos de uma releitura da árvore nos testes abaixo (spec 005): um arquivo criado ou apagado
+ * relê só a pasta pai dele, ou seja, um pedido.
  */
-const REQUESTS_PER_RELOAD = 2
+const REQUESTS_PER_RELOAD = 1
 
 /** Teto de releituras da árvore para a rajada de 50 arquivos (medido: ver o relatório do 7.8). */
 const BURST_MAX_RELOADS = 3

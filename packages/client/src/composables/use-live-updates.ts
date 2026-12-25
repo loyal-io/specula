@@ -31,7 +31,12 @@ export interface LiveTargets {
   tree: {
     /** `true` se o caminho (arquivo ou pasta) já foi lido. */
     hasNode(path: string): boolean
+    /** `true` se os filhos da pasta (`''` = a raiz) já foram lidos. */
+    isRead(folder: string): boolean
+    /** Refaz a raiz e as pastas abertas. */
     load(): Promise<void>
+    /** Relê só os filhos desta pasta. */
+    reloadFolder(path: string): Promise<void>
   }
 }
 
@@ -55,7 +60,7 @@ interface Pending {
 }
 
 function isEmpty(plan: LivePlan): boolean {
-  return !plan.reloadFile && !plan.fileGone && !plan.reloadTree
+  return !plan.reloadFile && !plan.fileGone && !plan.reloadTree && plan.reloadFolders.length === 0
 }
 
 /** Junta dois pedidos. Se o arquivo aberto mudou entre eles, a parte do arquivo do antigo cai. */
@@ -106,6 +111,7 @@ export function useLiveUpdates(
     return {
       openPath: targets.file.path.value,
       inTree: (path) => targets.tree.hasNode(path),
+      isRead: (folder) => targets.tree.isRead(folder),
     }
   }
 
@@ -169,14 +175,26 @@ export function useLiveUpdates(
         }
       }
     }
-    if (plan.reloadTree) {
+    if (plan.reloadTree || plan.reloadFolders.length > 0) {
       await nextFrame()
       if (disposed) return
       if (visibility.hidden()) {
-        keep({ plan: { ...EMPTY_PLAN, reloadTree: true }, path }, true)
+        keep(
+          {
+            plan: {
+              ...EMPTY_PLAN,
+              reloadTree: plan.reloadTree,
+              reloadFolders: plan.reloadFolders,
+            },
+            path,
+          },
+          true,
+        )
         return
       }
-      await targets.tree.load()
+      // A árvore inteira já relê todas as pastas abertas; senão, só as pais do que mudou.
+      if (plan.reloadTree) await targets.tree.load()
+      else await Promise.all(plan.reloadFolders.map((folder) => targets.tree.reloadFolder(folder)))
     }
   }
 

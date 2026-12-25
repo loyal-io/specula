@@ -164,6 +164,33 @@ export function useFileTree(api: SpeculaApi, store: ViewStateStore) {
     return findChild(entries.value, path)?.kind === 'file'
   }
 
+  /** `true` se os filhos da pasta (`''` = a raiz) já foram lidos. */
+  function isRead(path: string): boolean {
+    return listingOf(path) !== null
+  }
+
+  /**
+   * Relê só os filhos de uma pasta (o ao vivo). Se ela não existe mais, esquece a leitura dela e
+   * das pastas dentro dela e tira todas da lista de abertas: se for recriada, volta fechada e sem
+   * a lista velha.
+   */
+  async function reloadFolder(path: string): Promise<void> {
+    const { error: failure } = await read(path)
+    if (failure?.code !== 'not_found' || path === '') return
+    const next = new Map(entries.value)
+    for (const key of next.keys()) {
+      if (key === path || key.startsWith(`${path}/`)) next.delete(key)
+    }
+    entries.value = next
+    const inside = (key: string) => key === path || key.startsWith(`${path}/`)
+    if (expanded.value.some(inside)) {
+      await store.update((view) => ({
+        ...view,
+        folder: { ...view.folder, expanded: view.folder.expanded.filter((key) => !inside(key)) },
+      }))
+    }
+  }
+
   /** `true` se o caminho (arquivo ou pasta) já foi lido. */
   function hasNode(path: string): boolean {
     return findChild(entries.value, path) !== null
@@ -180,6 +207,8 @@ export function useFileTree(api: SpeculaApi, store: ViewStateStore) {
     setExpanded,
     reveal,
     loadAncestors,
+    reloadFolder,
+    isRead,
     hasFile,
     hasNode,
   }

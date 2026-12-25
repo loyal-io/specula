@@ -415,3 +415,189 @@ describe('useFileTree: loadAncestors, hasFile e hasNode', () => {
     expect(files.hasNode('src/app.ts')).toBe(false)
   })
 })
+
+/** Como `spied`, mas com a pasta de mentira copiada, para o teste mudar o que o server tem. */
+function editable(wrap?: (api: SpeculaApi) => SpeculaApi) {
+  const seed: SpeculaSeed = structuredClone(DEEP)
+  const base = createMemorySpeculaApi(seed)
+  const calls: string[] = []
+  const counted: SpeculaApi = {
+    ...base,
+    children(path) {
+      calls.push(path)
+      return base.children(path)
+    },
+  }
+  const api = wrap ? wrap(counted) : counted
+  const store = useViewState(api)
+  const folderOf = (path: string): SeedDirectory => {
+    const find = (node: SeedDirectory): SeedDirectory | null => {
+      if (node.path === path) return node
+      for (const child of node.children) {
+        if (child.kind !== 'directory') continue
+        const inside = find(child)
+        if (inside !== null) return inside
+      }
+      return null
+    }
+    return find(seed.root) ?? seed.root
+  }
+  return { seed, calls, store, folderOf, files: useFileTree(api, store) }
+}
+
+describe('useFileTree: isRead e reloadFolder (ao vivo, spec 005)', () => {
+  test('isRead: raiz e pasta aberta (mesmo vazia) são lidas; pasta nunca aberta, não', async () => {
+    // Pegaria: confundir "pasta vazia" com "não lida" (o ao vivo ignoraria avisos dela).
+    const { files } = editable()
+    expect(files.isRead('')).toBe(false)
+    await files.load()
+    expect(files.isRead('')).toBe(true)
+    expect(files.isRead('src')).toBe(false)
+    expect(files.isRead('empty')).toBe(false)
+    await files.setExpanded(['empty', 'src'])
+    expect(files.isRead('empty')).toBe(true)
+    expect(files.isRead('src')).toBe(true)
+    expect(files.isRead('src/lib')).toBe(false)
+  })
+
+  test('reloadFolder relê só aquela pasta e mostra o que mudou nela', async () => {
+    // Pegaria: reler a raiz ou as outras pastas abertas por causa de uma pasta.
+    const { files, calls, seed, folderOf } = editable()
+    await files.load()
+    await files.setExpanded(['src', 'docs'])
+    calls.length = 0
+    folderOf('src').children.push(file('src/novo.ts'))
+    seed.root.children.push(file('so-na-raiz.md'))
+    folderOf('docs').children.push(file('docs/so-em-docs.md'))
+
+    await files.reloadFolder('src')
+
+    expect(calls).toEqual(['src'])
+    const src = files.items.value.find((item) => item.path === 'src')
+    const paths = src?.kind === 'directory' ? src.children.map((child) => child.path) : []
+    expect(paths).toContain('src/novo.ts')
+    // A raiz e `docs` não foram relidas: o que só existe no server ainda não apareceu.
+    expect(files.items.value.map((item) => item.path)).not.toContain('so-na-raiz.md')
+    expect(files.hasNode('docs/so-em-docs.md')).toBe(false)
+  })
+
+  test('reloadFolder da raiz relê só a raiz', async () => {
+    const { files, calls, seed, folderOf } = editable()
+    await files.load()
+    await files.setExpanded(['src'])
+    calls.length = 0
+    seed.root.children.push(file('novo.md'))
+    folderOf('src').children.push(file('src/novo.ts'))
+    await files.reloadFolder('')
+    expect(calls).toEqual([''])
+    expect(files.hasNode('novo.md')).toBe(true)
+    expect(files.hasNode('src/novo.ts')).toBe(false)
+  })
+
+  test('falha comum: mantém a lista antiga, não lança e não esquece nada', async () => {
+    // Pegaria: a pasta sumir da tela quando o server oscila (connection_lost não é "apagada").
+    let down = false
+    const { files } = editable((api) => ({
+      ...api,
+      children: (path) =>
+        down && path === 'src'
+          ? Promise.reject(new AppError('connection_lost'))
+          : api.children(path),
+    }))
+    await files.load()
+    await files.setExpanded(['src', 'src/lib'])
+    down = true
+    await expect(files.reloadFolder('src')).resolves.toBeUndefined()
+    expect(files.isRead('src')).toBe(true)
+    expect(files.isRead('src/lib')).toBe(true)
+    expect(files.hasNode('src/app.ts')).toBe(true)
+    expect(stateOf(files, 'src')).toBe('loaded')
+  })
+
+  test('pasta que deixou de existir (not_found): esquece a leitura dela e das de dentro', async () => {
+    // Pegaria: pasta apagada e recriada reaparecer com a lista velha, sem ser relida.
+    const { files, seed } = editable()
+    await files.load()
+    await files.setExpanded(['src', 'src/lib', 'docs'])
+    seed.root.children = seed.root.children.filter((child) => child.path !== 'src')
+
+    await files.reloadFolder('src')
+
+    expect(files.isRead('src')).toBe(false)
+    expect(files.isRead('src/lib')).toBe(false)
+    expect(files.hasNode('src/app.ts')).toBe(false)
+    expect(files.hasNode('src/lib/a.ts')).toBe(false)
+    // A raiz ainda lista `src` (ninguém releu a raiz): ele aparece como não lido, não com a lista velha.
+    expect(stateOf(files, 'src')).toBe('unread')
+  })
+
+  test('not_found não esquece pastas vizinhas, nem as de nome que só começa igual', async () => {
+    // Pegaria: apagar por prefixo sem a barra (`src` levando `src-old` junto).
+    const { files, seed } = editable()
+    seed.root.children.push(dir('src-old', [file('src-old/x.ts')]))
+    await files.load()
+    await files.setExpanded(['src', 'docs', 'src-old'])
+    seed.root.children = seed.root.children.filter((child) => child.path !== 'src')
+
+    await files.reloadFolder('src')
+
+    expect(files.isRead('docs')).toBe(true)
+    expect(files.isRead('src-old')).toBe(true)
+    expect(files.isRead('')).toBe(true)
+    expect(files.hasNode('src-old/x.ts')).toBe(true)
+  })
+
+  test('a raiz nunca é esquecida, nem com not_found', async () => {
+    // Pegaria: a árvore inteira sumir (e a tela voltar ao estado de carregando) por um erro na raiz.
+    let gone = false
+    const { files } = editable((api) => ({
+      ...api,
+      children: (path) =>
+        gone && path === '' ? Promise.reject(new AppError('not_found')) : api.children(path),
+    }))
+    await files.load()
+    await files.setExpanded(['src'])
+    gone = true
+    await files.reloadFolder('')
+    expect(files.isRead('')).toBe(true)
+    expect(files.isRead('src')).toBe(true)
+    expect(files.items.value.map((item) => item.path)).toContain('README.md')
+  })
+
+  test('pasta que sumiu e foi recriada: ao abrir de novo mostra o que existe agora', async () => {
+    const { files, seed } = editable()
+    await files.load()
+    await files.setExpanded(['docs'])
+    const docs = seed.root.children.find((child) => child.path === 'docs')
+    seed.root.children = seed.root.children.filter((child) => child.path !== 'docs')
+    await files.reloadFolder('docs')
+    expect(files.isRead('docs')).toBe(false)
+
+    if (docs?.kind === 'directory') docs.children = [file('docs/novo.md')]
+    if (docs) seed.root.children.unshift(docs)
+    await files.reloadFolder('')
+    await files.setExpanded([])
+    await files.setExpanded(['docs'])
+    expect(files.hasNode('docs/novo.md')).toBe(true)
+    expect(files.hasNode('docs/guide.md')).toBe(false)
+  })
+
+  test('pasta apagada sai da lista de abertas, com as de dentro, e volta fechada se recriada', async () => {
+    // Pegaria: pasta recriada reabrir sozinha por ainda constar como aberta.
+    const { files, seed } = editable()
+    seed.root.children.push(dir('src-old', [file('src-old/x.ts')]))
+    await files.load()
+    await files.setExpanded(['src', 'src/lib', 'docs', 'src-old'])
+    const src = seed.root.children.find((child) => child.path === 'src')
+    seed.root.children = seed.root.children.filter((child) => child.path !== 'src')
+
+    await files.reloadFolder('src')
+
+    expect(files.expanded.value).toEqual(['docs', 'src-old'])
+
+    if (src) seed.root.children.unshift(src)
+    await files.reloadFolder('')
+    expect(files.expanded.value).toEqual(['docs', 'src-old'])
+    expect(stateOf(files, 'src')).toBe('unread')
+  })
+})

@@ -4,6 +4,7 @@ import { effectScope } from 'vue'
 import { createMemoryLiveFeed } from '#data/memory-live-feed.ts'
 import { createMemorySpeculaApi } from '#data/memory-specula-api.ts'
 import { SAMPLE_FOLDER } from '#data/sample-folder.ts'
+import type { SpeculaSeed } from '#data/memory-specula-api.ts'
 import type { SpeculaApi } from '#data/specula-api.ts'
 import { useFileTree } from './use-file-tree.ts'
 import type { FrameScheduler } from './frame-scheduler.ts'
@@ -65,10 +66,11 @@ function batch(...changes: ChangeBatch['changes']): ChangeBatch {
   return { changes }
 }
 
-async function setup() {
-  const base = createMemorySpeculaApi(SAMPLE_FOLDER)
+async function setup(seed: SpeculaSeed = SAMPLE_FOLDER) {
+  const base = createMemorySpeculaApi(seed)
   const content: string[] = []
-  const reads = { tree: 0, content }
+  const folders: string[] = []
+  const reads = { tree: 0, content, folders }
   const texts = new Map<string, string>()
   /** Enquanto houver portão, a leitura da árvore espera por ele. */
   const gate: { tree: Promise<void> | null } = { tree: null }
@@ -76,6 +78,7 @@ async function setup() {
     ...base,
     async children(path) {
       reads.tree++
+      reads.folders.push(path)
       if (gate.tree !== null) await gate.tree
       return base.children(path)
     },
@@ -91,6 +94,7 @@ async function setup() {
   await tree.load()
   await file.open('README.md')
   reads.tree = 0
+  reads.folders.length = 0
   reads.content.length = 0
 
   const { feed, server } = createMemoryLiveFeed()
@@ -139,7 +143,7 @@ describe('useLiveUpdates', () => {
   test('passos separados: 1º quadro o arquivo, 2º quadro a árvore', async () => {
     const { server, frames, reads } = await setup()
     server.changes(
-      batch({ path: 'README.md', kind: 'modified' }, { path: 'src/novo.ts', kind: 'created' }),
+      batch({ path: 'README.md', kind: 'modified' }, { path: 'novo.ts', kind: 'created' }),
     )
     await frames.run()
     expect(reads.content).toEqual(['README.md'])
@@ -185,10 +189,10 @@ describe('useLiveUpdates', () => {
     gate.tree = new Promise((resolve) => {
       open = resolve
     })
-    server.changes(batch({ path: 'src/novo.ts', kind: 'created' }))
+    server.changes(batch({ path: 'novo.ts', kind: 'created' }))
     await frames.runAll()
     expect(reads.tree).toBe(1)
-    server.changes(batch({ path: 'src/outro.ts', kind: 'created' }))
+    server.changes(batch({ path: 'outro.ts', kind: 'created' }))
     server.resync()
     await settle()
     expect(frames.pending()).toBe(0)
@@ -223,7 +227,7 @@ describe('useLiveUpdates', () => {
     const { server, frames, reads } = await setup()
     server.changes(batch({ path: 'README.md', kind: 'modified' }))
     await frames.runAll()
-    server.changes(batch({ path: 'src/novo.ts', kind: 'created' }))
+    server.changes(batch({ path: 'novo.ts', kind: 'created' }))
     await settle()
     expect(frames.pending()).toBe(1)
     await frames.runAll()
@@ -234,7 +238,7 @@ describe('useLiveUpdates', () => {
     const { server, frames, reads, page } = await setup()
     page.set(true)
     server.changes(batch({ path: 'README.md', kind: 'modified' }))
-    server.changes(batch({ path: 'src/novo.ts', kind: 'created' }))
+    server.changes(batch({ path: 'novo.ts', kind: 'created' }))
     server.resync()
     await vi.advanceTimersByTimeAsync(5000)
     expect(frames.pending()).toBe(0)
@@ -254,7 +258,7 @@ describe('useLiveUpdates', () => {
   test('janela escondida no meio da atualização: o passo que falta espera ela voltar', async () => {
     const { server, frames, reads, page } = await setup()
     server.changes(
-      batch({ path: 'README.md', kind: 'modified' }, { path: 'src/novo.ts', kind: 'created' }),
+      batch({ path: 'README.md', kind: 'modified' }, { path: 'novo.ts', kind: 'created' }),
     )
     await frames.run()
     page.set(true)
@@ -355,5 +359,170 @@ describe('useLiveUpdates', () => {
     live.dispose()
     expect(vi.getTimerCount()).toBe(0)
     expect(server.openCount()).toBe(0)
+  })
+})
+
+/** Caminhos de tudo o que a árvore mostra agora. */
+function shown(tree: Awaited<ReturnType<typeof setup>>['tree']): string[] {
+  const out: string[] = []
+  const walk = (items: typeof tree.items.value): void => {
+    for (const item of items) {
+      out.push(item.path)
+      if (item.kind === 'directory') walk(item.children)
+    }
+  }
+  walk(tree.items.value)
+  return out
+}
+
+/** Cópia própria da pasta de exemplo, para o teste mexer nela sem sujar os outros. */
+function mutableSeed(): SpeculaSeed {
+  return structuredClone(SAMPLE_FOLDER)
+}
+
+describe('useLiveUpdates: só a pasta pai (spec 005)', () => {
+  test('arquivo criado em pasta aberta: relê só ela, sem mexer na raiz', async () => {
+    // Pegaria: o ao vivo voltar a recarregar a raiz e as pastas abertas por causa de um arquivo.
+    const seed = mutableSeed()
+    const { tree, server, frames, reads } = await setup(seed)
+    await tree.setExpanded(['src'])
+    reads.folders.length = 0
+    seed.root.children.length = 0
+    seed.root.children.push({
+      kind: 'directory',
+      name: 'src',
+      path: 'src',
+      changed: true,
+      children: [
+        { kind: 'file', name: 'app.ts', path: 'src/app.ts', changed: true },
+        { kind: 'file', name: 'novo.ts', path: 'src/novo.ts', changed: true },
+      ],
+    })
+    server.changes(batch({ path: 'src/novo.ts', kind: 'created' }))
+    await frames.runAll()
+    expect(reads.folders).toEqual(['src'])
+    expect(shown(tree)).toContain('src/novo.ts')
+    // A raiz não foi relida: o README que saiu do seed ainda aparece.
+    expect(shown(tree)).toContain('README.md')
+  })
+
+  test('arquivo apagado em pasta aberta some da árvore sem reler a raiz', async () => {
+    const seed = mutableSeed()
+    const { tree, server, frames, reads } = await setup(seed)
+    await tree.setExpanded(['src'])
+    expect(shown(tree)).toContain('src/app.ts')
+    reads.folders.length = 0
+    const src = seed.root.children[0]
+    if (src?.kind === 'directory') src.children.length = 0
+    server.changes(batch({ path: 'src/app.ts', kind: 'deleted' }))
+    await frames.runAll()
+    expect(reads.folders).toEqual(['src'])
+    expect(shown(tree)).not.toContain('src/app.ts')
+  })
+
+  test('só as pastas pai são relidas, cada uma uma vez, e `load` não é chamado', async () => {
+    // Pegaria: reler pasta que não mudou, ou reler a mesma duas vezes.
+    const { tree, server, frames, reads } = await setup()
+    await tree.setExpanded(['src'])
+    reads.folders.length = 0
+    server.changes(
+      batch(
+        { path: 'a.ts', kind: 'created' },
+        { path: 'b.ts', kind: 'created' },
+        { path: 'src/c.ts', kind: 'created' },
+      ),
+    )
+    await frames.runAll()
+    expect([...reads.folders].sort()).toEqual(['', 'src'])
+  })
+
+  test('aviso em pasta nunca lida: nada é pedido e nenhum quadro é agendado', async () => {
+    // Pegaria: criar leitura fantasma de pasta que a tela não mostra.
+    const { server, frames, reads } = await setup()
+    server.changes(batch({ path: 'src/novo.ts', kind: 'created' }))
+    await settle()
+    expect(frames.pending()).toBe(0)
+    expect(reads.folders).toEqual([])
+    expect(reads.tree).toBe(0)
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  test('`resync` junto com aviso de pasta (janela oculta): a árvore é refeita uma vez, sem pedido em dobro', async () => {
+    // Pegaria: reloadTree e reloadFolders somarem e pedirem a mesma pasta duas vezes.
+    const { tree, server, frames, reads, page } = await setup()
+    await tree.setExpanded(['src'])
+    reads.folders.length = 0
+    page.set(true)
+    server.changes(batch({ path: 'src/novo.ts', kind: 'created' }))
+    server.resync()
+    page.set(false)
+    await frames.runAll()
+    expect([...reads.folders].sort()).toEqual(['', 'src'])
+  })
+
+  test('um quadro por passo: o arquivo primeiro, depois as pastas (todas no mesmo quadro)', async () => {
+    const { tree, server, frames, reads } = await setup()
+    await tree.setExpanded(['src'])
+    reads.folders.length = 0
+    server.changes(
+      batch(
+        { path: 'README.md', kind: 'modified' },
+        { path: 'novo.ts', kind: 'created' },
+        { path: 'src/novo.ts', kind: 'created' },
+      ),
+    )
+    await frames.run()
+    expect(reads.content).toEqual(['README.md'])
+    expect(reads.folders).toEqual([])
+    expect(frames.pending()).toBe(1)
+    await frames.run()
+    expect([...reads.folders].sort()).toEqual(['', 'src'])
+    expect(frames.pending()).toBe(0)
+  })
+
+  test('janela oculta: as pastas esperam e são relidas ao voltar', async () => {
+    // Pegaria: perder o aviso (ou reler escondido) quando a janela está oculta.
+    const { tree, server, frames, reads, page } = await setup()
+    await tree.setExpanded(['src'])
+    reads.folders.length = 0
+    page.set(true)
+    server.changes(batch({ path: 'src/novo.ts', kind: 'created' }))
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(frames.pending()).toBe(0)
+    expect(reads.folders).toEqual([])
+    page.set(false)
+    await frames.runAll()
+    expect(reads.folders).toEqual(['src'])
+  })
+
+  test('janela escondida no meio: o arquivo é lido uma vez e as pastas guardadas esperam', async () => {
+    const { tree, server, frames, reads, page } = await setup()
+    await tree.setExpanded(['src'])
+    reads.folders.length = 0
+    server.changes(
+      batch({ path: 'README.md', kind: 'modified' }, { path: 'src/novo.ts', kind: 'created' }),
+    )
+    await frames.run()
+    page.set(true)
+    await frames.runAll()
+    expect(reads.folders).toEqual([])
+    page.set(false)
+    await frames.runAll()
+    expect(reads.folders).toEqual(['src'])
+    expect(reads.content).toEqual(['README.md'])
+  })
+
+  test('pasta apagada: os avisos do lote a tiram da árvore e esquecem a leitura dela', async () => {
+    // Pegaria: pasta apagada continuar na tela, ou voltar velha se for recriada.
+    const seed = mutableSeed()
+    const { tree, server, frames } = await setup(seed)
+    await tree.setExpanded(['src'])
+    expect(shown(tree)).toContain('src/app.ts')
+    seed.root.children.splice(0, 1)
+    server.changes(batch({ path: 'src/app.ts', kind: 'deleted' }, { path: 'src', kind: 'deleted' }))
+    await frames.runAll()
+    expect(shown(tree)).toEqual(['README.md'])
+    expect(tree.isRead('src')).toBe(false)
+    expect(tree.isRead('')).toBe(true)
   })
 })
