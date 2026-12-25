@@ -9,7 +9,6 @@ import {
 } from '#domain/content.ts'
 import {
   isIgnoredDirectoryName,
-  isIgnoredPath,
   isInside,
   resolveInsideRoot,
   toRelativePath,
@@ -40,12 +39,10 @@ export function createDiskFileSource(root: string): FileSource {
     }
   }
 
-  /** Caminho pedido → absoluto dentro da pasta. Pasta ignorada conta como inexistente. */
+  /** Caminho pedido → absoluto dentro da pasta. Pasta de dependência ou build também se lê. */
   function resolveVisible(relativePath: string): { absolute: string; normalized: string } {
     const absolute = resolveInsideRoot(root, relativePath)
-    const normalized = toRelativePath(root, absolute)
-    if (isIgnoredPath(normalized)) throw new AppError('not_found')
-    return { absolute, normalized }
+    return { absolute, normalized: toRelativePath(root, absolute) }
   }
 
   /**

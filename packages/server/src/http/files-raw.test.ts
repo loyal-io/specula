@@ -41,6 +41,7 @@ const app = makeApp(
     'notas.md': '# Notas\n',
     'pasta.png/': '',
     '.git/logo.png': PNG,
+    'node_modules/pacote/logo.png': PNG,
   }),
 )
 
@@ -68,6 +69,15 @@ describe('GET /api/files/raw: imagem permitida', () => {
     expect(new Uint8Array(await response.arrayBuffer())).toEqual(PNG)
   })
 
+  test.each(['.git/logo.png', 'node_modules/pacote/logo.png'])(
+    '%s → 200, dentro de pasta antes escondida',
+    async (relativePath) => {
+      // Pegaria: pasta de dependência ou .git voltar a ser "inexistente" (spec 005).
+      const response = await get(`/api/files/raw?path=${encodeURIComponent(relativePath)}`)
+      expect(response.status).toBe(200)
+    },
+  )
+
   test('imagem de exatamente o tamanho máximo ainda responde', async () => {
     // Pegaria: erro de "um a mais" no limite.
     const response = await get('/api/files/raw?path=img%2Flimite.png')
@@ -84,7 +94,6 @@ describe('GET /api/files/raw: recusas', () => {
     ['barra invertida', '?path=..%5Clogo.png', 403, 'path_outside_root'],
     ['absoluto do Windows', '?path=C:/Windows/logo.png', 403, 'path_outside_root'],
     ['arquivo inexistente', '?path=img%2Fnao-existe.png', 404, 'not_found'],
-    ['pasta ignorada (.git)', '?path=.git%2Flogo.png', 404, 'not_found'],
     ['pasta com nome de imagem', '?path=pasta.png', 422, 'not_a_file'],
     ['acima do limite', '?path=img%2Fgrande.png', 413, 'file_too_large'],
     ['SVG', '?path=img%2Fvetor.svg', 415, 'unsupported_image_type'],

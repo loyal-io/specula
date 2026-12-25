@@ -61,7 +61,6 @@ export function createMemoryFileSource(initial: MemoryFiles): FileSource {
       // Dentro do `then`, o que for lançado vira promessa rejeitada (igual à versão do disco).
       return Promise.resolve().then(() => {
         const normalized = toRelativePath(ROOT, resolveInsideRoot(ROOT, relativePath))
-        if (isIgnoredPath(normalized)) throw new AppError('not_found')
         if (normalized === '' || directories.has(normalized)) throw new AppError('not_a_file')
         const bytes = files.get(normalized)
         if (!bytes) throw new AppError('not_found')
@@ -72,7 +71,6 @@ export function createMemoryFileSource(initial: MemoryFiles): FileSource {
     readImage(relativePath) {
       return Promise.resolve().then(() => {
         const normalized = toRelativePath(ROOT, resolveInsideRoot(ROOT, relativePath))
-        if (isIgnoredPath(normalized)) throw new AppError('not_found')
         const mimeType = assertImageType(normalized)
         if (directories.has(normalized)) throw new AppError('not_a_file')
         const bytes = files.get(normalized)

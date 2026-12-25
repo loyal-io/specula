@@ -71,14 +71,23 @@ export function runFileSourceContract(name: string, create: () => Promise<FileSo
       expect((await source.readFile('src/lib/../app.ts')).path).toBe('src/app.ts')
     })
 
+    // Pegaria: pasta de dependência ou build continuar "inexistente" para a leitura (spec 005).
+    test.each([
+      ['.git/config', '[core]\n'],
+      ['node_modules/vue/index.js', 'export {}\n'],
+      ['packages/x/dist/out.js', 'export {}\n'],
+    ])('lê %j dentro de pasta antes escondida', async (relativePath, text) => {
+      const source = await create()
+      expect((await source.readFile(relativePath)).text).toBe(text)
+    })
+
     test.each([
       ['../fora.txt', 'path_outside_root'],
       ['src/../../fora.txt', 'path_outside_root'],
       ['nao-existe.ts', 'not_found'],
       ['src/nao-existe/a.ts', 'not_found'],
       ['README.md/dentro', 'not_found'],
-      ['.git/config', 'not_found'],
-      ['node_modules/vue/index.js', 'not_found'],
+      ['node_modules/vue/nao-existe.js', 'not_found'],
       ['src', 'not_a_file'],
       ['', 'not_a_file'],
       ['grande.txt', 'file_too_large'],

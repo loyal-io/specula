@@ -56,6 +56,15 @@ function runImageContract(name: string, create: () => Promise<FileSource>): void
       expect(new Uint8Array(image.bytes)).toEqual(bytes)
     })
 
+    test.each(['.git/logo.png', 'node_modules/pacote/logo.png'])(
+      'serve %s, dentro de pasta antes escondida',
+      async (relativePath) => {
+        // Pegaria: pasta de dependência ou .git voltar a ser "inexistente" (spec 005).
+        const image = await (await create()).readImage(relativePath)
+        expect(new Uint8Array(image.bytes)).toEqual(PNG)
+      },
+    )
+
     test('normaliza o caminho pedido', async () => {
       const image = await (await create()).readImage('img/../img/logo.png')
       expect(image.mimeType).toBe('image/png')
@@ -71,8 +80,6 @@ function runImageContract(name: string, create: () => Promise<FileSource>): void
       ['../fora.png', 'path_outside_root'],
       ['img/../../fora.png', 'path_outside_root'],
       ['img/nao-existe.png', 'not_found'],
-      ['.git/logo.png', 'not_found'],
-      ['node_modules/pacote/logo.png', 'not_found'],
       ['pasta.png', 'not_a_file'],
       ['img/grande.png', 'file_too_large'],
       ['img/vetor.svg', 'unsupported_image_type'],

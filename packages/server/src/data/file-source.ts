@@ -28,7 +28,7 @@ export interface FileSource {
 
   /**
    * Conteúdo de um arquivo. Falha com `AppError`:
-   * `path_outside_root`, `not_found` (inclusive dentro de pasta ignorada), `not_a_file`,
+   * `path_outside_root`, `not_found`, `not_a_file`,
    * `file_too_large` ou `binary_file`.
    */
   readFile(relativePath: string): Promise<FileContent>
@@ -36,7 +36,7 @@ export interface FileSource {
   /**
    * Imagem usada por um `.md` (png, jpg, gif ou webp). Falha com `AppError`:
    * `path_outside_root`, `unsupported_image_type` (extensão fora da lista, ex.: `.svg`),
-   * `not_found` (inclusive dentro de pasta ignorada), `not_a_file` ou `file_too_large`.
+   * `not_found`, `not_a_file` ou `file_too_large`.
    */
   readImage(relativePath: string): Promise<ImageFile>
 }

@@ -191,6 +191,12 @@ describe('GET /api/files/content', () => {
     })
   })
 
+  // Pegaria: a rota voltar a tratar node_modules e .git como inexistentes (spec 005).
+  test.each(['.git/config', 'node_modules/vue/index.js'])('lê %s', async (relativePath) => {
+    const response = await get(`/api/files/content?path=${relativePath}`)
+    expect(response.status).toBe(200)
+  })
+
   test.each([
     ['', 400, 'invalid_request'],
     ['?path=../fora.txt', 403, 'path_outside_root'],
@@ -198,7 +204,7 @@ describe('GET /api/files/content', () => {
     ['?path=..%5Cfora.txt', 403, 'path_outside_root'],
     ['?path=C:/Windows/win.ini', 403, 'path_outside_root'],
     ['?path=nao-existe.ts', 404, 'not_found'],
-    ['?path=.git/config', 404, 'not_found'],
+    ['?path=node_modules/vue/nao-existe.js', 404, 'not_found'],
     ['?path=src', 422, 'not_a_file'],
     ['?path=grande.txt', 413, 'file_too_large'],
     ['?path=logo.png', 415, 'binary_file'],
