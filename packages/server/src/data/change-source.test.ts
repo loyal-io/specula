@@ -1,10 +1,10 @@
 import { execFile, type ChildProcess } from 'node:child_process'
 import { once } from 'node:events'
-import { watch } from 'node:fs'
+import { readdirSync, watch, writeFileSync } from 'node:fs'
 import { mkdir, mkdtemp, rename, rm, symlink, unlink, utimes, writeFile } from 'node:fs/promises'
 import { constants, setPriority, tmpdir } from 'node:os'
 import path from 'node:path'
-import { AppError, IGNORED_DIRECTORIES } from '@specula/shared'
+import { AppError } from '@specula/shared'
 import { MAX_BATCH_PATHS } from '#domain/change-accumulator.ts'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import type { ChangeMessage, ChangeSource } from './change-source.ts'
@@ -89,16 +89,6 @@ const WAIT = { timeout: 5000, interval: 20 }
 
 const FAILURE: ChangeMessage = { name: 'failure', error: { error: { code: 'watch_failed' } } }
 
-const ignoredNames = new Set<string>(IGNORED_DIRECTORIES)
-
-/** Subpastas de 1º nível não ignoradas que os arquivos iniciais criam (cada uma tem watcher). */
-function topFolders(files: InitialFiles): string[] {
-  const names = Object.keys(files)
-    .filter((key) => key.includes('/'))
-    .map((key) => key.slice(0, key.indexOf('/')))
-  return [...new Set(names)].filter((name) => !ignoredNames.has(name))
-}
-
 // --- Espião dos watchers reais -------------------------------------------------------------------
 
 /**
@@ -146,16 +136,16 @@ async function waitOpen(spy: WatcherSpy, relatives: readonly string[]): Promise<
   }, WAIT)
 }
 
-/** A pasta no disco, já inscrita e com todos os watchers abertos. */
-async function diskWith(initial: InitialFiles) {
+/** A pasta no disco, já inscrita, com a raiz e as `folders` pedidas abertas (sem recursão). */
+async function diskWith(initial: InitialFiles, folders: readonly string[] = []) {
   const root = await makeTemporaryDir()
   await writeFiles(root, initial)
   const spy = spyRealWatchers(root)
-  const { messages, cancel } = listen(
-    createDiskChangeSource(root, { openWatcher: spy.openWatcher }),
-  )
-  await waitOpen(spy, ['', ...topFolders(initial)])
-  return { root, spy, messages, cancel }
+  const source = createDiskChangeSource(root, { openWatcher: spy.openWatcher })
+  const { messages, cancel } = listen(source)
+  source.setFolders(folders)
+  await waitOpen(spy, ['', ...folders])
+  return { root, spy, source, messages, cancel }
 }
 
 // --- Contrato: memória e disco -------------------------------------------------------------------
@@ -163,20 +153,29 @@ async function diskWith(initial: InitialFiles) {
 runChangeSourceContract('memória', (initial) => {
   const source = createMemoryChangeSource()
   const existing = new Set(Object.keys(initial))
+  /** Como o disco: só chega o que está na raiz ou numa pasta pedida (`setFolders`). */
+  const isObserved = (relativePath: string) => {
+    const parent = relativePath.slice(0, Math.max(0, relativePath.lastIndexOf('/')))
+    return parent === '' || source.folders.includes(parent)
+  }
   const harness: ChangeSourceHarness = {
     source,
     write(relativePath) {
       const kind = existing.has(relativePath) ? 'modified' : 'created'
       existing.add(relativePath)
-      source.emit({ name: 'changes', batch: { changes: [{ path: relativePath, kind }] } })
+      if (isObserved(relativePath)) {
+        source.emit({ name: 'changes', batch: { changes: [{ path: relativePath, kind }] } })
+      }
       return Promise.resolve()
     },
     remove(relativePath) {
       existing.delete(relativePath)
-      source.emit({
-        name: 'changes',
-        batch: { changes: [{ path: relativePath, kind: 'deleted' }] },
-      })
+      if (isObserved(relativePath)) {
+        source.emit({
+          name: 'changes',
+          batch: { changes: [{ path: relativePath, kind: 'deleted' }] },
+        })
+      }
       return Promise.resolve()
     },
     ready: () => Promise.resolve(),
@@ -192,7 +191,7 @@ runChangeSourceContract('disco', async (initial) => {
     source: createDiskChangeSource(root, { openWatcher: spy.openWatcher }),
     write: (relativePath, text) => writeInside(root, relativePath, text),
     remove: (relativePath) => unlink(path.join(root, relativePath)),
-    ready: () => waitOpen(spy, ['', ...topFolders(initial)]),
+    ready: (folders = ['src']) => waitOpen(spy, ['', ...folders]),
   }
 })
 
@@ -222,23 +221,22 @@ describe('ChangeSource (disco): lotes e filtros', () => {
     expect(pathsOf(messages).sort()).toEqual(['a.ts', 'b.ts', 'c.ts'])
   })
 
-  // Pegaria: aviso de `node_modules` ou `.git` (um `pnpm install` ou um commit inundando a tela).
-  test('node_modules e .git não geram mensagem; subpasta comum gera, com /', async () => {
-    const { root, messages } = await diskWith({
-      'node_modules/keep.txt': '',
-      '.git/keep.txt': '',
-      'src/sub/keep.txt': '',
-      'src/node_modules/keep.txt': '',
-    })
+  // Pegaria: pasta fechada avisando (o `pnpm install` de antes) ou pasta de dependência aberta sem
+  // avisar (a spec 005 não esconde nada: aberta, avisa como qualquer outra).
+  test('node_modules e .git abertos avisam como qualquer pasta; subpasta fechada não avisa', async () => {
+    const { root, messages } = await diskWith(
+      { 'node_modules/keep.txt': '', '.git/keep.txt': '', 'src/sub/keep.txt': '' },
+      ['node_modules', '.git'],
+    )
+    await writeInside(root, 'src/sub/a.ts', 'x\n')
     await writeInside(root, 'node_modules/x.js', 'export {}\n')
     await writeInside(root, '.git/HEAD', 'ref: refs/heads/main\n')
-    await writeInside(root, 'src/node_modules/y.js', 'export {}\n')
-    await writeInside(root, 'src/sub/a.ts', 'x\n')
     await vi.waitFor(() => {
-      expect(changesOf(messages)).toContainEqual({ path: 'src/sub/a.ts', kind: 'created' })
+      expect(changesOf(messages)).toContainEqual({ path: 'node_modules/x.js', kind: 'created' })
+      expect(changesOf(messages)).toContainEqual({ path: '.git/HEAD', kind: 'created' })
     }, WAIT)
     expect(messages.every((message) => message.name === 'changes')).toBe(true)
-    expect(pathsOf(messages)).toEqual(['src/sub/a.ts'])
+    expect(pathsOf(messages)).not.toContain('src/sub/a.ts')
   })
 
   // Pegaria: junção para fora da pasta aparecendo como arquivo (ou seguida para dentro do alvo).
@@ -293,36 +291,114 @@ describe('ChangeSource (disco): lotes e filtros', () => {
   })
 })
 
-describe('ChangeSource (disco): watchers por subpasta de 1º nível', () => {
-  // Pegaria: pasta criada depois de abrir o Specula ficando sem watcher (mudanças nela somem).
-  test('pasta de 1º nível criada depois da inscrição passa a ser observada', async () => {
-    const { root, spy, messages } = await diskWith({ 'README.md': '#\n' })
+describe('ChangeSource (disco): um watcher sem recursão por pasta aberta (setFolders)', () => {
+  // Pegaria: watcher recursivo (o custo de `target`/`node_modules` que a spec 005 tira) ou pasta
+  // pedida sem watcher, ou pasta fechada que continua observada.
+  test('abre a raiz e as pastas pedidas, nenhum recursivo; fecha a que saiu do conjunto', async () => {
+    const { spy, source } = await diskWith({ 'src/a.ts': 'x\n', 'docs/b.md': 'x\n' }, [
+      'src',
+      'docs',
+    ])
+    expect(spy.opened.every((item) => !item.recursive)).toBe(true)
+    source.setFolders(['docs'])
+    expect(spy.isOpen('src')).toBe(false)
+    expect(spy.isOpen('docs')).toBe(true)
+    expect(spy.isOpen('')).toBe(true)
+  })
+
+  // Pegaria: pasta pesada fechada ganhando watcher (ou aviso) só por existir.
+  test('pasta fechada ou nunca aberta não tem watcher nem aviso, qualquer que seja o nome', async () => {
+    const { root, spy, messages } = await diskWith(
+      { 'node_modules/p/a.js': '', 'target/debug/b.o': '', '.git/HEAD': '', 'src/a.ts': 'x\n' },
+      ['src'],
+    )
+    await writeInside(root, 'target/debug/c.o', 'x\n')
+    await writeInside(root, 'node_modules/p/d.js', 'x\n')
+    await writeInside(root, 'src/novo.ts', 'x\n')
+    await vi.waitFor(() => {
+      expect(pathsOf(messages)).toContain('src/novo.ts')
+    }, WAIT)
+    expect(spy.opened.map((item) => item.relative)).toEqual(['', 'src'])
+    expect(pathsOf(messages)).toEqual(['src/novo.ts'])
+  })
+
+  // Pegaria: "sem recursão" valendo só na raiz (mudança numa filha não aberta chegando) ou a filha
+  // pedida depois sem ser observada.
+  test('pasta aberta não observa as filhas até a tela abrir a filha', async () => {
+    const { root, source, spy, messages } = await diskWith({ 'src/sub/a.ts': 'x\n' }, ['src'])
+    await writeInside(root, 'src/sub/antes.ts', 'x\n')
+    await writeInside(root, 'src/raiz.ts', 'x\n')
+    await vi.waitFor(() => {
+      expect(pathsOf(messages)).toContain('src/raiz.ts')
+    }, WAIT)
+    expect(pathsOf(messages)).not.toContain('src/sub/antes.ts')
+    source.setFolders(['src', 'src/sub'])
+    await waitOpen(spy, ['src/sub'])
+    await writeInside(root, 'src/sub/depois.ts', 'x\n')
+    await vi.waitFor(() => {
+      expect(pathsOf(messages)).toContain('src/sub/depois.ts')
+    }, WAIT)
+  })
+
+  // Pegaria: pasta criada depois da inscrição ganhando watcher sozinha (custo sem a tela pedir).
+  test('pasta criada depois não é observada até a tela pedir', async () => {
+    const { root, source, spy, messages } = await diskWith({ 'README.md': '#\n' })
     await mkdir(path.join(root, 'nova'))
+    await vi.waitFor(() => {
+      expect(changesOf(messages)).toContainEqual({ path: 'nova', kind: 'created' })
+    }, WAIT)
+    await settle()
+    expect(spy.isOpen('nova')).toBe(false)
+    source.setFolders(['nova'])
     await waitOpen(spy, ['nova'])
     await writeInside(root, 'nova/a.ts', 'x\n')
     await vi.waitFor(() => {
-      expect(changesOf(messages)).toContainEqual({ path: 'nova/a.ts', kind: 'created' })
+      expect(pathsOf(messages)).toContain('nova/a.ts')
     }, WAIT)
-    expect(spy.opened).toContainEqual({ relative: 'nova', recursive: true })
   })
 
-  // Medido no Windows: pasta renomeada continua observada com o nome antigo. Pegaria: arquivo de
-  // `docs2` saindo como `docs/...` (a tela buscaria um caminho que não existe).
-  test('pasta renomeada (docs → docs2): arquivo novo sai como docs2/..., nunca docs/...', async () => {
-    const { root, spy, messages } = await diskWith({ 'docs/keep.txt': '' })
+  // Pegaria: pedido repetido, com a raiz, ou refeito durante a abertura gerando 2 watchers para a
+  // mesma pasta (o segundo ninguém fecha: vazamento e aviso em dobro).
+  test('pedido repetido, com a raiz ou refeito durante a abertura: um watcher só por pasta', async () => {
+    const root = await makeTemporaryDir()
+    await writeFiles(root, { 'src/a.ts': 'x\n' })
+    const spy = spyRealWatchers(root)
+    const source = createDiskChangeSource(root, { openWatcher: spy.openWatcher })
+    listen(source)
+    source.setFolders(['src', 'src', ''])
+    source.setFolders(['src', ''])
+    source.setFolders(['src'])
+    await waitOpen(spy, ['', 'src'])
+    await settle(50)
+    expect(spy.opened.map((item) => item.relative)).toEqual(['', 'src'])
+  })
+
+  // Spec 005: "um rename de pasta aberta fecha o watcher dela; a tela, ao receber o aviso, relê o
+  // pai". Pegaria: watcher seguindo o nome antigo (arquivo de `docs2` saindo como `docs/...`).
+  test('pasta aberta renomeada (docs → docs2): o pai avisa os dois nomes e o watcher antigo fecha', async () => {
+    const { root, spy, messages } = await diskWith({ 'docs/keep.txt': '' }, ['docs'])
     await rename(path.join(root, 'docs'), path.join(root, 'docs2'))
-    await waitOpen(spy, ['docs2'])
-    await writeInside(root, 'docs2/a.md', 'x\n')
     await vi.waitFor(() => {
-      expect(changesOf(messages)).toContainEqual({ path: 'docs2/a.md', kind: 'created' })
+      expect(changesOf(messages)).toContainEqual({ path: 'docs2', kind: 'created' })
+      expect(changesOf(messages)).toContainEqual({ path: 'docs', kind: 'deleted' })
+      expect(spy.isOpen('docs')).toBe(false)
     }, WAIT)
-    expect(pathsOf(messages).filter((item) => item.startsWith('docs/'))).toEqual([])
-    expect(spy.isOpen('docs')).toBe(false)
+    // A tela não pediu `docs2`: nada a observa, e o nome antigo nunca volta a avisar.
+    await writeInside(root, 'docs2/a.md', 'x\n')
+    await writeInside(root, 'fim.txt', 'x\n')
+    await vi.waitFor(() => {
+      expect(pathsOf(messages)).toContain('fim.txt')
+    }, WAIT)
+    expect(pathsOf(messages).filter((item) => /^docs2?\//.test(item))).toEqual([])
+    expect(spy.isOpen('docs2')).toBe(false)
+    expect(countOf(messages, 'failure')).toBe(0)
   })
 
-  // Pegaria: apagar uma subpasta derrubando o ao vivo inteiro (`failure`) em vez de avisar.
-  test('subpasta de 1º nível apagada: deleted do nome, sem failure, e o watcher dela fecha', async () => {
-    const { root, spy, messages } = await diskWith({ 'docs/a.md': 'x\n', 'README.md': '#\n' })
+  // Pegaria: apagar uma pasta aberta derrubando o ao vivo inteiro (`failure`) em vez de avisar.
+  test('pasta aberta apagada: deleted do nome, sem failure, o watcher dela fecha e o resto segue', async () => {
+    const { root, spy, messages } = await diskWith({ 'docs/a.md': 'x\n', 'README.md': '#\n' }, [
+      'docs',
+    ])
     await rm(path.join(root, 'docs'), { recursive: true, force: true, maxRetries: 5 })
     await vi.waitFor(() => {
       expect(changesOf(messages)).toContainEqual({ path: 'docs', kind: 'deleted' })
@@ -330,7 +406,6 @@ describe('ChangeSource (disco): watchers por subpasta de 1º nível', () => {
     }, WAIT)
     expect(countOf(messages, 'failure')).toBe(0)
     expect(spy.isOpen('')).toBe(true)
-    // O ao vivo segue: a raiz ainda avisa.
     await writeInside(root, 'depois.ts', 'x\n')
     await vi.waitFor(() => {
       expect(changesOf(messages)).toContainEqual({ path: 'depois.ts', kind: 'created' })
@@ -338,60 +413,54 @@ describe('ChangeSource (disco): watchers por subpasta de 1º nível', () => {
     expect(countOf(messages, 'failure')).toBe(0)
   })
 
-  // Pegaria: junção de 1º nível ganhando watcher recursivo (observaria uma pasta fora da escolhida).
-  test('junção de 1º nível não abre watcher, nem existindo antes nem criada depois', async () => {
+  // Pegaria: junção pedida no conjunto ganhando watcher (observaria uma pasta fora da escolhida).
+  test('junção no conjunto não abre watcher, nem tenta', async () => {
     const outside = await makeTemporaryDir()
-    const root = await makeTemporaryDir()
-    await writeInside(root, 'src/a.ts', 'x\n')
-    await symlink(outside, path.join(root, 'antes'), 'junction')
-    const spy = spyRealWatchers(root)
-    const { messages } = listen(createDiskChangeSource(root, { openWatcher: spy.openWatcher }))
-    await waitOpen(spy, ['', 'src'])
-    await symlink(outside, path.join(root, 'depois'), 'junction')
-    await mkdir(path.join(root, 'pasta'))
-    await waitOpen(spy, ['pasta'])
+    const { root, source, spy, messages } = await diskWith({ 'src/a.ts': 'x\n' }, ['src'])
+    await symlink(outside, path.join(root, 'atalho'), 'junction')
+    source.setFolders(['src', 'atalho'])
+    await writeInside(outside, 'segredo.txt', 'x\n')
+    await writeInside(root, 'fim.txt', 'x\n')
     await vi.waitFor(() => {
-      expect(changesOf(messages)).toContainEqual({ path: 'pasta', kind: 'created' })
+      expect(pathsOf(messages)).toContain('fim.txt')
     }, WAIT)
-    const recursive = spy.opened.filter((item) => item.recursive).map((item) => item.relative)
-    expect(recursive.sort()).toEqual(['pasta', 'src'])
+    expect(spy.opened.map((item) => item.relative)).toEqual(['', 'src'])
+    expect(pathsOf(messages).filter((item) => item.startsWith('atalho/'))).toEqual([])
   })
 
-  // Pegaria: `node_modules` ou `.git` da raiz com watcher (o custo de CPU que motivou a mudança).
-  test('node_modules e .git da raiz nunca abrem watcher', async () => {
-    const { root, spy, messages } = await diskWith({
-      'node_modules/keep.txt': '',
-      '.git/keep.txt': '',
-      'src/a.ts': 'x\n',
-    })
-    await rm(path.join(root, 'node_modules'), { recursive: true, force: true })
-    await mkdir(path.join(root, 'node_modules'))
-    await mkdir(path.join(root, 'pasta'))
-    await waitOpen(spy, ['pasta'])
+  // Pegaria: junção no MEIO do caminho (`ligacao/sub`, `ligacao` aponta para fora): o último pedaço
+  // é pasta de verdade, então só o `lstat` dele deixava passar e observava uma pasta de fora.
+  test('junção no meio do caminho não abre watcher', async () => {
+    const outside = await makeTemporaryDir()
+    await mkdir(path.join(outside, 'sub'))
+    const { root, source, spy, messages } = await diskWith({ 'src/a.ts': 'x\n' }, ['src'])
+    await symlink(outside, path.join(root, 'ligacao'), 'junction')
+    source.setFolders(['src', 'ligacao/sub'])
+    await writeInside(outside, 'sub/segredo.txt', 'x\n')
+    await writeInside(root, 'fim.txt', 'x\n')
     await vi.waitFor(() => {
-      expect(changesOf(messages)).toContainEqual({ path: 'pasta', kind: 'created' })
+      expect(pathsOf(messages)).toContain('fim.txt')
     }, WAIT)
-    const relatives = spy.opened.map((item) => item.relative)
-    expect(relatives).not.toContain('node_modules')
-    expect(relatives).not.toContain('.git')
+    expect(spy.opened.map((item) => item.relative)).toEqual(['', 'src'])
+    expect(pathsOf(messages).filter((item) => item.startsWith('ligacao/'))).toEqual([])
   })
 
-  // Pegaria: `onReady` com `fs.watch` de verdade chamado antes de todas as subpastas abrirem.
-  test('onReady (fs.watch real) só com a raiz e todas as subpastas abertas', async () => {
+  // Pegaria: `onReady` com `fs.watch` de verdade chamado antes de a raiz abrir.
+  test('onReady (fs.watch real) só com a raiz aberta', async () => {
     const root = await makeTemporaryDir()
-    await writeFiles(root, { 'a/x.ts': '', 'b/y.ts': '', 'c/z.ts': '', 'README.md': '' })
+    await writeFiles(root, { 'a/x.ts': '', 'README.md': '' })
     const spy = spyRealWatchers(root)
-    let openAtReady: boolean[] | null = null
+    let rootOpenAtReady: boolean | null = null
     cancels.push(
       createDiskChangeSource(root, { openWatcher: spy.openWatcher }).subscribe(
         () => undefined,
         () => {
-          openAtReady = ['', 'a', 'b', 'c'].map((relative) => spy.isOpen(relative))
+          rootOpenAtReady = spy.isOpen('')
         },
       ),
     )
     await vi.waitFor(() => {
-      expect(openAtReady).toEqual([true, true, true, true])
+      expect(rootOpenAtReady).toBe(true)
     }, WAIT)
   })
 })
@@ -402,17 +471,19 @@ function openWatchers(): number {
 }
 
 describe('ChangeSource (disco): watchers fecham (fs.watch padrão)', () => {
-  // Pegaria: janela fechada deixando algum `fs.watch` aberto (raiz ou subpasta).
-  test('cancelar fecha a raiz e todas as subpastas', async () => {
+  // Pegaria: janela fechada deixando algum `fs.watch` aberto (raiz ou pasta aberta, até `node_modules`).
+  test('cancelar fecha a raiz e todas as pastas abertas', async () => {
     await vi.waitFor(() => {
       expect(openWatchers()).toBe(0)
     }, WAIT)
     const root = await makeTemporaryDir()
     await writeFiles(root, { 'src/a.ts': 'x\n', 'docs/b.md': 'x\n', 'node_modules/c.js': '' })
-    const { cancel } = listen(createDiskChangeSource(root))
-    // Raiz + `src` + `docs` (a `node_modules` não conta).
+    const source = createDiskChangeSource(root)
+    const { cancel } = listen(source)
+    source.setFolders(['src', 'docs', 'node_modules'])
+    // Raiz + `src` + `docs` + `node_modules` (nenhum nome é filtrado).
     await vi.waitFor(() => {
-      expect(openWatchers()).toBe(3)
+      expect(openWatchers()).toBe(4)
     }, WAIT)
     cancel()
     await vi.waitFor(() => {
@@ -428,7 +499,9 @@ describe('ChangeSource (disco): watchers fecham (fs.watch padrão)', () => {
     }, WAIT)
     const root = await makeTemporaryDir()
     await writeFiles(root, { 'a.ts': 'x\n', 'src/b.ts': 'x\n' })
-    const { messages, cancel } = listen(createDiskChangeSource(root))
+    const source = createDiskChangeSource(root)
+    const { messages, cancel } = listen(source)
+    source.setFolders(['src'])
     await vi.waitFor(() => {
       expect(openWatchers()).toBe(2)
     }, WAIT)
@@ -532,8 +605,10 @@ describe('ChangeSource (disco): watcher falso', () => {
 
   async function subscribeReady(fake: FakeWatcher, source: ChangeSource, folders: string[] = []) {
     const listened = listen(source)
+    source.setFolders(folders)
     await untilReal(() => folders.every((folder) => fake.last(folder) !== undefined))
-    for (const folder of folders) expect(fake.last(folder)?.recursive).toBe(true)
+    // Nenhum watcher é recursivo (spec 005).
+    for (const folder of folders) expect(fake.last(folder)?.recursive).toBe(false)
     expect(fake.last('')?.recursive).toBe(false)
     return listened
   }
@@ -659,7 +734,7 @@ describe('ChangeSource (disco): watcher falso', () => {
     fake.last('docs')?.error()
     await untilTry(fake, 'docs', RETRY_BASE_MS)
     expect(fake.opensOf('docs')).toBe(2)
-    expect(fake.last('docs')?.recursive).toBe(true)
+    expect(fake.last('docs')?.recursive).toBe(false)
     expect(fake.last('docs')?.closed).toBe(false)
     await vi.advanceTimersByTimeAsync(MIN_BATCH_INTERVAL_MS)
     expect(messages).toEqual([{ name: 'resync' }, { name: 'resync' }])
@@ -762,23 +837,20 @@ describe('ChangeSource (disco): watcher falso', () => {
     expect(vi.getTimerCount()).toBe(0)
   })
 
-  // Pegaria: `ready` saindo com só a raiz aberta (a tela refaz o estado e perde a mudança feita
-  // numa subpasta cujo watcher ainda abria).
-  test('onReady só depois de a raiz e TODAS as subpastas estarem abertas', async () => {
-    const folders = ['a', 'b', 'c', 'd']
-    const { fake, source } = await fakeSource(folders)
-    let openAtReady: string[] | null = null
+  // Pegaria: `ready` saindo antes de a raiz estar aberta (a tela marcaria "ao vivo" sem watcher).
+  test('onReady só depois de a raiz estar aberta', async () => {
+    const { fake, source } = await fakeSource(['a', 'b'])
+    let rootOpenAtReady: boolean | null = null
     cancels.push(
       source.subscribe(
         () => undefined,
         () => {
-          openAtReady = fake.handles.filter((handle) => !handle.closed).map((h) => h.target)
+          rootOpenAtReady = fake.handles.some((handle) => handle.target === '' && !handle.closed)
         },
       ),
     )
-    await untilReal(() => openAtReady !== null)
-    expect(openAtReady).not.toBeNull()
-    expect(new Set(openAtReady)).toEqual(new Set(['', ...folders]))
+    await untilReal(() => rootOpenAtReady !== null)
+    expect(rootOpenAtReady).toBe(true)
   })
 
   // Pegaria: `onReady` depois de uma raiz que nem abriu (a tela marcaria "ao vivo" sem watcher).
@@ -818,7 +890,8 @@ describe('ChangeSource (disco): watcher falso', () => {
         },
       ),
     )
-    // Logo depois do `subscribe`: o `readdir` da raiz ainda não terminou.
+    // Logo depois do `subscribe` e do pedido das pastas: a abertura delas ainda não terminou.
+    source.setFolders(['src', 'docs'])
     rootOf(fake)?.error()
     await vi.waitFor(() => {
       expect(messages).toEqual([FAILURE])
@@ -846,27 +919,28 @@ describe('ChangeSource (disco): watcher falso', () => {
     expect(deliveredInside).toEqual([])
   })
 
-  test('junção e pastas ignoradas de 1º nível não abrem watcher recursivo', async () => {
+  // Pegaria: junção pedida no conjunto ganhando watcher (observaria uma pasta fora da escolhida).
+  test('junção no conjunto não tenta abrir watcher', async () => {
     const outside = await makeTemporaryDir()
-    const { root, fake, source } = await fakeSource(['src', 'node_modules', '.git'])
+    const { root, fake, source } = await fakeSource(['src'])
     await symlink(outside, path.join(root, 'atalho'), 'junction')
     await subscribeReady(fake, source, ['src'])
-    const recursive = fake.handles.filter((handle) => handle.recursive)
-    expect(recursive.map((handle) => handle.target)).toEqual(['src'])
+    source.setFolders(['src', 'atalho'])
+    await untilReal(() => false, 100)
+    expect(fake.tries).toEqual(['', 'src'])
   })
 
-  // Pegaria: pasta nova sem watcher, ou link criado depois ganhando um.
-  test('rename de nome da raiz: pasta nova abre watcher; junção nova não', async () => {
-    const outside = await makeTemporaryDir()
+  // Pegaria: pasta nova na raiz abrindo watcher sozinha (custo sem a tela pedir).
+  test('rename de nome da raiz: pasta nova só abre watcher quando a tela pede', async () => {
     const { root, fake, source } = await fakeSource()
     await subscribeReady(fake, source)
-    await symlink(outside, path.join(root, 'atalho'), 'junction')
-    rootOf(fake)?.event('rename', 'atalho')
     await mkdir(path.join(root, 'nova'))
     rootOf(fake)?.event('rename', 'nova')
+    await untilReal(() => false, 100)
+    expect(fake.tries).toEqual([''])
+    source.setFolders(['nova'])
     await untilReal(() => fake.last('nova') !== undefined)
-    expect(fake.last('nova')?.recursive).toBe(true)
-    expect(fake.opensOf('atalho')).toBe(0)
+    expect(fake.last('nova')?.recursive).toBe(false)
   })
 
   // Pegaria: debounce sem espera máxima (rajada contínua adiando o aviso até o fim).
@@ -1005,20 +1079,100 @@ describe('ChangeSource (disco): watcher falso', () => {
     expect(fake.opensOf('src')).toBe(1)
   })
 
-  // Pegaria: depois de uma falha, o ao vivo ficando morto para sempre (ninguém reabre).
-  test('nova inscrição depois de failure reabre os watchers', async () => {
+  // Pegaria: depois de uma falha, o ao vivo ficando morto para sempre (ninguém reabre), ou o
+  // conjunto antigo voltando sozinho (a conexão nova começa vazia; a tela reenvia as pastas).
+  test('nova inscrição depois de failure reabre a raiz; as pastas voltam quando a tela pede de novo', async () => {
     const { fake, source } = await fakeSource(['src'])
     const first = await subscribeReady(fake, source, ['src'])
     rootOf(fake)?.error()
     expect(first.messages).toEqual([FAILURE])
     const second = listen(source)
     expect(fake.opensOf('')).toBe(2)
+    await untilReal(() => false, 100)
+    expect(fake.opensOf('src')).toBe(1)
+    source.setFolders(['src'])
     await untilReal(() => fake.opensOf('src') === 2)
     expect(fake.opensOf('src')).toBe(2)
     useFakeClock()
     fake.last('src')?.event('rename', null)
     await vi.advanceTimersByTimeAsync(DEBOUNCE_MS)
     expect(second.messages).toEqual([{ name: 'resync' }])
+  })
+
+  // --- Riscos apontados pelo dev no passo 5 (cada teste tenta provocar o risco) ------------------
+
+  // RISCO 1 (janela): entre o pedido e a abertura do watcher não há evento. Aqui o sistema "grava" o
+  // arquivo exatamente nessa janela. O combinado é `onWatching` só sair com o watcher já aberto: a
+  // tela relê a pasta depois dele, então a mudança da janela já está no disco (a releitura é testada
+  // no client, em `use-watched-folders.test.ts`). Pegaria: `onWatching` antes de abrir.
+  test('mudança entre o pedido e a abertura do watcher já está no disco quando onWatching chega', async () => {
+    const root = await makeTemporaryDir()
+    await mkdir(path.join(root, 'src'))
+    const fake = createFakeWatcher(root)
+    const source = createDiskChangeSource(root, {
+      openWatcher(target, recursive, onEvent, onError) {
+        if (target === path.join(root, 'src')) writeFileSync(path.join(target, 'janela.ts'), 'x\n')
+        return fake.open(target, recursive, onEvent, onError)
+      },
+    })
+    listen(source)
+    const seen = await new Promise<{ open: boolean; files: string[] }>((resolve) => {
+      source.setFolders(['src'], () => {
+        resolve({
+          open: fake.last('src')?.closed === false,
+          files: readdirSync(path.join(root, 'src')),
+        })
+      })
+    })
+    expect(seen).toEqual({ open: true, files: ['janela.ts'] })
+  })
+
+  // Pegaria: abrir outra pasta furando a espera da recusada (martela o sistema a cada clique).
+  test('pedido novo não fura a espera de uma pasta recusada', async () => {
+    const { fake, source } = await fakeSource(['src', 'docs'])
+    await subscribeReady(fake, source)
+    fake.refuse.add('docs')
+    useFakeClock()
+    source.setFolders(['docs'])
+    await untilReal(() => triesOf(fake, 'docs') === 1)
+    await new Promise<void>((resolve) => {
+      source.setFolders(['docs', 'src'], resolve)
+    })
+    expect(fake.opensOf('src')).toBe(1)
+    expect(triesOf(fake, 'docs')).toBe(1)
+  })
+
+  // RISCO 3 (falha em silêncio, lado do server): o sistema recusa abrir a pasta pedida na 1ª vez
+  // (como o `fs.watch` lançando) e a pasta não pode ficar sem ao vivo para sempre (a spec 001 manda reabrir com espera crescente).
+  test('pasta que o sistema recusou abrir no pedido é tentada de novo depois', async () => {
+    const { fake, source } = await fakeSource(['src', 'docs'])
+    await subscribeReady(fake, source, ['src'])
+    fake.refuse.add('docs')
+    // Antes do pedido: a espera para tentar de novo é agendada assim que a abertura é recusada.
+    useFakeClock()
+    source.setFolders(['src', 'docs'])
+    await untilReal(() => triesOf(fake, 'docs') === 1)
+    fake.refuse.delete('docs')
+    await vi.advanceTimersByTimeAsync(2 * RETRY_MAX_MS)
+    await untilReal(() => fake.opensOf('docs') > 0, 200)
+    expect(fake.opensOf('docs')).toBe(1)
+  })
+
+  // RISCO 5 (lado do server): pasta apagada que continua no conjunto pedido não pode prender
+  // timer nem watcher (só o teto da tela é afetado, ver o teste do client).
+  test('pasta apagada que continua no conjunto: nenhum timer, nenhum watcher, nenhuma nova tentativa', async () => {
+    const { root, fake, source } = await fakeSource(['src', 'docs'])
+    await subscribeReady(fake, source, ['src', 'docs'])
+    useFakeClock()
+    await rm(path.join(root, 'docs'), { recursive: true })
+    rootOf(fake)?.event('rename', 'docs')
+    await untilReal(() => fake.last('docs')?.closed === true)
+    source.setFolders(['src', 'docs'])
+    await untilReal(() => false, 50)
+    await vi.advanceTimersByTimeAsync(10 * RETRY_MAX_MS)
+    expect(fake.opensOf('docs')).toBe(1)
+    expect(triesOf(fake, 'docs')).toBe(1)
+    expect(vi.getTimerCount()).toBe(0)
   })
 })
 
@@ -1075,25 +1229,30 @@ describe('ChangeSource (disco): estresse', { timeout: 60_000 }, () => {
   // não depende do tamanho; 3 000 em vez de 10 000 porque só gravar e apagar 10 000 arquivos
   // custa de 11 a 32 s de disco nesta máquina (medido no 7.3), o que derruba os testes do `git`
   // que rodam em paralelo.
-  test('3 000 arquivos em node_modules da raiz: nenhuma mensagem da rajada', async () => {
+  test('3 000 arquivos em node_modules da raiz fechada: só a pasta nova e a sentinela avisam', async () => {
     const { root, messages } = await diskWith({ 'src/a.ts': 'x\n' })
     await writeInOtherProcess(root, 'node_modules', 3000)
     await waitForSentinel(root, messages)
-    expect(messages).toEqual([
-      { name: 'changes', batch: { changes: [{ path: 'fim.txt', kind: 'created' }] } },
-    ])
+    // Nada observa `node_modules`: o pai só conta que a pasta nasceu (nenhum nome é filtrado).
+    expect(
+      pathsOf(messages).filter((item) => item !== 'node_modules' && item !== 'fim.txt'),
+    ).toEqual([])
+    expect(countOf(messages, 'resync')).toBe(0)
+    expect(countOf(messages, 'failure')).toBe(0)
   })
 
   // Medido no Windows: 10 000 arquivos num watcher recursivo dão ~3,6 mil eventos e ~170
   // estouros (nome nulo). Aqui são 3 000 (mesmo motivo do teste acima). Pode sair `resync` (no
   // máximo 1 lote por segundo), nunca `changes` de caminho ignorado.
-  test('3 000 arquivos em packages/x/node_modules: zero ignorados, ≤ 1 lote por segundo', async () => {
+  test('3 000 arquivos em packages/x/node_modules (packages/x aberta): nada dentro dela, ≤ 1 lote por segundo', async () => {
     const started = performance.now()
-    const { root, messages } = await diskWith({ 'packages/x/package.json': '{}\n' })
+    const { root, messages } = await diskWith({ 'packages/x/package.json': '{}\n' }, ['packages/x'])
     await writeInOtherProcess(root, 'packages/x/node_modules', 3000)
     await waitForSentinel(root, messages)
     const elapsedMs = performance.now() - started
-    expect(pathsOf(messages).filter((item) => item.includes('node_modules'))).toEqual([])
+    expect(pathsOf(messages).filter((item) => item.startsWith('packages/x/node_modules/'))).toEqual(
+      [],
+    )
     expect(countOf(messages, 'failure')).toBe(0)
     expect(messages.length).toBeLessThanOrEqual(maxBatchesIn(elapsedMs))
   })

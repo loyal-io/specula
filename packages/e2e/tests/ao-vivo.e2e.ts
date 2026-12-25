@@ -72,34 +72,94 @@ test('apagar o arquivo aberto mostra o aviso e tira da árvore', async ({
   })
 })
 
-test('gravar em node_modules não faz a tela buscar a árvore', async ({ app, reader, evidence }) => {
+test('gravar dentro de node_modules (fechada) não faz a tela buscar a árvore', async ({
+  app,
+  reader,
+  evidence,
+}) => {
   const treeRequests = reader.countRequests(TREE_PATH)
+  const modules = path.join(app.root, 'node_modules', 'pacote')
 
   await evidence.step('abre docs/guia.md', async () => {
     await openLive(reader)
     await openGuide(reader)
   })
+
+  // Spec 005: nada fica escondido. A pasta nasce na raiz e aparece (uma releitura da raiz), fechada.
+  await evidence.step('cria node_modules: a pasta aparece, fechada', async () => {
+    await mkdir(modules, { recursive: true })
+    await expect(reader.item('node_modules')).toBeVisible()
+    await expect(reader.item('node_modules')).toHaveAttribute('aria-expanded', 'false')
+  })
   const before = treeRequests()
 
   // Sentinela 1: a edição do arquivo aberto só relê o arquivo, nunca a árvore. Gravada logo depois
-  // do `node_modules`, chega no mesmo lote ou num depois; quando o texto novo aparece, um lote com o
-  // `node_modules` (se o server deixasse passar) já teria pedido a árvore.
-  await evidence.step('grava em node_modules e edita o arquivo aberto', async () => {
-    const modules = path.join(app.root, 'node_modules', 'pacote')
-    await mkdir(modules, { recursive: true })
+  // do arquivo em `node_modules`, chega no mesmo lote ou num depois; quando o texto novo aparece,
+  // um aviso de `node_modules` (se alguém a observasse) já teria pedido a árvore.
+  await evidence.step('grava dentro de node_modules e edita o arquivo aberto', async () => {
     await writeFile(path.join(modules, 'index.js'), 'export const valor = 1\n', 'utf8')
     await writeFile(path.join(app.root, 'docs', 'guia.md'), GUIDE_EDITED, 'utf8')
     await expect(reader.content.getByText('Texto novo gravado pelo teste.')).toBeVisible()
   })
 
-  // Sentinela 2: um arquivo novo pede a árvore uma vez (uma releitura). Se o `node_modules` tivesse
-  // pedido também (a árvore vem um quadro depois do arquivo), a contagem passaria de uma releitura.
-  // A pasta `node_modules` aparece (spec 005: nada fica escondido), mas fechada: sem leitura dela.
+  // Sentinela 2: um arquivo novo pede a árvore uma vez (uma releitura). Se a gravação em
+  // `node_modules` tivesse pedido também, a contagem passaria de uma releitura.
   await evidence.step('cria uma sentinela: só ela pediu a árvore', async () => {
     await writeFile(path.join(app.root, 'sentinela.txt'), 'sentinela\n', 'utf8')
     await expect(reader.item('sentinela.txt')).toBeVisible()
     expect(treeRequests() - before).toBe(REQUESTS_PER_RELOAD)
-    await expect(reader.item('node_modules')).toBeVisible()
+  })
+})
+
+test('arquivo novo aparece na pasta aberta; na fechada, só quando a pessoa a abre', async ({
+  app,
+  reader,
+  evidence,
+}) => {
+  const treeRequests = reader.countRequests(TREE_PATH)
+
+  await evidence.step('abre a pasta docs (src fica fechada)', async () => {
+    await openLive(reader)
+    await reader.item('docs').click()
+    await expect(reader.item('docs')).toHaveAttribute('aria-expanded', 'true')
+    await expect(reader.item('src')).toHaveAttribute('aria-expanded', 'false')
+  })
+  const before = treeRequests()
+
+  await evidence.step('cria um arquivo na pasta fechada e outro na aberta', async () => {
+    await writeFile(path.join(app.root, 'src', 'fechada.ts'), 'export {}\n', 'utf8')
+    await writeFile(path.join(app.root, 'docs', 'aberta.md'), '# Aberta\n', 'utf8')
+    await expect(reader.item('aberta.md')).toBeVisible()
+  })
+
+  // Spec 005: pasta fechada não tem watcher; só a pasta aberta foi relida (um pedido).
+  await evidence.step('só a pasta aberta pediu a árvore', async () => {
+    await writeFile(path.join(app.root, 'docs', 'sentinela.md'), '# Sentinela\n', 'utf8')
+    await expect(reader.item('sentinela.md')).toBeVisible()
+    expect(treeRequests() - before).toBeLessThanOrEqual(2 * REQUESTS_PER_RELOAD)
+  })
+
+  await evidence.step('abre a pasta src: o arquivo está lá', async () => {
+    await reader.item('src').click()
+    await expect(reader.item('fechada.ts')).toBeVisible()
+  })
+})
+
+test('fechar a pasta do arquivo aberto não tira o ao vivo dele', async ({
+  app,
+  reader,
+  evidence,
+}) => {
+  await evidence.step('abre docs/guia.md e fecha a pasta docs', async () => {
+    await openLive(reader)
+    await openGuide(reader)
+    await reader.item('docs').click()
+    await expect(reader.item('docs')).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  await evidence.step('edita o arquivo: a tela mostra o texto novo', async () => {
+    await writeFile(path.join(app.root, 'docs', 'guia.md'), GUIDE_EDITED, 'utf8')
+    await expect(reader.content.getByText('Texto novo gravado pelo teste.')).toBeVisible()
   })
 })
 
@@ -181,5 +241,41 @@ test('derrubar e religar o server reconecta e refaz a tela', async ({
     await expect(reader.liveSituation).toHaveText('● Ao vivo', { timeout: 30_000 })
     await expect(reader.item('depois-da-queda.txt')).toBeVisible()
     await expect(reader.content.getByText('Texto novo gravado pelo teste.')).toBeVisible()
+  })
+})
+
+test('depois de religar o server, a pasta que estava aberta continua ao vivo', async ({
+  app,
+  guards,
+  reader,
+  evidence,
+}) => {
+  guards.allowConnectionLoss()
+  guards.allowViteWorkerCsp()
+
+  await evidence.step('abre a pasta docs', async () => {
+    await openLive(reader)
+    await reader.item('docs').click()
+    await expect(reader.item('docs')).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  await evidence.step('derruba e religa o server: ao vivo de novo', async () => {
+    await app.restart()
+    await expect(reader.liveSituation).toHaveText('● Ao vivo', { timeout: 30_000 })
+    await expect(reader.item('docs')).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  // O server esquece as pastas abertas a cada conexão e a tela as reenvia depois do `ready`: um
+  // arquivo gravado nesse intervalo curto pode não chegar (ver o relatório do passo 5). Por isso
+  // grava um novo a cada tentativa, até a tela mostrar um: o que se confere é que o ao vivo da
+  // pasta aberta VOLTA, não o instante.
+  await evidence.step('cria arquivos em docs até a tela mostrar um', async () => {
+    let attempt = 0
+    await expect(async () => {
+      attempt += 1
+      const name = `volta-${String(attempt)}.md`
+      await writeFile(path.join(app.root, 'docs', name), '# Volta\n', 'utf8')
+      await expect(reader.item(name)).toBeVisible({ timeout: 2000 })
+    }).toPass({ timeout: 20_000 })
   })
 })

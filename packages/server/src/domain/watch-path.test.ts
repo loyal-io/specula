@@ -1,86 +1,10 @@
-import { IGNORED_DIRECTORIES, parseLiveEvent } from '@specula/shared'
+import nodePath from 'node:path'
+import { AppError, MAX_WATCHED_FOLDERS, parseLiveEvent } from '@specula/shared'
 import { describe, expect, test } from 'vitest'
-import { isIgnoredWatchPath, toWatchPath } from './watch-path.ts'
+import { parseWatchedFolders, toWatchPath } from './watch-path.ts'
 
 // Spec 001, "Rajadas e debounce" e "Server: camadas e peças": ignorados saem antes de tudo;
 // `null` (sem nome, absoluto, com ..) vira `resync`.
-
-describe('isIgnoredWatchPath', () => {
-  // Pegaria: a lista do watcher divergir da lista compartilhada (pasta nova ignorada, mas
-  // avisando ao vivo).
-  test.each(IGNORED_DIRECTORIES)(
-    'toda pasta ignorada da lista compartilhada (%s) é ignorada',
-    (name) => {
-      expect(isIgnoredWatchPath(name)).toBe(true)
-      expect(isIgnoredWatchPath(`${name}/qualquer/coisa.txt`)).toBe(true)
-    },
-  )
-
-  // Pegaria: `pnpm install` / `git commit` gerando aviso por mexer em node_modules ou .git.
-  test.each([
-    'node_modules',
-    'node_modules/pkg/index.js',
-    '.git/HEAD',
-    '.git/objects/ab/cdef',
-    'dist/app.js',
-    '.nuxt/a',
-    '.output/server/index.mjs',
-  ])('ignorado na raiz: %s', (raw) => {
-    expect(isIgnoredWatchPath(raw)).toBe(true)
-  })
-
-  // Pegaria: filtrar só a raiz e deixar passar pasta ignorada aninhada (packages/x/node_modules).
-  test.each([
-    'packages/app/node_modules/pkg/a.js',
-    'src/.git/config',
-    'a/b/c/dist/x.js',
-    'src/node_modules',
-    'a/b/.nuxt',
-  ])('ignorado em qualquer nível: %s', (raw) => {
-    expect(isIgnoredWatchPath(raw)).toBe(true)
-  })
-
-  // Pegaria: o Windows entrega `\`; sem tratar, node_modules\x passaria pelo filtro.
-  test.each([
-    'node_modules\\pkg\\a.js',
-    'src\\.git\\config',
-    'packages\\app\\dist\\x.js',
-    'a/node_modules\\b/c',
-    '\\node_modules\\a',
-    '/node_modules/a',
-  ])('ignorado com barra invertida ou mista: %s', (raw) => {
-    expect(isIgnoredWatchPath(raw)).toBe(true)
-  })
-
-  // Pegaria: filtro por substring (includes/startsWith) escondendo arquivos de verdade do usuário.
-  test.each([
-    'node_modules_backup/a.js',
-    'my-node_modules/a.js',
-    'src/node_modules.ts',
-    'src/xnode_modules/a',
-    '.github/workflows/ci.yml',
-    '.gitignore',
-    '.gitattributes',
-    'src/.gitkeep',
-    'distro/a.ts',
-    'dist.txt',
-    'src/dist-utils/a.ts',
-    '.nuxt-config/a',
-    '.output.json',
-    'src/a.ts',
-    'README.md',
-  ])('NÃO ignorado (parece, mas não é): %s', (raw) => {
-    expect(isIgnoredWatchPath(raw)).toBe(false)
-  })
-
-  // Pegaria: erro de borda no laço (texto vazio, só barras) lançando ou devolvendo true.
-  test.each(['', '/', '//', '\\', 'a//b', 'a/'])(
-    'borda sem pedaço ignorado (%j) é false',
-    (raw) => {
-      expect(isIgnoredWatchPath(raw)).toBe(false)
-    },
-  )
-})
 
 describe('toWatchPath', () => {
   // Pegaria: perder o evento sem nome (Windows estourou o buffer) em vez de pedir `resync`.
@@ -152,4 +76,101 @@ describe('toWatchPath × parseLiveEvent (contrato entre server e tela)', () => {
       expect(event).not.toBeNull()
     },
   )
+})
+
+// Spec 005, "Como o servidor sabe quais pastas observar": `PUT /api/events/folders` com
+// `{ paths: string[] }`, caminho conferido como o `children` (barra `..`, absoluto e nulo).
+describe('parseWatchedFolders', () => {
+  const ROOT = nodePath.resolve('/specula-pasta')
+
+  function codeOf(value: unknown): string | undefined {
+    try {
+      parseWatchedFolders(ROOT, value)
+    } catch (error) {
+      return error instanceof AppError ? error.code : 'não era AppError'
+    }
+    return undefined
+  }
+
+  // Pegaria: o conjunto bom chegando trocado, sem ordem ou com `\`/`./` que a tela não reconhece.
+  test('devolve as pastas relativas, com /, na ordem em que vieram', () => {
+    expect(parseWatchedFolders(ROOT, { paths: ['docs', 'src/lib', 'a b/ç'] })).toEqual([
+      'docs',
+      'src/lib',
+      'a b/ç',
+    ])
+  })
+
+  test('conjunto vazio é válido (tudo fechado: só a raiz é observada)', () => {
+    expect(parseWatchedFolders(ROOT, { paths: [] })).toEqual([])
+  })
+
+  // Pegaria: pasta repetida virando dois watchers; a raiz entrando no conjunto (o server já a observa).
+  test('repetição, `./`, barra final e a própria raiz saem do conjunto', () => {
+    expect(parseWatchedFolders(ROOT, { paths: ['src', './src', 'src/', '', '.', 'docs'] })).toEqual(
+      ['src', 'docs'],
+    )
+  })
+
+  // Pegaria: pedido que sai da pasta escolhida (o watcher abriria o disco inteiro).
+  test.each([
+    '../fora',
+    'src/../../fora',
+    'a/../b',
+    '..',
+    '..\\fora',
+    '/etc',
+    'C:/Windows',
+    'a\0b',
+  ])('caminho %j é recusado com path_outside_root', (item) => {
+    expect(codeOf({ paths: [item] })).toBe('path_outside_root')
+  })
+
+  // Pegaria: um caminho ruim no meio passando em silêncio (o resto do conjunto valeria).
+  test('um caminho ruim recusa o pedido inteiro', () => {
+    expect(codeOf({ paths: ['src', '../fora', 'docs'] })).toBe('path_outside_root')
+  })
+
+  // Pegaria: corpo fora do formato quebrando a rota com erro 500 em vez de 400.
+  test.each([
+    null,
+    undefined,
+    'src',
+    5,
+    [],
+    ['src'],
+    {},
+    { paths: 'src' },
+    { paths: { length: 1, 0: 'src' } },
+    { paths: [1] },
+    { paths: [null] },
+    { paths: [['src']] },
+    { paths: [{ path: 'src' }] },
+  ])('corpo %j é invalid_request', (value) => {
+    expect(codeOf(value)).toBe('invalid_request')
+  })
+
+  // Pegaria: limite que deixa passar 501 (um watcher a mais por pedido) ou recusa os 500 do teto.
+  test(`${String(MAX_WATCHED_FOLDERS)} pastas passam; ${String(MAX_WATCHED_FOLDERS + 1)} são invalid_request`, () => {
+    const folders = Array.from({ length: MAX_WATCHED_FOLDERS }, (_, index) => `p${String(index)}`)
+    expect(parseWatchedFolders(ROOT, { paths: folders })).toEqual(folders)
+    expect(codeOf({ paths: [...folders, 'extra'] })).toBe('invalid_request')
+  })
+
+  // Pegaria: o limite contado só depois de tirar as repetições (pedido enorme que "encolhe").
+  test('o limite vale para o que chegou, antes de tirar as repetições', () => {
+    expect(codeOf({ paths: Array.from({ length: MAX_WATCHED_FOLDERS + 1 }, () => 'src') })).toBe(
+      'invalid_request',
+    )
+  })
+
+  // Pegaria: caminho enorme chegando ao `resolve` (custo e memória por pedido).
+  test('caminho com mais de 1024 letras é recusado', () => {
+    expect(codeOf({ paths: ['a'.repeat(1025)] })).not.toBeUndefined()
+  })
+
+  // Pegaria: a função tocar o disco ou depender dele (pasta que não existe precisa passar).
+  test('pasta que não existe no disco é aceita (quem observa a ignora)', () => {
+    expect(parseWatchedFolders(ROOT, { paths: ['nao/existe/nunca'] })).toEqual(['nao/existe/nunca'])
+  })
 })

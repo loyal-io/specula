@@ -382,6 +382,9 @@ describe('GET /api/events: fim do fluxo e ouvintes', () => {
         subscribes += 1
         return memory.subscribe(listener, onReady)
       },
+      setFolders(paths, onWatching) {
+        memory.setFolders(paths, onWatching)
+      },
     }
     const stream = readStream(
       await appWith(counting, shutdown.signal).request(`${LOCAL}/api/events`),
@@ -428,5 +431,218 @@ describe('GET /api/events: só local', () => {
       expect(changes.listenerCount).toBe(1)
       expect(liveEvents(stream)).toEqual([{ name: 'ready' }])
     }, WAIT)
+  })
+})
+
+// `PUT /api/events/folders` (spec 005, "Como o servidor sabe quais pastas observar"). O fluxo SSE
+// é aberto de verdade (a fonte na memória só guarda o conjunto enquanto há ouvinte).
+describe('PUT /api/events/folders', () => {
+  function put(app: App, body: string, headers: Record<string, string> = {}) {
+    return app.request(`${LOCAL}/api/events/folders`, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json', ...headers },
+      body,
+    })
+  }
+
+  function putPaths(app: App, paths: unknown) {
+    return put(app, JSON.stringify({ paths }))
+  }
+
+  async function codeOf(response: Response): Promise<string | undefined> {
+    return parseErrorBody(await response.json())?.code
+  }
+
+  // Pegaria: o pedido aceito (204) sem chegar à fonte, ou chegar com a raiz/repetição.
+  test('com a conexão aberta: 204 e a fonte recebe o conjunto limpo', async () => {
+    const { app, changes } = build()
+    await openReady(app, changes)
+    const response = await putPaths(app, ['src', './src', 'docs/api', ''])
+    expect(response.status).toBe(204)
+    expect(changes.folders).toEqual(['src', 'docs/api'])
+  })
+
+  // Pegaria: resposta antes de os watchers abrirem (a tela releria cedo demais e a mudança desse
+  // intervalo se perderia).
+  test('só responde quando a fonte já observa as pastas', async () => {
+    const memory = createMemoryChangeSource()
+    let watching: (() => void) | undefined
+    const held: ChangeSource = {
+      subscribe: (listener, onReady) => memory.subscribe(listener, onReady),
+      setFolders(_paths, onWatching) {
+        watching = onWatching
+      },
+    }
+    let responded = false
+    const response = Promise.resolve(putPaths(appWith(held), ['src'])).then((result) => {
+      responded = true
+      return result
+    })
+    await vi.waitFor(() => {
+      expect(watching).toBeDefined()
+    }, WAIT)
+    await new Promise<void>((resolve) => setImmediate(resolve))
+    expect(responded).toBe(false)
+    watching?.()
+    expect((await response).status).toBe(204)
+  })
+
+  // Pegaria: o conjunto novo somando ao anterior (a pasta que a tela fechou continuaria pesando).
+  test('o 2º pedido substitui o 1º', async () => {
+    const { app, changes } = build()
+    await openReady(app, changes)
+    await putPaths(app, ['src', 'docs'])
+    await putPaths(app, ['docs/api'])
+    expect(changes.folders).toEqual(['docs/api'])
+  })
+
+  // Pegaria: tela com tudo fechado não conseguindo avisar (a pasta fechada continuaria observada).
+  test('conjunto vazio: 204 e a fonte fica só com a raiz', async () => {
+    const { app, changes } = build()
+    await openReady(app, changes)
+    await putPaths(app, ['src'])
+    expect((await putPaths(app, [])).status).toBe(204)
+    expect(changes.folders).toEqual([])
+  })
+
+  // Spec: "sem conexão, nada observa". Pegaria: pedido sem conexão ligando a fonte ou ficando
+  // guardado para a próxima janela.
+  test('sem conexão SSE: 204, e nada é guardado nem ligado', async () => {
+    const { app, changes } = build()
+    const response = await putPaths(app, ['src'])
+    expect(response.status).toBe(204)
+    expect(changes.folders).toEqual([])
+    expect(changes.listenerCount).toBe(0)
+    await openReady(app, changes)
+    expect(changes.folders).toEqual([])
+  })
+
+  // Pegaria: o `PUT` abrindo uma inscrição por conta própria (ouvinte que ninguém cancela).
+  test('o pedido não cria ouvinte', async () => {
+    const { app, changes } = build()
+    await openReady(app, changes)
+    await putPaths(app, ['src'])
+    expect(changes.listenerCount).toBe(1)
+  })
+
+  // Pegaria: janela fechada deixando as pastas dela observadas (custo sem ninguém olhando).
+  test('fechar a conexão esquece o conjunto', async () => {
+    const { app, changes } = build()
+    const stream = await openReady(app, changes)
+    await putPaths(app, ['src'])
+    await stream.cancel()
+    await vi.waitFor(() => {
+      expect(changes.listenerCount).toBe(0)
+    }, WAIT)
+    expect(changes.folders).toEqual([])
+  })
+
+  // RISCO 3 (lado do server). Pegaria: pedido recusado zerando ou trocando o conjunto que já valia
+  // (a tela perderia o ao vivo das pastas abertas por causa de UM caminho ruim).
+  test.each([
+    ['caminho com ../', ['../fora'], 403, 'path_outside_root'],
+    ['caminho absoluto', ['/etc'], 403, 'path_outside_root'],
+    ['letra de unidade', ['C:/Windows'], 403, 'path_outside_root'],
+    ['caractere nulo', ['a\0b'], 403, 'path_outside_root'],
+    ['um ruim entre bons', ['docs', '../fora', 'api'], 403, 'path_outside_root'],
+    ['item que não é texto', [1], 400, 'invalid_request'],
+  ])('%s: recusado e o conjunto anterior continua valendo', async (_name, paths, status, code) => {
+    const { app, changes } = build()
+    await openReady(app, changes)
+    await putPaths(app, ['src'])
+    const response = await putPaths(app, paths)
+    expect(response.status).toBe(status)
+    expect(await codeOf(response)).toBe(code)
+    expect(changes.folders).toEqual(['src'])
+  })
+
+  // Pegaria: limite que deixa passar mais de 500 (um watcher a mais por pedido) e o teto de 500
+  // que recusa os 500 legítimos.
+  test('500 pastas passam; 501 são invalid_request e nada muda', async () => {
+    const { app, changes } = build()
+    await openReady(app, changes)
+    const folders = Array.from({ length: 500 }, (_, index) => `p${String(index)}`)
+    expect((await putPaths(app, folders)).status).toBe(204)
+    expect(changes.folders).toHaveLength(500)
+    const response = await putPaths(app, [...folders, 'extra'])
+    expect(response.status).toBe(400)
+    expect(await codeOf(response)).toBe('invalid_request')
+    expect(changes.folders).toHaveLength(500)
+  })
+
+  // Pegaria: corpo gigante lido inteiro antes de recusar (memória), ou recusado com outro código.
+  test('corpo grande demais: 413 request_too_large, sem ler o resto', async () => {
+    const { app, changes } = build()
+    await openReady(app, changes)
+    await putPaths(app, ['src'])
+    const response = await put(
+      app,
+      JSON.stringify({ paths: ['src'], lixo: 'a'.repeat(300 * 1024) }),
+    )
+    expect(response.status).toBe(413)
+    expect(await codeOf(response)).toBe('request_too_large')
+    expect(changes.folders).toEqual(['src'])
+  })
+
+  // Pegaria: o teto de bytes recusar um pedido legítimo: 500 pastas bem fundas (caminho de 255
+  // letras, perto do limite do Windows).
+  test('500 caminhos de 255 letras (~130 KB) cabem no teto de bytes', async () => {
+    const { app, changes } = build()
+    await openReady(app, changes)
+    const deep = Array.from({ length: 500 }, (_, index) => String(index).padEnd(255, 'x'))
+    expect((await putPaths(app, deep)).status).toBe(204)
+    expect(changes.folders).toHaveLength(500)
+  })
+
+  // Pegaria: corpo quebrado virando erro 500 ou texto solto (a tela só entende o formato com código).
+  test.each([
+    ['não é JSON', '{ quebrado'],
+    ['vazio', ''],
+    ['sem paths', '{}'],
+    ['paths não é lista', '{"paths":"src"}'],
+  ])('%s: 400 invalid_request', async (_name, body) => {
+    const { app, changes } = build()
+    await openReady(app, changes)
+    const response = await put(app, body)
+    expect(response.status).toBe(400)
+    expect(await codeOf(response)).toBe('invalid_request')
+    expect(changes.folders).toEqual([])
+  })
+
+  // Pegaria: pedido sem `content-type` JSON aceito como outro formato.
+  test('sem content-type JSON: 400 invalid_request', async () => {
+    const { app, changes } = build()
+    await openReady(app, changes)
+    const response = await app.request(`${LOCAL}/api/events/folders`, {
+      method: 'PUT',
+      body: JSON.stringify({ paths: ['src'] }),
+    })
+    expect(response.status).toBe(400)
+    expect(await codeOf(response)).toBe('invalid_request')
+    expect(changes.folders).toEqual([])
+  })
+
+  // Pegaria: a rota nova fora do `localHostOnly` (outra página mudando o que o Specula observa).
+  test('Origin de fora: 403 host_not_allowed e a fonte não muda', async () => {
+    const { app, changes } = build()
+    await openReady(app, changes)
+    const response = await put(app, JSON.stringify({ paths: ['src'] }), {
+      origin: 'https://evil.example',
+    })
+    expect(response.status).toBe(403)
+    expect(await codeOf(response)).toBe('host_not_allowed')
+    expect(changes.folders).toEqual([])
+  })
+
+  test('Host de fora: 403 host_not_allowed', async () => {
+    const { app, changes } = build()
+    await openReady(app, changes)
+    const response = await app.request('http://evil.example:4317/api/events/folders', {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ paths: ['src'] }),
+    })
+    expect(response.status).toBe(403)
+    expect(changes.folders).toEqual([])
   })
 })

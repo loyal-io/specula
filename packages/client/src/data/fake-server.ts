@@ -44,6 +44,19 @@ export function createFakeServerFetch(seed: SpeculaSeed): typeof fetch {
       },
     ],
     ['GET /api/app/version', async () => Response.json(await memory.version())],
+    [
+      'PUT /api/events/folders',
+      async (request) => {
+        const body: unknown = await request.json()
+        const paths: unknown =
+          typeof body === 'object' && body !== null ? Reflect.get(body, 'paths') : null
+        if (!Array.isArray(paths) || !paths.every((item) => typeof item === 'string')) {
+          throw new AppError('invalid_request')
+        }
+        await memory.watchFolders(paths)
+        return new Response(null, { status: 204 })
+      },
+    ],
     ['GET /api/state', () => Promise.resolve(Response.json(state))],
     [
       'PUT /api/state',

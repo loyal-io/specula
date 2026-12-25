@@ -526,3 +526,65 @@ describe('useLiveUpdates: só a pasta pai (spec 005)', () => {
     expect(tree.isRead('')).toBe(true)
   })
 })
+
+describe('useLiveUpdates: o server passou a observar pastas (onWatching)', () => {
+  // Pegaria: a mudança entre a leitura da pasta e a abertura do watcher se perdendo (não há aviso).
+  test('relê as pastas novas e o arquivo aberto que está numa delas', async () => {
+    const seed = mutableSeed()
+    const { tree, file, live, frames, reads } = await setup(seed)
+    await tree.setExpanded(['src'])
+    await file.open('src/app.ts')
+    reads.folders.length = 0
+    reads.content.length = 0
+    const src = seed.root.children[0]
+    if (src?.kind === 'directory') {
+      src.children.push({ kind: 'file', name: 'janela.ts', path: 'src/janela.ts', changed: false })
+    }
+    live.onWatching(['src'])
+    await frames.runAll()
+    expect(shown(tree)).toContain('src/janela.ts')
+    expect(reads.folders).toEqual(['src'])
+    expect(reads.content).toEqual(['src/app.ts'])
+  })
+
+  // Pegaria: a 1ª leitura ainda chegando (feita antes de o watcher abrir) valendo como a última.
+  test('pasta com a 1ª leitura ainda em andamento também é relida', async () => {
+    const { tree, live, frames, reads, gate } = await setup()
+    let open: () => void = () => {}
+    gate.tree = new Promise((resolve) => {
+      open = resolve
+    })
+    const expanding = tree.setExpanded(['src'])
+    live.onWatching(['src'])
+    await frames.runAll()
+    expect(reads.folders).toEqual(['src', 'src'])
+    open()
+    await expanding
+  })
+
+  // Pegaria: leitura fantasma da pasta (fechada) do arquivo aberto.
+  test('pasta que a tela nunca pediu não é lida', async () => {
+    const { live, frames, reads } = await setup()
+    live.onWatching(['src'])
+    await frames.runAll()
+    expect(reads.folders).toEqual([])
+    expect(reads.content).toEqual([])
+  })
+})
+
+describe('useLiveUpdates × pastas observadas: pasta apagada (spec 005)', () => {
+  // RISCO 5. No disco, o watcher da raiz (sem recursão) avisa só o nome da pasta apagada; os
+  // arquivos dela não chegam (ninguém observa a pasta que sumiu). Pegaria: a pasta apagada
+  // continuar em `expanded` e seguir sendo enviada ao server, gastando um dos 500 lugares do
+  // conjunto observado (e voltando como "aberta" se for recriada).
+  test('pasta aberta apagada (só o nome dela no aviso) sai de expanded', async () => {
+    const seed = mutableSeed()
+    const { tree, server, frames } = await setup(seed)
+    await tree.setExpanded(['src'])
+    seed.root.children.splice(0, 1)
+    server.changes(batch({ path: 'src', kind: 'deleted' }))
+    await frames.runAll()
+    expect(shown(tree)).toEqual(['README.md'])
+    expect(tree.expanded.value).not.toContain('src')
+  })
+})

@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest'
+import { IGNORED_DIRECTORIES } from '#files/types.ts'
 import { parseLiveEvent } from './live-event.ts'
 import type { FileChange } from './types.ts'
 
@@ -185,6 +186,41 @@ describe('parseLiveEvent: changes', () => {
     expect(parsedChanges({ path, kind: 'modified' })).toStrictEqual({
       name: 'changes',
       batch: { changes: [{ path, kind: 'modified' }] },
+    })
+  })
+
+  // Spec 005: nenhuma pasta é escondida, então pasta de dependência ou build ABERTA na tela avisa.
+  // Pegaria: a tela descartando o lote INTEIRO (em silêncio) porque um caminho passa por
+  // `node_modules`, `.git` ou `dist` (o filtro antigo da lista de ignorados voltando).
+  test.each([
+    'node_modules/vue/index.js',
+    'packages/x/node_modules/p/a.js',
+    '.git/HEAD',
+    'src/.git/config',
+    'dist/app.js',
+    '.nuxt/a',
+    '.output/server/index.mjs',
+    ...IGNORED_DIRECTORIES,
+  ])('caminho dentro de pasta de dependência ou build (%j) passa', (path) => {
+    expect(parsedChanges({ path, kind: 'modified' })).toStrictEqual({
+      name: 'changes',
+      batch: { changes: [{ path, kind: 'modified' }] },
+    })
+  })
+
+  test('um lote com node_modules e arquivo comum chega inteiro', () => {
+    const data = changesData([
+      { path: 'node_modules/p/a.js', kind: 'created' },
+      { path: 'src/a.ts', kind: 'modified' },
+    ])
+    expect(parseLiveEvent('changes', data)).toStrictEqual({
+      name: 'changes',
+      batch: {
+        changes: [
+          { path: 'node_modules/p/a.js', kind: 'created' },
+          { path: 'src/a.ts', kind: 'modified' },
+        ],
+      },
     })
   })
 

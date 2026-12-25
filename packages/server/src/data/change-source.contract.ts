@@ -14,10 +14,11 @@ export interface ChangeSourceHarness {
   write: (relativePath: string, text: string) => Promise<void>
   remove: (relativePath: string) => Promise<void>
   /**
-   * Resolve quando a fonte já observa tudo depois de uma inscrição (no disco, os watchers das
-   * subpastas abrem depois do `subscribe`). Na memória, resolve na hora.
+   * Resolve quando a fonte já observa a raiz e as `folders` pedidas (padrão: `src`). No disco, os
+   * watchers das pastas abrem depois do `setFolders`. Na memória, resolve na hora. Só entram na
+   * espera as pastas que existem (pasta que não existe nunca abre).
    */
-  ready: () => Promise<void>
+  ready: (folders?: readonly string[]) => Promise<void>
 }
 
 export type CreateHarness = (initial: InitialFiles) => Promise<ChangeSourceHarness>
@@ -28,6 +29,7 @@ const WAIT = { timeout: 5000, interval: 20 }
 const INITIAL: InitialFiles = {
   'README.md': '# Projeto\n',
   'src/app.ts': 'export {}\n',
+  'docs/guia.md': '# Guia\n',
 }
 
 export function changesOf(messages: readonly ChangeMessage[]): FileChange[] {
@@ -43,13 +45,22 @@ export function runChangeSourceContract(name: string, create: CreateHarness): vo
       for (const cancel of cancels.splice(0)) cancel()
     })
 
-    function listen(source: ChangeSource): { messages: ChangeMessage[]; cancel: () => void } {
+    /** Inscreve e, como a tela faz depois do `ready`, pede as pastas abertas (padrão: `src`). */
+    function listen(
+      source: ChangeSource,
+      folders: readonly string[] = ['src'],
+    ): { messages: ChangeMessage[]; cancel: () => void } {
       const messages: ChangeMessage[] = []
       const cancel = source.subscribe((message) => {
         messages.push(message)
       })
       cancels.push(cancel)
+      source.setFolders(folders)
       return { messages, cancel }
+    }
+
+    function pathsOf(messages: readonly ChangeMessage[]): string[] {
+      return changesOf(messages).map((change) => change.path)
     }
 
     // Pegaria: aviso de arquivo novo ausente, com caminho absoluto ou com `\` no Windows.
@@ -153,6 +164,7 @@ export function runChangeSourceContract(name: string, create: CreateHarness): vo
       })
       inside = false
       cancels.push(cancel)
+      harness.source.setFolders(['src'])
       await harness.ready()
       await harness.write('src/novo.ts', 'x\n')
       await vi.waitFor(() => {
@@ -182,7 +194,9 @@ export function runChangeSourceContract(name: string, create: CreateHarness): vo
       await vi.waitFor(() => {
         expect(calls).toBe(1)
       }, WAIT)
-      // Mais uma mudança não pode chamar de novo.
+      // Mais um `setFolders` e mais uma mudança não podem chamar de novo.
+      harness.source.setFolders(['src'])
+      await harness.ready()
       await harness.write('src/novo.ts', 'x\n')
       await settle()
       expect(calls).toBe(1)
@@ -244,6 +258,118 @@ export function runChangeSourceContract(name: string, create: CreateHarness): vo
         expect(secondCalls).toBe(1)
       }, WAIT)
       expect(firstCalls).toBe(1)
+    })
+
+    // --- setFolders (spec 005: só se observa o que a tela mostra aberto) --------------------------
+
+    // Pegaria: pasta fechada avisando (o custo de `target` e `node_modules` que a spec 005 tira) ou
+    // pasta pedida sem avisar.
+    test('pasta fora do conjunto não avisa; a pasta pedida e a raiz avisam', async () => {
+      const harness = await create(INITIAL)
+      const { messages } = listen(harness.source)
+      await harness.ready()
+      await harness.write('docs/novo.md', 'x\n')
+      await harness.write('README.md', '# Outro\n')
+      await harness.write('src/novo.ts', 'x\n')
+      await vi.waitFor(() => {
+        expect(pathsOf(messages)).toContain('src/novo.ts')
+        expect(pathsOf(messages)).toContain('README.md')
+      }, WAIT)
+      expect(pathsOf(messages)).not.toContain('docs/novo.md')
+    })
+
+    // Pegaria: `setFolders` somando ao conjunto anterior (a pasta que a tela fechou continuaria
+    // pesando) ou não abrindo a nova.
+    test('setFolders substitui o conjunto: a pasta que saiu para de avisar, a que entrou avisa', async () => {
+      const harness = await create(INITIAL)
+      const { messages } = listen(harness.source)
+      await harness.ready()
+      harness.source.setFolders(['docs'])
+      await harness.ready(['docs'])
+      await harness.write('src/a.ts', 'x\n')
+      await harness.write('docs/b.md', 'x\n')
+      await vi.waitFor(() => {
+        expect(pathsOf(messages)).toContain('docs/b.md')
+      }, WAIT)
+      expect(pathsOf(messages)).not.toContain('src/a.ts')
+    })
+
+    // Pegaria: conjunto vazio desligando a raiz (a tela com tudo fechado ficaria cega).
+    test('conjunto vazio: só a raiz é observada', async () => {
+      const harness = await create(INITIAL)
+      const { messages } = listen(harness.source, [])
+      await harness.ready([])
+      await harness.write('src/a.ts', 'x\n')
+      await harness.write('README.md', '# Outro\n')
+      await vi.waitFor(() => {
+        expect(pathsOf(messages)).toContain('README.md')
+      }, WAIT)
+      expect(pathsOf(messages)).not.toContain('src/a.ts')
+    })
+
+    // Pegaria: pasta apagada (ou do estado antigo) derrubando o ao vivo com `failure`/exceção.
+    test('pasta que não existe no conjunto é ignorada, sem erro e sem failure', async () => {
+      const harness = await create(INITIAL)
+      const { messages } = listen(harness.source, [])
+      expect(() => {
+        harness.source.setFolders(['src', 'nao-existe', 'src/tambem/nao'])
+      }).not.toThrow()
+      await harness.ready(['src'])
+      await harness.write('src/novo.ts', 'x\n')
+      await vi.waitFor(() => {
+        expect(pathsOf(messages)).toContain('src/novo.ts')
+      }, WAIT)
+      expect(messages.filter((message) => message.name === 'failure')).toEqual([])
+    })
+
+    // Pegaria: pedido sem conexão ligando watcher (a fonte guardaria o conjunto e abriria quando
+    // alguém entrasse, custando sem ninguém olhando).
+    test('setFolders sem ouvinte não faz nada e não é lembrado pelo próximo', async () => {
+      const harness = await create(INITIAL)
+      harness.source.setFolders(['src'])
+      const { messages } = listen(harness.source, [])
+      await harness.ready([])
+      await harness.write('src/novo.ts', 'x\n')
+      await harness.write('README.md', '# Outro\n')
+      await vi.waitFor(() => {
+        expect(pathsOf(messages)).toContain('README.md')
+      }, WAIT)
+      expect(pathsOf(messages)).not.toContain('src/novo.ts')
+    })
+
+    // A rota do `PUT` espera por ele. Pegaria: `onWatching` que nunca chega (o pedido da tela ficaria
+    // pendurado e nenhum outro sairia) ou que chega de dentro do `setFolders`.
+    test('onWatching é chamado uma vez, depois do setFolders, com e sem ouvinte', async () => {
+      const harness = await create(INITIAL)
+      const calls: string[] = []
+      harness.source.setFolders(['src'], () => calls.push('sem ouvinte'))
+      expect(calls).toEqual([])
+      await vi.waitFor(() => {
+        expect(calls).toEqual(['sem ouvinte'])
+      }, WAIT)
+      listen(harness.source, [])
+      harness.source.setFolders(['src', 'nao-existe'], () => calls.push('com ouvinte'))
+      expect(calls).toHaveLength(1)
+      await vi.waitFor(() => {
+        expect(calls).toEqual(['sem ouvinte', 'com ouvinte'])
+      }, WAIT)
+      await settle()
+      expect(calls).toHaveLength(2)
+    })
+
+    // Pegaria: o conjunto da janela antiga sobrevivendo ao último ouvinte (a conexão nova começaria
+    // com pastas que a tela ainda não pediu).
+    test('depois que o último ouvinte sai, o conjunto volta a vazio', async () => {
+      const harness = await create(INITIAL)
+      listen(harness.source).cancel()
+      const { messages } = listen(harness.source, [])
+      await harness.ready([])
+      await harness.write('src/novo.ts', 'x\n')
+      await harness.write('README.md', '# Outro\n')
+      await vi.waitFor(() => {
+        expect(pathsOf(messages)).toContain('README.md')
+      }, WAIT)
+      expect(pathsOf(messages)).not.toContain('src/novo.ts')
     })
   })
 }

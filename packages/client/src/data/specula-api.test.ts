@@ -53,3 +53,58 @@ describe('SpeculaApi (HTTP): casos só da rede', () => {
     expect(await request?.json()).toEqual(view)
   })
 })
+
+describe('SpeculaApi (HTTP): observar pastas (spec 005)', () => {
+  function apiWith(respond: (request: Request) => Response) {
+    const requests: Request[] = []
+    const api = createHttpSpeculaApi({
+      baseUrl: FAKE_SERVER_URL,
+      fetch: (input, init) => {
+        const request = new Request(input, init)
+        requests.push(request)
+        return Promise.resolve(respond(request))
+      },
+    })
+    return { api, requests }
+  }
+
+  // Pegaria: rota, método ou corpo errados (o server recusaria e as pastas ficariam sem ao vivo).
+  test('manda `PUT /api/events/folders` com `{ paths }` em JSON', async () => {
+    const { api, requests } = apiWith(() => new Response(null, { status: 204 }))
+    await api.watchFolders(['src', 'docs/api'])
+    const [request] = requests
+    expect(requests).toHaveLength(1)
+    expect(request?.method).toBe('PUT')
+    expect(request?.url).toBe(`${FAKE_SERVER_URL}/api/events/folders`)
+    expect(request?.headers.get('content-type')).toMatch(/^application\/json/)
+    expect(await request?.json()).toEqual({ paths: ['src', 'docs/api'] })
+  })
+
+  // Pegaria: conjunto vazio virando "sem corpo" (o server recusa e a pasta fechada seguiria observada).
+  test('conjunto vazio vai como `{ paths: [] }`', async () => {
+    const { api, requests } = apiWith(() => new Response(null, { status: 204 }))
+    await api.watchFolders([])
+    expect(await requests[0]?.json()).toEqual({ paths: [] })
+  })
+
+  // Pegaria: erro do server engolido (a tela acharia que o conjunto valeu) ou virando `unknown`.
+  test.each([
+    [403, 'path_outside_root'],
+    [400, 'invalid_request'],
+    [413, 'request_too_large'],
+  ] as const)('erro %i do server vira AppError `%s`', async (status, code) => {
+    const { api } = apiWith(() => Response.json({ error: { code } }, { status }))
+    const error = await api.watchFolders(['src']).catch((caught: unknown) => caught)
+    expect(error).toBeInstanceOf(AppError)
+    expect(error).toMatchObject({ code })
+  })
+
+  test('server fora do ar: `connection_lost`', async () => {
+    const api = createHttpSpeculaApi({
+      baseUrl: FAKE_SERVER_URL,
+      fetch: () => Promise.reject(new TypeError('Failed to fetch')),
+    })
+    const error = await api.watchFolders(['src']).catch((caught: unknown) => caught)
+    expect(error).toMatchObject({ code: 'connection_lost' })
+  })
+})

@@ -74,6 +74,22 @@ export function runSpeculaApiContract(
       expect(await api.readState()).toEqual(VIEW)
     })
 
+    // Spec 005: `watchFolders` diz ao server quais pastas observar (conjunto completo). Pegaria: a
+    // versão real e a de memória divergirem no que o pedido devolve (a tela espera nada).
+    test('observar pastas: aceita um conjunto, inclusive vazio, e não devolve nada', async () => {
+      const api = await create(SAMPLE_FOLDER)
+      await expect(api.watchFolders(['src'])).resolves.toBeUndefined()
+      await expect(api.watchFolders(['src', 'src/lib', 'docs'])).resolves.toBeUndefined()
+      await expect(api.watchFolders([])).resolves.toBeUndefined()
+    })
+
+    // Pegaria: o pedido de observar mudando o estado gravado (rota errada, `PUT /api/state`).
+    test('observar pastas não mexe no estado guardado', async () => {
+      const api = await create(SAMPLE_FOLDER)
+      await api.watchFolders(['src', 'docs'])
+      expect(await api.readState()).toEqual(SAMPLE_FOLDER.state)
+    })
+
     test('mexer no que recebeu não muda o que está guardado', async () => {
       const api = await create(SAMPLE_FOLDER)
       const view = await api.readState()
