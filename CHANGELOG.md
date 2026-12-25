@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.1.0-rc.1](https://github.com/loyal-io/specula/compare/v0.1.0-rc.1...v0.1.0-rc.1) (2026-12-25)
+
+
+### ✨ Novidades
+
+* ao vivo relê só a pasta pai do que mudou ([a082bfb](https://github.com/loyal-io/specula/commit/a082bfb66109a34644bb1eb2cbb74ba6194ddd8d))
+* carrega a árvore um nível por vez e remove a rota tree ([1834cdd](https://github.com/loyal-io/specula/commit/1834cdd3f269727f60c2f4d1b417a7e9ab7e3b02))
+* lista os filhos de uma pasta sob demanda (rota children) ([a5c0562](https://github.com/loyal-io/specula/commit/a5c056227aa3b937290753b8a1fe036e0e910800))
+* permite ler arquivos dentro de pastas antes escondidas ([744461f](https://github.com/loyal-io/specula/commit/744461fa9151633efb49c8fab7f573bb805b9a5f))
+
 ## 0.1.0-rc.1 (2026-12-24)
 
 
