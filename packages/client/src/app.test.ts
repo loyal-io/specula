@@ -5,6 +5,7 @@ import { afterEach, assert, beforeEach, describe, expect, test, vi } from 'vites
 import { createMemoryLiveFeed } from '#data/memory-live-feed.ts'
 import { createMemorySpeculaApi, type SpeculaSeed } from '#data/memory-specula-api.ts'
 import App from './components/App.vue'
+import { stubViewport } from '#components/viewport-stub.ts'
 
 // Spec 001, subpasso 5.7 + docs/ux/tela-leitor.md: a janela inteira, com a API em memória (sem
 // rede). Este arquivo fica em `src/` (e não em `components/`) porque o teste precisa da API em
@@ -75,6 +76,7 @@ function makeSeed(options: Options = {}): SpeculaSeed {
 
 const mounted: VueWrapper[] = []
 const scrollIntoView = vi.fn()
+let restoreViewport: () => void
 
 beforeEach(() => {
   // O jsdom não tem `matchMedia` nem `scrollIntoView`.
@@ -87,6 +89,7 @@ beforeEach(() => {
   Element.prototype.scrollIntoView = scrollIntoView
   // E não mede `Range` (a busca rola até a ocorrência): sem layout, ela fica sempre à vista.
   Range.prototype.getBoundingClientRect = () => new DOMRect(0, 0, 10, 10)
+  restoreViewport = stubViewport()
 })
 
 afterEach(() => {
@@ -94,6 +97,7 @@ afterEach(() => {
   for (const wrapper of mounted.splice(0)) wrapper.unmount()
   vi.unstubAllGlobals()
   Reflect.deleteProperty(Range.prototype, 'getBoundingClientRect')
+  restoreViewport()
 })
 
 /** Uma leitura que falha (conexão caída) até `restore`. */

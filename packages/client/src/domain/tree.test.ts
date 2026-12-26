@@ -4,7 +4,10 @@ import {
   buildItems,
   findChild,
   findItem,
+  isTreeItem,
   parentOf,
+  visibleRowCount,
+  visibleRowIndex,
   type FolderEntries,
   type FolderItem,
   type TreeItem,
@@ -130,5 +133,60 @@ describe('parentOf', () => {
     expect(parentOf('src/lib/a.ts')).toBe('src/lib')
     expect(parentOf('src')).toBe('')
     expect(parentOf('README.md')).toBe('')
+  })
+})
+
+describe('visibleRowIndex', () => {
+  test('conta só as linhas das pastas abertas, em ordem de árvore', () => {
+    // Pegaria: contar filhos de pasta fechada (rolaria para a linha errada) ou ignorar a ordem.
+    const open = new Set(['src', 'src/lib'])
+    expect(visibleRowIndex(ITEMS, open, 'src')).toBe(0)
+    expect(visibleRowIndex(ITEMS, open, 'src/lib/a.ts')).toBe(2)
+    expect(visibleRowIndex(ITEMS, open, 'README.md')).toBe(4)
+    expect(visibleRowIndex(ITEMS, new Set(), 'README.md')).toBe(2)
+  })
+
+  test('devolve -1 quando a linha não está na lista (pasta fechada ou caminho desconhecido)', () => {
+    expect(visibleRowIndex(ITEMS, new Set(), 'src/lib/a.ts')).toBe(-1)
+    expect(visibleRowIndex(ITEMS, new Set(['src']), 'src/lib/a.ts')).toBe(-1)
+    expect(visibleRowIndex(ITEMS, new Set(['src']), 'nao/existe.ts')).toBe(-1)
+  })
+})
+
+describe('visibleRowCount', () => {
+  test('conta as linhas das pastas abertas, como a tela as desenha', () => {
+    // Pegaria: End/PageDown pararem na linha errada por contar filhos de pasta fechada ou esquecer os abertos.
+    expect(visibleRowCount(ITEMS, new Set())).toBe(3)
+    expect(visibleRowCount(ITEMS, new Set(['src']))).toBe(4)
+    expect(visibleRowCount(ITEMS, new Set(['src', 'src/lib']))).toBe(5)
+    expect(visibleRowCount(ITEMS, new Set(['src', 'src/lib', 'src2']))).toBe(6)
+  })
+
+  test('pasta aberta mas escondida dentro de pasta fechada não conta', () => {
+    // Pegaria: contar `src/lib` aberta quando `src` está fechada (o fim da lista passaria da última linha).
+    expect(visibleRowCount(ITEMS, new Set(['src/lib']))).toBe(3)
+  })
+
+  test('lista vazia tem zero linhas', () => {
+    // Pegaria: teclado tentar focar a linha -1 numa pasta vazia.
+    expect(visibleRowCount([], new Set())).toBe(0)
+  })
+
+  test('concorda com visibleRowIndex: a última linha é a contagem menos um', () => {
+    // Pegaria: as duas funções discordarem do que é "a lista" (End iria a uma linha que não existe).
+    const open = new Set(['src', 'src/lib', 'src2'])
+    expect(visibleRowIndex(ITEMS, open, 'README.md')).toBe(visibleRowCount(ITEMS, open) - 1)
+  })
+})
+
+describe('isTreeItem', () => {
+  test('aceita arquivo e pasta e recusa o que não tem a forma de um item', () => {
+    // Pegaria: a linha desenhar um valor qualquer que o Reka UI entregue sem tipo.
+    expect(isTreeItem(file('a.ts'))).toBe(true)
+    expect(isTreeItem(directory('src', []))).toBe(true)
+    expect(isTreeItem(null)).toBe(false)
+    expect(isTreeItem('src')).toBe(false)
+    expect(isTreeItem({ kind: 'link', name: 'x', path: 'x' })).toBe(false)
+    expect(isTreeItem({ kind: 'file', name: 'x' })).toBe(false)
   })
 })
