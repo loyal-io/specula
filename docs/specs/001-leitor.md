@@ -253,7 +253,7 @@ rápido) e mostra "Carregando…" só depois de ~300 ms. É também o ponto onde
   `use-markdown-renderer` e passa a servir também o código), `use-code-lines` (texto + caminho →
   linhas com cores, em dados).
 - `components`: `App.vue` (só monta e liga; recebe o `SpeculaApi` por prop, criado em `main.ts`),
-  `FileTree.vue` (Reka UI `Tree`), `FileBar.vue`, `ThemeButton.vue`, `MarkdownModeToggle.vue` (já
+  `FileTree.vue` (Reka UI `Tree`, virtualizada pela spec 005, Revisão 1), `FileBar.vue`, `ThemeButton.vue`, `MarkdownModeToggle.vue` (já
   existe), `CodeView.vue`, `MarkdownView.vue` (já existe), `FileNotice.vue`, `StatusBar.vue`.
 - `CodeView.vue` desenha as linhas por `v-for` a partir dos dados do `use-code-lines`, **sem
   `v-html`**: o único `v-html` continua sendo o do `MarkdownView.vue`. Números de linha por CSS.

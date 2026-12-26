@@ -8,6 +8,11 @@ pelo mantenedor em 2026-12-25 ("letra A": corrigir antes da versão final). Muda
 e o `events` da spec 001; não muda o que o usuário faz, só a velocidade e o que ele passa a ver.
 Nenhuma dependência nova.
 
+> **Revisão 1 (2026-12-25, aprovada pelo mantenedor em 2026-12-25; passo 7 implementado, sem commit):** a medição da tela mostrou
+> que ler em níveis não basta; é preciso **desenhar só as linhas visíveis** (árvore virtualizada) e
+> o teto de 5.000 itens por pasta sai do caminho normal. Ver "Revisão 1: a árvore desenha só o que
+> se vê". Onde a Revisão 1 diferir do texto mais abaixo, **vale a Revisão 1**.
+
 ## Problema (medido)
 
 Medido em 2026-12-25, Windows, Node 24, no código da `0.1.0-rc.1`, com o mesmo `listEntries`
@@ -56,9 +61,10 @@ só é lido quando ela é aberta. A velocidade não depende de lista de nomes.
   não tem (`children: TreeNode[] | null`; `null` = ainda não lida). Cabe ao software-architect
   fechar o desenho final na implementação do passo 1; o requisito é: **a tela nunca confunde
   "pasta vazia" com "pasta não lida"**.
-- **Teto por pasta (proposto):** 5.000 filhos por resposta. Acima disso o servidor devolve os
-  5.000 primeiros e `truncated: { total: N }`; a tela diz "mostrando 5.000 de N". Valor a medir
-  (ver "Lacunas").
+- **Teto por pasta (substituído pela Revisão 1):** o palpite de 5.000 filhos não vale mais. O
+  servidor não corta a lista no uso normal; fica só uma **trava de segurança alta** (valor a fixar
+  depois da medição do passo 6; ver "Revisão 1"). `truncated: { total: N }` continua no contrato,
+  mas só aparece se a trava disparar.
 - `path` passa pelo mesmo middleware (`resolveInsideRoot`): fora da pasta escolhida, recusado.
   Pedir um arquivo no lugar de uma pasta: `not_a_directory` (código novo; chave e mensagem em
   `app-error.ts` + caso no teste).
@@ -112,8 +118,9 @@ Proposto:
   passos pequenos).
 - Ao abrir ou fechar uma pasta, a tela atualiza `PUT /api/events/folders` (junta pedidos em
   sequência: no máximo um por quadro).
-- Texto e aparência da pasta apagada, do "carregando" e do "mostrando 5.000 de N": do
-  **ux-designer** (spec de tela). Dark e light com o mesmo capricho (regra 9 do projeto).
+- Texto e aparência da pasta apagada, do "carregando" e do aviso de corte (agora só da trava
+  alta, não mais "5.000 de N"; **passo 8, pendente**): do **ux-designer** (spec de tela). Dark e light com o mesmo
+  capricho (regra 9 do projeto).
 
 ## Segurança
 
@@ -129,6 +136,9 @@ Proposto:
 | -------------------------------------------------- | ------------------------------------------------------- |
 | Abrir o próprio Specula (raiz, sem estado)         | árvore da raiz em ≤ 50 ms no servidor e ≤ 20 KB de JSON |
 | Abrir uma pasta de até 5.000 filhos                | ≤ 100 ms no servidor                                    |
+| Mesma pasta, **na tela** (Revisão 1)               | lista visível em ≤ 100 ms (medido hoje: 2,4 s)          |
+| Pasta de 13.000 filhos, na tela (Revisão 1)        | mesma meta de ≤ 100 ms; o tempo não cresce com o número |
+| Linhas no DOM, com a pasta aberta (Revisão 1)      | só as visíveis mais a folga (dezenas), nunca milhares   |
 | Pasta aberta restaurada do estado guardado         | um pedido por pasta, em paralelo por nível              |
 | Parado                                             | 0 timers, 0 bytes no SSE, CPU ≈ 0                       |
 | `cargo build` / `pnpm install` com a pasta fechada | 0 avisos, CPU ≈ 0 no servidor                           |
@@ -136,7 +146,7 @@ Proposto:
 
 ## Testes
 
-- `domain`: um nível ordenado; pasta lida × não lida; teto e `truncated`.
+- `domain`: um nível ordenado; pasta lida × não lida; trava alta e `truncated` (só quando dispara).
 - `data`: contrato de `listChildren` contra a versão em memória e a real (pasta temporária,
   incluindo `node_modules` falso, link e pasta com mais de 5.000 itens).
 - `http`: `children` com `../`, absoluto e arquivo no lugar de pasta; leitura dentro de
@@ -226,8 +236,140 @@ vale este.
 4. `client`: `initialFile`, `reveal`, links de `.md` e `live-plan` por pasta pai.
 5. `server` + `client`: `PUT /api/events/folders` e watchers por pasta aberta (substitui o
    desenho da spec 001, "Watchers").
-6. Tela: pasta apagada, "mostrando N de total" (com o ux-designer), dark e light.
-7. Medição de aceite (tabela acima) e roteiro manual; `0.1.0-rc.2`.
+6. **Medição (qa-engineer), sem código de produção:** repetir a medição com 1.000, 5.000, 13.000,
+   50.000 e 100.000 filhos, no Edge, build de produção, e **achar a causa do travamento com
+   50.000** (o que cresce: nós de DOM, memória da aba, o JSON, a montagem da lista plana?). A
+   saída é uma tabela e a causa, e com ela o valor da trava alta (ver "Revisão 1").
+7. `client`: árvore virtualizada (Revisão 1): `FileTree.vue` desenha só as linhas visíveis; foco,
+   setas, `role=tree`, abrir arquivo e `reveal` seguem funcionando; testes novos.
+8. `shared` + `server` + `client`: a trava alta no lugar do teto de 5.000; o aviso "N de M" só
+   aparece quando a trava dispara. Tela: pasta apagada, dark e light (com o ux-designer).
+9. Medição de aceite (tabela acima) e roteiro manual; `0.1.0-rc.2`.
+
+## Revisão 1: a árvore desenha só o que se vê
+
+### Em palavras simples
+
+Hoje, quando uma pasta tem 5.000 arquivos, a tela cria 5.000 linhas de uma vez, mesmo que só umas
+25 caibam na janela. É como imprimir um livro inteiro para ler uma página. O servidor responde
+rápido (16 a 113 ms); quem demora é a tela desenhando tudo. A solução é desenhar **só as linhas que
+aparecem** (mais algumas de folga) e trocar as linhas conforme o usuário rola. Para quem usa, a
+árvore fica igual: mesma aparência, mesma rolagem, mesmo teclado. Com isso, **não precisa cortar a
+lista**: a pasta de 13.000 arquivos mostra os 13.000, e abre no mesmo tempo que a de 100.
+
+### Medição (2026-12-25, QA, Edge, build de produção, Windows)
+
+| Filhos na pasta   | Servidor      | Lista aparece  | Tarefa na tela | Nós de DOM | Memória |
+| ----------------- | ------------- | -------------- | -------------- | ---------- | ------- |
+| 1.000             | 16 a 113 ms   | 0,71 s         | 365 ms         | —          | —       |
+| 5.000             | (mesma faixa) | 2,4 s          | 1,9 s          | ~18.000    | 111 MB  |
+| 13.000 (sem teto) | (mesma faixa) | 10,4 s         | —              | 47.861     | 279 MB  |
+| 50.000            | —             | **aba travou** | —              | —          | —       |
+
+A rolagem estava boa. Meta da spec: pasta de até 5.000 filhos em ≤ 100 ms; hoje são 2,4 s. O custo
+cresce com a quantidade de linhas desenhadas, a partir de uns 1.000: **paginação não resolve**
+(esconde itens e obriga a pessoa a procurar) e **cortar a lista** troca um problema por outro (o
+Luiz não aceita esconder arquivos, decisão de 2026-12-25).
+
+### Decisão
+
+1. A árvore passa a ser **virtualizada**: o DOM tem só as linhas visíveis mais a folga.
+2. O teto de 5.000 deixa de existir no uso normal. Fica uma **trava de segurança alta**, para pasta
+   absurda (por exemplo, milhões de entradas), que protege o servidor e a aba; o valor sai da
+   medição do passo 6 (regra: o ponto onde o orçamento estoura, dividido por uma margem de
+   segurança; **não** é número de palpite). Quando a trava dispara, o aviso continua honesto
+   ("mostrando X de N") e o contrato `truncated` é o mesmo de hoje.
+3. O aviso "N de M" **some do caminho normal**: sem corte, não há o que avisar.
+4. A pasta de 50.000 não é "resolvida por decreto": primeiro se descobre **por que a aba caiu**
+   (passo 6). Pode ser DOM (some com a virtualização), JSON/lista plana (não some) ou os dois. Só
+   depois se afirma que a virtualização basta, ou se acrescenta o que faltar.
+
+### Opções de implementação
+
+**A. `TreeVirtualizer` do Reka UI (recomendada).** O Reka UI 2.12.0, que já é a base da árvore,
+traz o componente `TreeVirtualizer`. Usa-se dentro do `TreeRoot`, no lugar do `v-for` sobre
+`flattenItems`. Ele já cuida de: renderizar só a faixa visível, `translateY` por linha, setas,
+`Home`/`End` (com rolagem até o primeiro/último), `←` para ir ao pai e busca por letra digitada.
+
+- Prós: nenhuma dependência nova no catálogo (o virtualizador que ele usa, `@tanstack/vue-virtual`,
+  já vem instalado como dependência do próprio `reka-ui`; não é importado por nós). Mantém `role=tree`,
+  `aria-level`, `aria-expanded` e, conferido no código do Reka, `aria-setsize`/`aria-posinset`
+  (já vêm em `item.bind`), que o leitor de tela precisa quando as linhas fora da janela não estão
+  no DOM. Pouco código nosso. Testado por quem mantém o componente.
+- Contras: (a) o `TreeRoot` passa a ser **o elemento que rola** (hoje quem rola é uma `div` em
+  volta), então o layout do `FileTree.vue` muda; (b) altura de linha **fixa** (padrão 28 px; hoje a
+  linha tem `py-1` + `text-sm`, que dá 28 px, **a conferir**, e com o zoom de fonte da spec 001 a
+  altura pode mudar: ver "Verificar"); (c) a busca por letra, no modo virtual, precisa receber
+  `textContent` (sem isso usa `toString()` do objeto e não acha nada); (d) o Reka UI **não mexe
+  no foco quando a linha focada sai da janela** (ver "Foco"); (e) `scrollToIndex` só é chamado de
+  dentro do slot do virtualizador: a rolagem até o arquivo aberto (`reveal`) exige guardar a
+  instância ou calcular a posição (`índice × altura`).
+
+**B. Virtualização própria, no padrão do `CodeView`.** O projeto já faz isso para arquivo de código
+grande (spec 002: `use-visible-lines` e `visible-range`, acima de 1.000 linhas, linha de altura fixa).
+Dá para reaproveitar a conta da faixa visível e desenhar só `flattenItems.slice(first, end)`.
+
+- Prós: nenhuma peça nova de terceiros; mesma técnica, mesmos testes de domínio que já existem; o
+  limite de 1.000 já tem justificativa documentada.
+- Contras: o **teclado do Reka depende de os itens estarem no DOM** (o `TreeRoot` sem virtual usa
+  foco rotativo sobre as linhas montadas): setas, `Home`/`End`, busca por letra e `←` para o pai
+  deixam de funcionar além da janela, e teríamos que **reescrever a navegação por teclado** e
+  conferi-la por teste. É o grosso do trabalho e do risco, e o resultado seria um clone pior do que
+  o `TreeVirtualizer` já entrega.
+
+**C. Virtualizar só acima de um limite (por exemplo 1.000 linhas), como no `CodeView`.** Combina
+A (ou B) com um interruptor.
+
+- Prós: pastas pequenas continuam no caminho simples de hoje.
+- Contras: **dois caminhos de renderização** para testar e manter, com comportamentos de foco e
+  rolagem diferentes; um bug que só aparece ao cruzar o limite. A árvore tem altura fixa e linhas
+  simples; o ganho de manter o caminho antigo é pequeno.
+
+**Recomendação: A, sempre ligada** (um caminho só). Se a medição do passo 7 mostrar problema real de
+foco ou de zoom que o Reka UI não resolve, cai-se em B, sabendo o custo. C só se a virtualização
+sempre ligada atrapalhar o caso comum (não há indício disso).
+
+**Dependência:** a opção A **não pede dependência nova**; ela usa um componente de um pacote que já
+está no catálogo. Ainda assim, por regra do projeto (dependência só com o ok do Luiz) e porque
+`@tanstack/vue-virtual` passa a ser, na prática, parte do caminho de execução da tela, fica como
+**decisão do Luiz**: (1) aceitar usar o `TreeVirtualizer` do Reka UI e registrar a dependência
+transitiva em `docs/dependencies.md`; ou (2) preferir a opção B (sem terceiro novo, mais código
+nosso). Nada é instalado ou alterado antes dessa resposta.
+
+### O que a virtualização muda (e as travas)
+
+| Assunto                       | O que passa a valer                                                                                                                                                                                                                                           | Como se confere                                                                                  |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| **Foco**                      | Linha focada que sai da janela ao rolar é desmontada e o foco cai no `body`. Regra: a **linha focada nunca some**; se for desmontada, o foco volta ao contêiner da árvore e a próxima seta retoma de onde estava.                                             | teste de componente (rolar, desmontar, seta); verificar no Reka se há gancho para manter a linha |
+| **Setas e teclado**           | `↑`/`↓` funcionam porque a linha seguinte está dentro da folga (12 linhas); `Home`/`End` rolam até o fim da lista; `PageUp`/`PageDown`: no Reka pulam para o começo e o fim (conferido); a tela cobre, andando **uma página** (linhas que cabem, menos uma).  | teste de componente; roteiro manual                                                              |
+| **Acessibilidade**            | `role=tree`, `aria-level`, `aria-expanded` e `aria-setsize`/`aria-posinset` por linha (leitor de tela sabe "item 300 de 5.000" sem as 5.000 no DOM). Nome acessível da árvore (`aria-label`) mantido.                                                         | teste de componente confere os atributos; **verificar com um leitor de tela** no aceite          |
+| **Arquivo aberto (`reveal`)** | Abrir arquivo por link `.md`, `initialFile` ou estado guardado deve **rolar até a linha** mesmo desmontada: `scrollToIndex` ou `índice × altura da linha`. Hoje contar com a linha estar no DOM deixa de valer.                                               | teste de composable/componente; E2E: abrir arquivo no fim de pasta grande                        |
+| **Busca por letra**           | Digitar letras pula para o próximo nome (continua a existir); precisa de `textContent` por nome. A **busca por nome na árvore** (campo de busca) continua fora do escopo; quando existir, deve buscar **nos dados**, não no DOM (que agora tem só um pedaço). | teste de componente                                                                              |
+| **Ctrl+F do navegador**       | Só acha o que está desenhado. Aceito: a árvore não tem busca hoje, e a busca do arquivo é a própria (spec 003).                                                                                                                                               | registrado como limitação                                                                        |
+| **Altura da linha e zoom**    | Linha de altura **fixa** e igual à estimada (28 px hoje). Se o zoom de fonte (Ctrl +/−) mudar a altura da linha, a estimativa tem de acompanhar, senão a rolagem "pula".                                                                                      | teste de componente com zoom; conferir no navegador, dark e light                                |
+| **Rolagem**                   | `TreeRoot` vira o elemento que rola; o nome da pasta continua fixo no alto. Barra de rolagem e inércia iguais às de hoje.                                                                                                                                     | conferir no navegador                                                                            |
+| **Ao vivo e pasta apagada**   | Mesmo comportamento: a lista plana continua sendo a fonte; só o desenho é parcial. `expanded` e o `PUT /api/events/folders` não mudam.                                                                                                                        | testes existentes de `useFileTree`/`live-plan` seguem verdes                                     |
+| **Custo que sobra**           | A **lista plana** (`flattenItems`) ainda é montada para as N linhas (só o DOM sai). Para centenas de milhares isso pesa e é o que a trava alta protege.                                                                                                       | medição do passo 6 e do aceite                                                                   |
+
+**Trava automática (nova):** teste de componente com **5.000 filhos** que falha se o número de linhas
+no DOM passar de um teto pequeno (por exemplo, 100). É o que impede alguém de voltar ao `v-for`
+sobre tudo sem perceber. E, no aceite, a medição da tabela acima repetida com a pasta de 5.000 e a
+de 13.000.
+
+### Verificar (não é fato; conferir na fonte antes de afirmar)
+
+- Se a altura da linha acompanha o zoom de fonte da tela; se não, o que fixa a altura (`rem`, ou
+  `estimateSize` calculado).
+- Se a lista plana de 50.000 a 100.000 entradas (`flattenItems`) sustenta a aba sem travar; a
+  resposta sai do passo 6.
+- Se um leitor de tela anuncia `aria-setsize`/`aria-posinset` corretamente nas linhas virtualizadas.
+
+### Passo 6 da spec (o que mudou)
+
+O antigo passo 6 ("pasta apagada, mostrando N de total") foi **dividido**: a medição e a causa do
+travamento viram o novo 6; a virtualização é o 7; a pasta apagada (tom discreto) e o aviso de
+corte, agora só da trava, ficam no 8 (**pendente**: nada disso está na tela ainda); a medição de aceite e a
+`0.1.0-rc.2` vão para o 9. Nada do que já foi feito (passos 1 a 5) muda.
 
 ## Lacunas apontadas (nada inventado)
 
@@ -235,13 +377,15 @@ vale este.
    (10 de 20 neste repositório): continuariam fora da árvore. Mostrar links que apontam para
    dentro da pasta é mudança de segurança: precisa de decisão separada.
 2. **`.git` visível:** decidido em 2026-12-25: sim, como as outras pastas.
-3. **Teto de 5.000 filhos:** número proposto, sem medição. Medir numa pasta real grande antes de
-   fechar.
+3. **Teto de 5.000 filhos:** foi palpite sem medição e foi **retirado** pela Revisão 1. O que
+   fica é uma trava alta, com valor a fixar na medição do passo 6.
 4. **Mais de uma janela/conexão:** o conjunto observado é **da fonte inteira**, não por conexão
    (como ficou no passo 5; limitação aceita pelo mantenedor). A spec 001 prevê uma janela. Com duas
    conexões ou abas, vale o último `PUT`, e a outra pode perder avisos de pastas que só ela abriu.
    Se um dia houver duas, o conjunto vira a união por conexão.
 5. **Estado antigo (`expanded`):** pastas abertas gravadas por versões anteriores continuam
    válidas (o formato não muda); se uma não existe mais, é ignorada sem erro.
-6. **Medição pendente:** tempo de montagem da tela com 13 mil itens (causa provável de parte da
-   lentidão hoje, não confirmada).
+6. **Medição pendente:** ~~tempo de montagem da tela com 13 mil itens~~ **feita** (2026-12-25, ver
+   Revisão 1): é o gargalo.
+7. **Travamento da aba com 50.000 filhos (Edge):** aconteceu com e sem teto; **causa não
+   investigada**. Passo 6.

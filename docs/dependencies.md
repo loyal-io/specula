@@ -71,6 +71,12 @@ Para atualizar:
   conferidas: MIT, e ISC no `@lucide/vue`. Por quê: componentes prontos, sem refazer cada um a
   cada projeto, e só Vue. Alternativas: Nuxt UI (puxa pacotes do Nuxt) e PrimeVue 5 (deixou de ser
   MIT).
+- **2026-12-25 · `TreeVirtualizer` do `reka-ui` na árvore (e, por baixo, `@tanstack/vue-virtual`).**
+  Aprovado pelo mantenedor (Revisão 1 da spec 005). Nenhuma dependência nova no catálogo: o
+  componente já vem no `reka-ui` 2.12.0, e `@tanstack/vue-virtual` já é dependência dele (não é
+  importado por nós). Por quê: a árvore desenha só as linhas visíveis (pasta de 5.000 filhos caía
+  de 2,4 s para a meta de 100 ms) e mantém setas, `Home`/`End`, `role=tree` e `aria-*` do Reka UI.
+  Alternativa descartada: virtualização própria (reescrever o teclado da árvore).
 - **2026-12-08 · Leitor de Markdown: `markdown-it` e `@shikijs/markdown-it` no `client`** (spec 001,
   passo 5b). Aprovados pelo mantenedor; versões e licenças a conferir no npm e pôr no catálogo
   na hora de instalar (respeitando `minimumReleaseAge`). Por quê: poucas dependências, HTML cru
