@@ -185,14 +185,24 @@ test('uma rajada de 50 arquivos chega inteira e com poucas buscas', async ({
     await Promise.all(
       names.map((name) => writeFile(path.join(app.root, 'docs', name), `# ${name}\n`, 'utf8')),
     )
-    await expect(
-      reader.tree.getByRole('treeitem').filter({ hasText: /rajada-\d\d\.md/ }),
-    ).toHaveCount(50)
+    // A árvore só desenha a janela: o total (guia.md + 50) vem do aria-setsize e o último arquivo,
+    // fora da janela, aparece ao rolar até o fim.
+    await expect(reader.item('guia.md')).toHaveAttribute('aria-setsize', String(names.length + 1))
+    await reader.tree.evaluate((element) => {
+      element.scrollTop = element.scrollHeight
+    })
+    await expect(reader.item(names[names.length - 1] ?? '')).toBeVisible()
+    await reader.tree.evaluate((element) => {
+      element.scrollTop = 0
+    })
     await expect(reader.item('guia.md')).toBeVisible()
   })
 
   // Uma sentinela depois da rajada: quando ela aparece, toda busca da rajada já foi feita.
   await evidence.step('cria uma sentinela e conta as buscas da árvore', async () => {
+    // Fecha a pasta: com as 50 linhas abertas, a sentinela da raiz ficaria fora da janela.
+    await reader.item('docs').click()
+    await expect(reader.item('docs')).toHaveAttribute('aria-expanded', 'false')
     await writeFile(path.join(app.root, 'sentinela.txt'), 'sentinela\n', 'utf8')
     await expect(reader.item('sentinela.txt')).toBeVisible()
     const burst = (treeRequests() - before) / REQUESTS_PER_RELOAD - 1
