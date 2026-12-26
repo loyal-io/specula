@@ -1,15 +1,22 @@
 <script setup lang="ts">
-import { File, FileCode, FileJson, FileText, LoaderCircle, TriangleAlert } from '@lucide/vue'
-import { TreeItem, TreeRoot } from 'reka-ui'
-import { computed, type Component } from 'vue'
-import { getErrorMessage, type FolderInfo } from '@specula/shared'
-import { iconFor, isLogo, type GenericIconName } from '#domain/file-icon.ts'
-import { FILE_LOGOS, type FileLogoName } from '#domain/file-logos.ts'
-import { findItem, type TreeItem as ItemNode } from '#domain/tree.ts'
+import { TreeRoot, TreeVirtualizer } from 'reka-ui'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import type { FolderInfo } from '@specula/shared'
+import { useTreeKeyboard } from '#composables/use-tree-keyboard.ts'
+import {
+  findItem,
+  isTreeItem,
+  visibleRowCount,
+  visibleRowIndex,
+  type TreeItem as ItemNode,
+} from '#domain/tree.ts'
+import FileTreeRow from './FileTreeRow.vue'
 
 // Árvore de pastas (spec 001, "Estrutura da tela", subpasso 5.5). O comportamento e a acessibilidade
 // (role=tree, aria-expanded, setas, Home/End) vêm do `Tree` do Reka UI; aqui só entram o visual e
-// a ligação com os dados. A largura (260 px, fixa) é de quem põe o componente na janela (App.vue).
+// a ligação com os dados. A árvore é virtualizada (spec 005, Revisão 1): só as linhas visíveis,
+// mais uma folga, existem no DOM; o `TreeRoot` é o elemento que rola e toda linha tem a mesma altura.
+// A largura (260 px, fixa) é de quem põe o componente na janela (App.vue).
 
 const props = defineProps<{
   /** Nome da pasta escolhida, ou `null` enquanto não chegou. */
@@ -31,25 +38,6 @@ const emit = defineEmits<{
   /** Um arquivo foi escolhido (clique ou Enter). Pasta nunca emite: ela só abre e fecha. */
   select: [path: string]
 }>()
-
-const ICONS: Record<GenericIconName, Component> = {
-  file: File,
-  text: FileText,
-  code: FileCode,
-  data: FileJson,
-}
-
-/** Logos que têm versão própria para o tema claro (o desenho sem sufixo é o do escuro). */
-function hasLight(name: FileLogoName): boolean {
-  return FILE_LOGOS[name].light
-}
-
-/** O endereço do logo (SVG em `public/file-logos/`, gerado); só o próprio endereço passa na CSP. */
-function logoUrl(name: FileLogoName, theme: 'light' | 'dark'): string {
-  return theme === 'light' && hasLight(name)
-    ? `/file-logos/${name}.light.svg`
-    : `/file-logos/${name}.svg`
-}
 
 /** Larguras (classes) das barras do esqueleto: só para parecer uma árvore, sem texto. */
 const SKELETON_WIDTHS = ['w-24', 'w-40', 'w-32', 'w-36', 'w-28', 'w-20']
@@ -77,19 +65,63 @@ function getChildren(node: ItemNode): ItemNode[] | undefined {
   return node.kind === 'directory' ? node.children : undefined
 }
 
-/**
- * Sem o `preventDefault`, o Reka guarda a própria seleção: clicar no arquivo aberto o desmarcaria e
- * clicar numa pasta levaria a marca para ela. Quem diz o que está marcado é só a prop `selected`.
- */
-function onSelect(event: Event, node: ItemNode): void {
-  event.preventDefault()
-  if (node.kind === 'file') emit('select', node.path)
+/** Altura da linha: 1,75 rem (28 px com a fonte padrão), igual para todas (`h-7` na linha). */
+const ROW_REM = 1.75
+const DEFAULT_ROW_HEIGHT = 28
+
+/** A mesma altura que o CSS usa, em px: acompanha a fonte-base do navegador (acessibilidade). */
+const rowHeight = ref(DEFAULT_ROW_HEIGHT)
+const treeRoot = ref<{ $el: unknown } | null>(null)
+
+/** O elemento que rola (o `TreeRoot`): o teclado precisa dele para andar por páginas e para não perder o foco. */
+const treeElement = computed(() => {
+  const element = treeRoot.value?.$el
+  return element instanceof HTMLElement ? element : null
+})
+useTreeKeyboard(treeElement, {
+  count: () => visibleRowCount(props.items, new Set(expanded.value)),
+  height: () => rowHeight.value,
+})
+
+/** O virtualizador compara texto em minúsculas (sem isto, a busca por letra não acha nada). */
+function textContent(item: Record<string, unknown>): string {
+  return isTreeItem(item) ? item.name.toLowerCase() : ''
 }
 
-/** Recuo por nível: 12 px por nível, mais 8 px de margem. */
-function indent(level: number): string {
-  return `${((level - 1) * 12 + 8).toString()}px`
+/** Arquivo aberto que ainda precisa ser trazido para a janela (a pasta pai pode ainda estar chegando). */
+let pendingReveal: string | null = props.selected
+
+/** Rola até a linha do arquivo aberto, mesmo que ela não esteja desenhada; só se estiver fora da vista. */
+function revealSelected(): void {
+  const path = pendingReveal
+  const element = treeRoot.value?.$el
+  if (path === null || !props.loaded || !(element instanceof HTMLElement)) return
+  const index = visibleRowIndex(props.items, new Set(expanded.value), path)
+  if (index === -1) return
+  pendingReveal = null
+  const top = index * rowHeight.value
+  const bottom = top + rowHeight.value
+  const visibleBottom = element.scrollTop + element.clientHeight
+  if (top >= element.scrollTop && bottom <= visibleBottom) return
+  element.scrollTop = Math.max(0, top - (element.clientHeight - rowHeight.value) / 2)
 }
+
+onMounted(() => {
+  const base = Number.parseFloat(getComputedStyle(document.documentElement).fontSize)
+  if (Number.isFinite(base) && base > 0) rowHeight.value = base * ROW_REM
+  void nextTick(revealSelected)
+})
+watch(
+  () => props.selected,
+  (path) => {
+    pendingReveal = path
+    void nextTick(revealSelected)
+  },
+)
+watch(
+  () => props.items,
+  () => void nextTick(revealSelected),
+)
 </script>
 
 <template>
@@ -102,8 +134,8 @@ function indent(level: number): string {
       {{ folder.name }}
     </div>
 
-    <!-- Só a lista rola; o nome da pasta (acima) fica fixo, mesmo em janela baixa. -->
-    <div class="min-h-0 flex-1 overflow-y-auto">
+    <!-- Só a lista rola (o próprio `TreeRoot`); o nome da pasta (acima) fica fixo, mesmo em janela baixa. -->
+    <div class="min-h-0 flex-1">
       <div v-if="!loaded && loading" aria-busy="true" class="flex flex-col gap-2 p-3">
         <div
           v-for="(width, index) in SKELETON_WIDTHS"
@@ -118,73 +150,23 @@ function indent(level: number): string {
 
       <TreeRoot
         v-else-if="loaded"
-        v-slot="{ flattenItems }"
+        ref="treeRoot"
         v-model:expanded="expanded"
         :items="items"
         :get-key="getKey"
         :get-children="getChildren"
         v-bind="selection"
         aria-label="Arquivos da pasta"
-        class="py-1"
+        class="h-full overflow-y-auto py-1"
       >
-        <TreeItem
-          v-for="item in flattenItems"
-          :key="item._id"
-          v-slot="{ isExpanded }"
-          v-bind="item.bind"
-          class="flex w-full cursor-pointer items-center gap-1.5 py-1 pr-2 text-sm text-fg select-none hover:bg-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent data-[selected]:bg-selected data-[selected]:shadow-[inset_3px_0_0_var(--sp-accent)] data-[selected]:hover:bg-selected"
-          :style="{ paddingLeft: indent(item.level) }"
-          :aria-busy="
-            item.value.kind === 'directory' && item.value.state === 'loading' ? true : undefined
-          "
-          @select="onSelect($event, item.value)"
-        >
-          <LoaderCircle
-            v-if="item.value.kind === 'directory' && item.value.state === 'loading'"
-            class="size-4 shrink-0 animate-spin text-muted motion-reduce:animate-none"
-            aria-hidden="true"
+        <TreeVirtualizer v-slot="{ item }" :estimate-size="rowHeight" :text-content="textContent">
+          <FileTreeRow
+            :value="item.value"
+            :level="item.level"
+            :bind="item.bind"
+            @select="(path) => emit('select', path)"
           />
-          <TriangleAlert
-            v-else-if="item.value.kind === 'directory' && item.value.state === 'failed'"
-            class="size-4 shrink-0 text-warn"
-            aria-hidden="true"
-          />
-          <template v-else>
-            <template v-for="icon in [iconFor(item.value, isExpanded)]" :key="icon">
-              <template v-if="isLogo(icon)">
-                <!-- Logo: 16 px na tela; a grade do desenho (16, 24, 32...) vem no viewBox do SVG. -->
-                <img
-                  :src="logoUrl(icon, 'light')"
-                  alt=""
-                  data-file-logo
-                  class="size-4 shrink-0"
-                  :class="{ 'dark:hidden': hasLight(icon) }"
-                  aria-hidden="true"
-                  draggable="false"
-                />
-                <img
-                  v-if="hasLight(icon)"
-                  :src="logoUrl(icon, 'dark')"
-                  alt=""
-                  data-file-logo
-                  class="hidden size-4 shrink-0 dark:block"
-                  aria-hidden="true"
-                  draggable="false"
-                />
-              </template>
-              <component :is="ICONS[icon]" v-else class="size-4 shrink-0 text-muted" />
-            </template>
-          </template>
-          <span
-            class="truncate"
-            :title="
-              item.value.kind === 'directory' && item.value.error !== null
-                ? `${item.value.name}: ${getErrorMessage(item.value.error)}`
-                : item.value.name
-            "
-            >{{ item.value.name }}</span
-          >
-        </TreeItem>
+        </TreeVirtualizer>
       </TreeRoot>
     </div>
   </div>

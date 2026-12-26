@@ -96,3 +96,57 @@ export function ancestorsOf(path: string): string[] {
   parts.pop()
   return parts.map((_, index) => parts.slice(0, index + 1).join('/'))
 }
+
+/**
+ * A posição da linha com esse caminho na lista que a tela desenha (pastas abertas, em ordem de
+ * árvore), ou `-1` se a linha não está lá (pasta ancestral fechada ou ainda não lida). Serve para
+ * rolar até o arquivo aberto, já que a linha pode nem estar no DOM (spec 005, Revisão 1).
+ */
+export function visibleRowIndex(
+  items: readonly TreeItem[],
+  expanded: ReadonlySet<string>,
+  path: string,
+): number {
+  let index = 0
+  function walk(level: readonly TreeItem[]): boolean {
+    for (const item of level) {
+      if (item.path === path) return true
+      index += 1
+      if (item.kind === 'directory' && expanded.has(item.path) && walk(item.children)) return true
+    }
+    return false
+  }
+  return walk(items) ? index : -1
+}
+
+/**
+ * Quantas linhas a tela desenha com essas pastas abertas (a lista inteira, não só as do DOM). Serve
+ * para o teclado saber onde a lista termina (PageDown, End) sem depender das linhas desenhadas.
+ */
+export function visibleRowCount(items: readonly TreeItem[], expanded: ReadonlySet<string>): number {
+  let count = 0
+  function walk(level: readonly TreeItem[]): void {
+    for (const item of level) {
+      count += 1
+      if (item.kind === 'directory' && expanded.has(item.path)) walk(item.children)
+    }
+  }
+  walk(items)
+  return count
+}
+
+/**
+ * `true` se o valor é um item da árvore. O Reka UI entrega o item do virtualizador sem tipo; esta
+ * conferência em tempo de execução evita um `as` para calar o compilador.
+ */
+export function isTreeItem(value: unknown): value is TreeItem {
+  if (typeof value !== 'object' || value === null) return false
+  return (
+    'kind' in value &&
+    (value.kind === 'file' || value.kind === 'directory') &&
+    'name' in value &&
+    typeof value.name === 'string' &&
+    'path' in value &&
+    typeof value.path === 'string'
+  )
+}
