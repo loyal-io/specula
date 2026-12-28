@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.1.0-rc.2](https://github.com/loyal-io/specula/compare/v0.1.0-rc.1...v0.1.0-rc.2) (2026-12-28)
+
+
+### ✨ Novidades
+
+* ao vivo relê só a pasta pai do que mudou ([a082bfb](https://github.com/loyal-io/specula/commit/a082bfb66109a34644bb1eb2cbb74ba6194ddd8d))
+* carrega a árvore um nível por vez e remove a rota tree ([1834cdd](https://github.com/loyal-io/specula/commit/1834cdd3f269727f60c2f4d1b417a7e9ab7e3b02))
+* **client:** envia as pastas abertas ao server e relê ao abrir ([b709538](https://github.com/loyal-io/specula/commit/b709538bde6c88a8162ec381285c34d05acf9a49))
+* **client:** mostra N de M na pasta cortada e esmaece pastas geradas ([865ac8d](https://github.com/loyal-io/specula/commit/865ac8d4d2b3f763f3c0ce18ac90d4f994085a0d))
+* **client:** virtualiza a árvore de arquivos com o TreeVirtualizer ([aeaf888](https://github.com/loyal-io/specula/commit/aeaf88896d882b54c037a2712efee74e50b9626a))
+* eleva a trava por pasta para 100.000 itens (provisória) ([29efae0](https://github.com/loyal-io/specula/commit/29efae0be0975a54977870e1124a50f51170129d))
+* lista os filhos de uma pasta sob demanda (rota children) ([a5c0562](https://github.com/loyal-io/specula/commit/a5c056227aa3b937290753b8a1fe036e0e910800))
+* permite ler arquivos dentro de pastas antes escondidas ([744461f](https://github.com/loyal-io/specula/commit/744461fa9151633efb49c8fab7f573bb805b9a5f))
+* **server:** observa só as pastas abertas ([0444039](https://github.com/loyal-io/specula/commit/0444039c5a9201b0d2e3d9ec08fd198584dbff5d))
+
 ## 0.1.0-rc.1 (2026-12-24)
 
 
