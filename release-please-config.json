@@ -23,8 +23,7 @@
   "packages": {
     ".": {
       "package-name": "specula",
-      "release-as": "0.1.0-rc.2",
-      "prerelease": true
+      "release-as": "0.1.0"
     }
   }
 }
