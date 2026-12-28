@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.0](https://github.com/loyal-io/specula/compare/v0.1.0-rc.2...v0.1.0) (2026-12-28)
+
+
+### Manutenção
+
+* lança a versão 0.1.0 ([f1daf81](https://github.com/loyal-io/specula/commit/f1daf817667fd2f125d2bc9da6fe194e45838179))
+
 ## [0.1.0-rc.2](https://github.com/loyal-io/specula/compare/v0.1.0-rc.1...v0.1.0-rc.2) (2026-12-28)
 
 
