@@ -65,7 +65,7 @@ só é lido quando ela é aberta. A velocidade não depende de lista de nomes.
   servidor não corta a lista no uso normal; fica só uma **trava de segurança alta** (valor a fixar
   depois da medição do passo 6; ver "Revisão 1"). `truncated: { total: N }` continua no contrato,
   mas só aparece se a trava disparar.
-  **`MAX_CHILDREN = 100.000` é provisório**: a ser fixado na medição do passo 9.
+  **`MAX_CHILDREN = 100.000` é o valor medido e fixado** (passo 9, 2026-12-28; ver "Medição do passo 9").
 - `path` passa pelo mesmo middleware (`resolveInsideRoot`): fora da pasta escolhida, recusado.
   Pedir um arquivo no lugar de uma pasta: `not_a_directory` (código novo; chave e mensagem em
   `app-error.ts` + caso no teste).
@@ -133,17 +133,17 @@ Proposto:
 
 ## Orçamento de leveza (a aprovar; medir no aceite)
 
-| Item                                               | Orçamento proposto                                      |
-| -------------------------------------------------- | ------------------------------------------------------- |
-| Abrir o próprio Specula (raiz, sem estado)         | árvore da raiz em ≤ 50 ms no servidor e ≤ 20 KB de JSON |
-| Abrir uma pasta de até 5.000 filhos                | ≤ 100 ms no servidor                                    |
-| Mesma pasta, **na tela** (Revisão 1)               | lista visível em ≤ 100 ms (medido hoje: 2,4 s)          |
-| Pasta de 13.000 filhos, na tela (Revisão 1)        | mesma meta de ≤ 100 ms; o tempo não cresce com o número |
-| Linhas no DOM, com a pasta aberta (Revisão 1)      | só as visíveis mais a folga (dezenas), nunca milhares   |
-| Pasta aberta restaurada do estado guardado         | um pedido por pasta, em paralelo por nível              |
-| Parado                                             | 0 timers, 0 bytes no SSE, CPU ≈ 0                       |
-| `cargo build` / `pnpm install` com a pasta fechada | 0 avisos, CPU ≈ 0 no servidor                           |
-| RAM do servidor                                    | sem lista da pasta guardada (como hoje: só o lote)      |
+| Item                                               | Orçamento proposto                                                    |
+| -------------------------------------------------- | --------------------------------------------------------------------- |
+| Abrir o próprio Specula (raiz, sem estado)         | árvore da raiz em ≤ 50 ms no servidor e ≤ 20 KB de JSON               |
+| Abrir uma pasta de até 5.000 filhos                | ≤ 100 ms no servidor (medido: 45 ms quente, 196 ms no 1º pedido)      |
+| Mesma pasta, **na tela** (Revisão 1)               | lista visível em ≤ 150 ms até 5.000 filhos (medido: 136 ms)           |
+| Pasta com mais de 5.000 filhos, na tela            | ~25 ms a cada 1.000 filhos; no máximo 3 s com 100.000 (medido: 2,5 s) |
+| Linhas no DOM, com a pasta aberta (Revisão 1)      | só as visíveis mais a folga (dezenas), nunca milhares (medido: 39)    |
+| Pasta aberta restaurada do estado guardado         | um pedido por pasta, em paralelo por nível                            |
+| Parado                                             | 0 timers, 0 bytes no SSE, CPU ≈ 0                                     |
+| `cargo build` / `pnpm install` com a pasta fechada | 0 avisos, CPU ≈ 0 no servidor                                         |
+| RAM do servidor                                    | sem lista da pasta guardada (como hoje: só o lote)                    |
 
 ## Testes
 
@@ -371,6 +371,36 @@ O antigo passo 6 ("pasta apagada, mostrando N de total") foi **dividido**: a med
 travamento viram o novo 6; a virtualização é o 7; a pasta apagada (tom discreto) e o aviso de
 corte, agora só da trava, ficam no 8 (**pendente**: nada disso está na tela ainda); a medição de aceite e a
 `0.1.0-rc.2` vão para o 9. Nada do que já foi feito (passos 1 a 5) muda.
+
+## Medição do passo 9 (2026-12-28, QA, Edge, build de produção `2966e0d`, Windows)
+
+Janela de 1280×800, uma pasta com N arquivos por vez, uma medição de cada vez. "Servidor": 1º
+pedido / pedido quente de `children`. Em 10 s parado e numa rajada de 10.000 escritas em pasta
+fechada: CPU do servidor 0 e 16 ms, SSE 0 bytes (orçamento "parado" cumprido).
+
+| Filhos                     | Servidor       | JSON   | Lista visível | Heap da aba | Linhas no DOM | RAM do servidor |
+| -------------------------- | -------------- | ------ | ------------- | ----------- | ------------- | --------------- |
+| 1.000                      | 55 / 17 ms     | 89 KB  | 138 ms        | 12 MB       | 39            | 65 MB           |
+| 5.000                      | 196 / 45 ms    | 445 KB | 136 ms        | 13 MB       | 39            | 84 MB           |
+| 13.000                     | 357 / 120 ms   | 1,1 MB | 369 ms        | 15 MB       | 39            | 100 MB          |
+| 50.000                     | 1,2 s / 370 ms | 4,4 MB | 1,4 s         | 19 MB       | 39            | 220 MB          |
+| 100.000                    | 2,1 s / 720 ms | 8,9 MB | 2,5 s         | 30 MB       | 39            | 258 MB          |
+| 150.000 (corta em 100.000) | 3,8 s / 1,2 s  | 8,9 MB | 4,5 s         | 32 MB       | 39            | 235 MB          |
+| 300.000 (corta em 100.000) | 7,1 s / 2,5 s  | 8,9 MB | 8,0 s         | 31 MB       | 39            | 326 MB          |
+
+- A aba não travou em nenhum caso; a rolagem até o fim ficou em 60 quadros por segundo, com picos
+  de 33 a 50 ms.
+- **Causa do travamento com 50.000 (passo 6):** nós de DOM (~3,6 por linha). Com a virtualização o
+  DOM é constante (~900 nós). O que cresce agora é só o JSON e a lista plana (~25 ms a cada 1.000).
+- **Valor da trava: 100.000**, decisão do mantenedor em 2026-12-28. É o maior valor testado de
+  ponta a ponta na tela (pior caso de 2,5 s). Acima disso a aba só recebe 100.000 de qualquer
+  forma, e o servidor já passa de 7 s com 300.000.
+- **Limitação conhecida:** a trava corta a lista **depois** de o servidor ler a pasta inteira. O
+  custo no servidor (tempo e RAM) cresce com o tamanho real da pasta, não com 100.000: 300.000
+  itens custam 7 s e 326 MB mesmo mostrando só 100.000. Proteger o servidor antes da leitura fica
+  como acompanhamento, sem prazo.
+- Não coberto na medição: o texto "N de M" da pasta cortada na tela e o leitor de tela com
+  `aria-setsize`/`aria-posinset` (roteiro manual do aceite).
 
 ## Lacunas apontadas (nada inventado)
 
