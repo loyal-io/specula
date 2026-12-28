@@ -40,8 +40,17 @@ describe('formato', () => {
     ['feat: adiciona a árvore.', 'ponto final'],
     [`feat: ${'a'.repeat(70)}`, 'máximo é 72'],
     ['feat: adiciona a árvore\n\ncorpo explicando', 'só a linha de assunto'],
+    ['chore: lança\n\nRelease-As: 0.1', 'só a linha de assunto'],
+    ['chore: lança\nRelease-As: 0.1.0', 'só a linha de assunto'],
+    ['feat: lança\n\nRelease-As: 0.1.0', 'só vale em commit `chore`'],
   ])('recusa %j', (message, expected) => {
     expect(check(message).join(' ')).toContain(expected)
+  })
+})
+
+describe('rodapé Release-As', () => {
+  test('chore com o rodapé é aceito', () => {
+    expect(check('chore: lança a versão 0.1.0\n\nRelease-As: 0.1.0')).toEqual([])
   })
 })
 

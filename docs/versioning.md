@@ -111,7 +111,9 @@ Conventional Commits em português, só a linha de assunto: `tipo(escopo opciona
   - Mudança que o usuário vê na tela é `feat` ou `fix`. `style` é só formatação de código
     (espaços, aspas) e não gera versão.
 - **Assunto:** até 72 caracteres, começa com minúscula, sem ponto final, sem corpo nem rodapé.
-  Quebra de contrato se marca com `!` (`feat(server)!: …`).
+  Quebra de contrato se marca com `!` (`feat(server)!: …`). Única exceção: um `chore` pode ter,
+  após uma linha em branco, o rodapé `Release-As: X.Y.Z`, para forçar a versão da release quando
+  não há `feat` nem `fix` novo (ex.: tirar o `-rc` e lançar a `0.1.0`).
 - **Escopos** (opcional; sem escopo, o commit pode tocar qualquer arquivo):
 
   | Escopo                                      | Pode tocar                                                               |

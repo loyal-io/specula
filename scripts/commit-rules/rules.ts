@@ -43,6 +43,9 @@ export interface CommitInput {
   versionChanges: readonly VersionChange[]
 }
 
+/** Único rodapé aceito: força a versão da release (usado só com `chore`). */
+const RELEASE_AS = /^Release-As: \d+\.\d+\.\d+$/u
+
 const HEADER = /^(?<type>[a-z]+)(?:\((?<scope>[^()\s]+)\))?(?<breaking>!)?: (?<subject>\S.*)$/u
 
 /** Lista de problemas do commit, em português. Vazia = commit aceito. */
@@ -54,8 +57,13 @@ export function checkCommit(input: CommitInput): string[] {
   while (lines.length > 0 && lines.at(-1) === '') lines.pop()
 
   const header = lines[0] ?? ''
-  if (lines.length > 1) {
-    return ['O commit é só a linha de assunto: sem corpo e sem rodapé (quebra se marca com `!`).']
+  const rest = lines.slice(1)
+  const forcesVersion = rest.length === 2 && rest[0] === '' && RELEASE_AS.test(rest[1] ?? '')
+  if (rest.length > 0 && !forcesVersion) {
+    return [
+      'O commit é só a linha de assunto: sem corpo e sem rodapé (quebra se marca com `!`).' +
+        ' Única exceção: `chore` com o rodapé `Release-As: X.Y.Z`.',
+    ]
   }
 
   const match = HEADER.exec(header)
@@ -69,6 +77,9 @@ export function checkCommit(input: CommitInput): string[] {
   const scope = match.groups?.['scope']
 
   const problems: string[] = []
+  if (forcesVersion && type !== 'chore') {
+    problems.push('O rodapé `Release-As:` só vale em commit `chore`.')
+  }
   if (!isCommitType(type)) {
     problems.push(`Tipo \`${type}\` não existe. Use: ${COMMIT_TYPES.join(', ')}.`)
   }
