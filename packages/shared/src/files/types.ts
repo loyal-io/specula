@@ -15,8 +15,11 @@ export interface FileNode {
   changed: boolean
 }
 
-/** Mais filhos que isso numa pasta: a resposta traz só os primeiros (`truncated`). */
-export const MAX_CHILDREN = 5000
+/**
+ * Trava de segurança por pasta, para pasta absurda: acima disso a resposta traz só os primeiros
+ * (`truncated`). No uso normal nada é cortado (a tela desenha só as linhas visíveis; spec 005, Revisão 1).
+ */
+export const MAX_CHILDREN = 100_000
 
 /** Pasta ainda não lida: sem `children`, e `loaded: false` a distingue de uma pasta vazia. */
 export interface UnreadDirectoryNode {

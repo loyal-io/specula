@@ -65,6 +65,7 @@ só é lido quando ela é aberta. A velocidade não depende de lista de nomes.
   servidor não corta a lista no uso normal; fica só uma **trava de segurança alta** (valor a fixar
   depois da medição do passo 6; ver "Revisão 1"). `truncated: { total: N }` continua no contrato,
   mas só aparece se a trava disparar.
+  **`MAX_CHILDREN = 100.000` é provisório**: a ser fixado na medição do passo 9.
 - `path` passa pelo mesmo middleware (`resolveInsideRoot`): fora da pasta escolhida, recusado.
   Pedir um arquivo no lugar de uma pasta: `not_a_directory` (código novo; chave e mensagem em
   `app-error.ts` + caso no teste).

@@ -13,7 +13,8 @@ export interface Entry {
 }
 
 /**
- * Monta um nível só: os filhos diretos de `dirPath`, pastas primeiro, no máximo `MAX_CHILDREN`.
+ * Monta um nível só: os filhos diretos de `dirPath`, pastas primeiro, no máximo `MAX_CHILDREN`
+ * (trava de segurança; `truncated` só aparece se ela disparar).
  * Pasta filha vem não lida (`loaded: false`), nunca com lista vazia no lugar.
  */
 export function buildChildren(dirPath: string, entries: readonly Entry[]): DirectoryChildren {

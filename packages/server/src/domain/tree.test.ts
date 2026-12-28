@@ -1,5 +1,6 @@
 import path from 'node:path'
 import { describe, expect, test } from 'vitest'
+import { MAX_CHILDREN } from '@specula/shared'
 import { buildChildren, describeFolder, type Entry } from './tree.ts'
 
 function file(path: string): Entry {
@@ -91,29 +92,35 @@ describe('buildChildren', () => {
     expect(buildChildren('docs', [])).toEqual({ path: 'docs', children: [], truncated: null })
   })
 
-  // Pegaria: o teto (5.000) errar por um: cortar 5.000 certinhos, ou deixar passar o 5.001º.
-  test('exatamente 5.000 filhos: vêm todos, sem truncated', () => {
-    const entries = Array.from({ length: 5000 }, (_, i) => file(`f${String(i)}.txt`))
+  // Pegaria: a trava errar por um: cortar o último que cabe, ou deixar passar o primeiro a mais.
+  test('exatamente MAX_CHILDREN filhos: vêm todos, sem truncated', () => {
+    const entries = Array.from({ length: MAX_CHILDREN }, (_, i) => file(`f${String(i)}.txt`))
     const level = buildChildren('', entries)
-    expect(level.children).toHaveLength(5000)
+    expect(level.children).toHaveLength(MAX_CHILDREN)
     expect(level.truncated).toBeNull()
   })
 
-  test('5.001 filhos: vêm os 5.000 primeiros e truncated diz o total', () => {
-    const entries = Array.from({ length: 5001 }, (_, i) => file(`f${String(i)}.txt`))
+  test('um filho a mais que a trava: vêm os primeiros e truncated diz o total', () => {
+    const entries = Array.from({ length: MAX_CHILDREN + 1 }, (_, i) => file(`f${String(i)}.txt`))
     const level = buildChildren('', entries)
-    expect(level.children).toHaveLength(5000)
-    expect(level.truncated).toEqual({ total: 5001 })
+    expect(level.children).toHaveLength(MAX_CHILDREN)
+    expect(level.truncated).toEqual({ total: MAX_CHILDREN + 1 })
   })
 
-  // Pegaria: cortar antes de ordenar, e a pasta (que vem primeiro) ficar de fora dos 5.000.
+  // Pegaria: cortar antes de ordenar, e a pasta (que vem primeiro) ficar de fora do corte.
   test('o corte vem depois da ordem: a pasta que chegou por último continua dentro', () => {
     const entries = [
-      ...Array.from({ length: 5000 }, (_, i) => file(`f${String(i)}.txt`)),
+      ...Array.from({ length: MAX_CHILDREN }, (_, i) => file(`f${String(i)}.txt`)),
       dir('zzz'),
     ]
     const level = buildChildren('', entries)
     expect(level.children[0]?.name).toBe('zzz')
-    expect(level.truncated).toEqual({ total: 5001 })
+    expect(level.truncated).toEqual({ total: MAX_CHILDREN + 1 })
+  })
+
+  // Pegaria: voltar ao palpite antigo (5.000), que escondia arquivo de pasta comum.
+  test('uma pasta de 13.000 filhos (a do `target`) não é cortada', () => {
+    const entries = Array.from({ length: 13_000 }, (_, i) => file(`f${String(i)}.txt`))
+    expect(buildChildren('', entries).truncated).toBeNull()
   })
 })
