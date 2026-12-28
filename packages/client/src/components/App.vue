@@ -42,6 +42,7 @@ const {
   items: treeItems,
   loaded: treeLoaded,
   loading: treeLoading,
+  rootTruncated,
   error: treeError,
   expanded: openFolders,
   load: loadTree,
@@ -221,6 +222,7 @@ function onOpenLink(target: string, anchor: string): void {
         <FileTree
           :folder="folder"
           :items="treeItems"
+          :truncated="rootTruncated"
           :loaded="treeLoaded"
           :loading="treeLoading"
           :selected="path"

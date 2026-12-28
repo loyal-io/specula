@@ -4,8 +4,11 @@ import {
   buildItems,
   findChild,
   findItem,
+  isGeneratedDirectory,
   isTreeItem,
   parentOf,
+  truncationLabel,
+  truncationOf,
   visibleRowCount,
   visibleRowIndex,
   type FolderEntries,
@@ -26,6 +29,8 @@ function directory(path: string, children: TreeItem[]): FolderItem {
     state: 'loaded',
     children,
     error: null,
+    generated: false,
+    truncated: null,
   }
 }
 
@@ -188,5 +193,80 @@ describe('isTreeItem', () => {
     expect(isTreeItem('src')).toBe(false)
     expect(isTreeItem({ kind: 'link', name: 'x', path: 'x' })).toBe(false)
     expect(isTreeItem({ kind: 'file', name: 'x' })).toBe(false)
+  })
+})
+
+describe('pasta gerada e corte (spec 005, passo 8)', () => {
+  const dirNode = (name: string): ChildNode => ({
+    kind: 'directory',
+    name,
+    path: name,
+    changed: false,
+    loaded: false,
+  })
+
+  test('pasta de dependência ou build é "gerada"; as outras, não', () => {
+    // Pegaria: `node_modules` com o mesmo peso visual de `src`, ou `src` apagada sem motivo.
+    expect(isGeneratedDirectory('node_modules')).toBe(true)
+    expect(isGeneratedDirectory('.git')).toBe(true)
+    expect(isGeneratedDirectory('dist')).toBe(true)
+    expect(isGeneratedDirectory('src')).toBe(false)
+    expect(isGeneratedDirectory('node_modules2')).toBe(false)
+  })
+
+  test('buildItems marca só as pastas geradas, sem esconder nenhuma', () => {
+    const entries: FolderEntries = new Map([
+      [
+        '',
+        {
+          status: 'loaded',
+          listing: { children: [dirNode('dist'), dirNode('src')], truncated: null },
+          error: null,
+        },
+      ],
+    ])
+    expect(buildItems(entries)).toMatchObject([
+      { path: 'dist', generated: true },
+      { path: 'src', generated: false },
+    ])
+  })
+
+  test('sem corte: nenhum rótulo; com corte: quantos aparecem e quantos a pasta tem', () => {
+    // Pegaria: rótulo "N de M" em pasta que veio inteira, ou total errado.
+    const [a, b] = [dirNode('a'), dirNode('b')]
+    expect(truncationOf({ children: [a, b], truncated: null })).toBeNull()
+    expect(truncationOf(null)).toBeNull()
+    expect(truncationOf({ children: [a, b], truncated: { total: 9 } })).toEqual({
+      shown: 2,
+      total: 9,
+    })
+  })
+
+  test('buildItems leva o corte da pasta filha, e só dela', () => {
+    const entries: FolderEntries = new Map([
+      [
+        '',
+        {
+          status: 'loaded',
+          listing: { children: [dirNode('a'), dirNode('b')], truncated: null },
+          error: null,
+        },
+      ],
+      [
+        'a',
+        {
+          status: 'loaded',
+          listing: { children: [dirNode('a/x')], truncated: { total: 5 } },
+          error: null,
+        },
+      ],
+    ])
+    const [a, b] = buildItems(entries)
+    expect(a).toMatchObject({ truncated: { shown: 1, total: 5 } })
+    expect(b).toMatchObject({ truncated: null })
+  })
+
+  test('o rótulo escreve "N de M" com ponto de milhar', () => {
+    expect(truncationLabel({ shown: 100000, total: 250000 })).toBe('100.000 de 250.000')
   })
 })

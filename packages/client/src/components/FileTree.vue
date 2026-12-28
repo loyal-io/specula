@@ -8,6 +8,8 @@ import {
   isTreeItem,
   visibleRowCount,
   visibleRowIndex,
+  truncationLabel,
+  type Truncation,
   type TreeItem as ItemNode,
 } from '#domain/tree.ts'
 import FileTreeRow from './FileTreeRow.vue'
@@ -29,6 +31,8 @@ const props = defineProps<{
   loading: boolean
   /** Caminho do arquivo aberto (marcado na árvore), ou `null`. */
   selected: string | null
+  /** Corte da raiz pela trava alta do server (spec 005): mostra "N de M" ao lado do nome. */
+  truncated?: Truncation | null
 }>()
 
 /** Pastas abertas (caminhos). Quem guarda é o `useFileTree`; aqui só se mostra e se pede a troca. */
@@ -129,9 +133,16 @@ watch(
     <div
       v-if="folder"
       :title="folder.name"
-      class="shrink-0 truncate border-b border-border px-3 py-2 text-sm font-semibold text-fg"
+      class="flex shrink-0 items-baseline gap-2 border-b border-border px-3 py-2 text-sm"
     >
-      {{ folder.name }}
+      <span class="min-w-0 truncate font-semibold text-fg">{{ folder.name }}</span>
+      <span
+        v-if="truncated"
+        data-truncation
+        :title="`Mostrando só ${truncationLabel(truncated)} itens desta pasta`"
+        class="ml-auto shrink-0 text-xs text-muted"
+        >{{ truncationLabel(truncated) }}</span
+      >
     </div>
 
     <!-- Só a lista rola (o próprio `TreeRoot`); o nome da pasta (acima) fica fixo, mesmo em janela baixa. -->

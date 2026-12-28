@@ -5,7 +5,7 @@ import { computed, type Component } from 'vue'
 import { getErrorMessage } from '@specula/shared'
 import { iconFor, isLogo, type GenericIconName } from '#domain/file-icon.ts'
 import { FILE_LOGOS, type FileLogoName } from '#domain/file-logos.ts'
-import { isTreeItem, type TreeItem as ItemNode } from '#domain/tree.ts'
+import { isTreeItem, truncationLabel, type TreeItem as ItemNode } from '#domain/tree.ts'
 
 // Uma linha da árvore (spec 005, Revisão 1). Existe como componente porque o virtualizador do Reka UI
 // entrega o item sem tipo: aqui ele é conferido uma vez (`isTreeItem`) e o resto da linha é tipado.
@@ -69,6 +69,7 @@ function indent(level: number): string {
     :level="level"
     class="flex h-7 w-full cursor-pointer items-center gap-1.5 py-1 pr-2 text-sm text-fg select-none hover:bg-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent data-[selected]:bg-selected data-[selected]:shadow-[inset_3px_0_0_var(--sp-accent)] data-[selected]:hover:bg-selected"
     :style="{ paddingLeft: indent(level) }"
+    :data-generated="node?.kind === 'directory' && node.generated ? '' : undefined"
     :aria-busy="node?.kind === 'directory' && node.state === 'loading' ? true : undefined"
     @select="onSelect"
   >
@@ -91,7 +92,7 @@ function indent(level: number): string {
               :src="logoUrl(icon, 'light')"
               alt=""
               data-file-logo
-              class="size-4 shrink-0"
+              class="size-4 shrink-0 in-data-generated:opacity-60"
               :class="{ 'dark:hidden': hasLight(icon) }"
               aria-hidden="true"
               draggable="false"
@@ -101,22 +102,34 @@ function indent(level: number): string {
               :src="logoUrl(icon, 'dark')"
               alt=""
               data-file-logo
-              class="hidden size-4 shrink-0 dark:block"
+              class="hidden size-4 shrink-0 in-data-generated:opacity-60 dark:block"
               aria-hidden="true"
               draggable="false"
             />
           </template>
-          <component :is="ICONS[icon]" v-else class="size-4 shrink-0 text-muted" />
+          <component
+            :is="ICONS[icon]"
+            v-else
+            class="size-4 shrink-0 text-muted in-data-generated:opacity-60"
+          />
         </template>
       </template>
       <span
         class="truncate"
+        :class="{ 'text-muted': node.kind === 'directory' && node.generated }"
         :title="
           node.kind === 'directory' && node.error !== null
             ? `${node.name}: ${getErrorMessage(node.error)}`
             : node.name
         "
         >{{ node.name }}</span
+      >
+      <span
+        v-if="node.kind === 'directory' && node.truncated"
+        data-truncation
+        :title="`Mostrando só ${truncationLabel(node.truncated)} itens desta pasta`"
+        class="ml-auto shrink-0 text-xs text-muted"
+        >{{ truncationLabel(node.truncated) }}</span
       >
     </template>
   </TreeItem>

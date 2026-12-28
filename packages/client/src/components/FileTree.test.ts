@@ -28,6 +28,8 @@ const ITEMS: TreeItem[] = [
     changed: true,
     state: 'loaded',
     error: null,
+    generated: false,
+    truncated: null,
     children: [{ kind: 'file', name: 'app.ts', path: 'src/app.ts', changed: true }],
   },
   { kind: 'file', name: 'README.md', path: 'README.md', changed: false },
@@ -225,6 +227,8 @@ describe('FileTree: estados da pasta (spec 005)', () => {
       changed: false,
       state: 'unread',
       error: null,
+      generated: false,
+      truncated: null,
       children: [],
       ...overrides,
     }
@@ -562,5 +566,61 @@ describe('FileTree: teclado em lista grande (spec 005, Revisão 1, "Foco")', () 
     for (const key of ['PageDown', 'PageUp', 'Home', 'End', 'ArrowDown']) press(tree, key)
     await flushPromises()
     wrapper.unmount()
+  })
+})
+
+describe('FileTree: pasta gerada e aviso de corte (spec 005, passo 8)', () => {
+  const folder = (name: string, extra: Partial<FolderItem> = {}): TreeItem => ({
+    kind: 'directory',
+    name,
+    path: name,
+    changed: false,
+    state: 'loaded',
+    error: null,
+    generated: false,
+    truncated: null,
+    children: [],
+    ...extra,
+  })
+
+  test('pasta gerada continua na árvore, marcada em tom discreto; a comum não', async () => {
+    // Pegaria: `node_modules` escondida, ou `src` apagada como se fosse dependência.
+    const { wrapper } = await view({
+      items: [folder('node_modules', { generated: true }), folder('src')],
+    })
+    const generated = itemNamed(wrapper, 'node_modules')
+    expect(generated.attributes('data-generated')).toBeDefined()
+    expect(generated.find('span.truncate').classes()).toContain('text-muted')
+    const common = itemNamed(wrapper, 'src')
+    expect(common.attributes('data-generated')).toBeUndefined()
+    expect(common.find('span.truncate').classes()).not.toContain('text-muted')
+  })
+
+  test('pasta cortada pela trava mostra "N de M"; a inteira não mostra nada', async () => {
+    // Pegaria: rótulo em toda pasta, ou corte sem aviso (a pessoa acharia que viu tudo).
+    const { wrapper } = await view({
+      items: [folder('big', { truncated: { shown: 100000, total: 250000 } }), folder('src')],
+    })
+    expect(itemNamed(wrapper, 'src').find('[data-truncation]').exists()).toBe(false)
+    const big = items(wrapper).find((item) => item.text().startsWith('big'))
+    assert(big, 'a pasta "big" não está na árvore')
+    expect(big.find('[data-truncation]').text()).toBe('100.000 de 250.000')
+  })
+
+  test('corte da raiz aparece ao lado do nome da pasta aberta', async () => {
+    const withCut = mount(FileTreeView, {
+      props: {
+        folder: FOLDER,
+        items: ITEMS,
+        loaded: true,
+        loading: false,
+        selected: null,
+        expanded: [],
+        truncated: { shown: 100000, total: 120000 },
+      },
+    })
+    expect(withCut.find('[data-truncation]').text()).toBe('100.000 de 120.000')
+    const { wrapper } = await view()
+    expect(wrapper.find('[data-truncation]').exists()).toBe(false)
   })
 })

@@ -6,6 +6,7 @@ import {
   findChild,
   type FolderEntries,
   type FolderEntry,
+  truncationOf,
   type Listing,
 } from '#domain/tree.ts'
 import type { SpeculaApi } from '#data/specula-api.ts'
@@ -34,6 +35,8 @@ export function useFileTree(api: SpeculaApi, store: ViewStateStore) {
   const expanded = computed(() => store.view.value.folder.expanded)
   /** O que a árvore mostra: a raiz e, dentro dela, as pastas já lidas. */
   const items = computed(() => buildItems(entries.value))
+  /** O corte da raiz (trava alta do server), ou `null` se veio tudo. */
+  const rootTruncated = computed(() => truncationOf(entries.value.get('')?.listing))
   /** `true` quando já se sabe o nome da pasta e o primeiro nível chegou. */
   const loaded = computed(() => folder.value !== null && listingOf('') !== null)
 
@@ -230,6 +233,7 @@ export function useFileTree(api: SpeculaApi, store: ViewStateStore) {
   return {
     folder,
     items,
+    rootTruncated,
     loaded,
     loading,
     error,

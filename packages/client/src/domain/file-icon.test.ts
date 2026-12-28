@@ -17,6 +17,8 @@ function directory(path: string): FolderItem {
     state: 'loaded',
     children: [],
     error: null,
+    generated: false,
+    truncated: null,
   }
 }
 

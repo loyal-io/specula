@@ -1,11 +1,34 @@
 // Regras puras sobre a árvore que a tela lê um nível por vez (spec 005).
-import type { AppError, ChildNode, FileNode } from '@specula/shared'
+import { IGNORED_DIRECTORIES, type AppError, type ChildNode, type FileNode } from '@specula/shared'
 
 /** Os filhos diretos de uma pasta já lida, como o server entregou. */
 export interface Listing {
   children: readonly ChildNode[]
   /** `null` quando veio tudo; senão `total` é quantos filhos a pasta tem de verdade. */
   truncated: { total: number } | null
+}
+
+/** Pasta que a trava alta do server cortou: a tela mostra `shown` dos `total` filhos que ela tem. */
+export interface Truncation {
+  shown: number
+  total: number
+}
+
+/** O corte da pasta lida, ou `null` se veio tudo (o caso normal) ou se ainda não foi lida. */
+export function truncationOf(listing: Listing | null | undefined): Truncation | null {
+  if (listing === null || listing === undefined || listing.truncated === null) return null
+  return { shown: listing.children.length, total: listing.truncated.total }
+}
+
+/** O rótulo do corte, "N de M" (números no jeito brasileiro). */
+export function truncationLabel(truncation: Truncation): string {
+  const format = (value: number): string => value.toLocaleString('pt-BR')
+  return `${format(truncation.shown)} de ${format(truncation.total)}`
+}
+
+/** Pasta de dependência ou build (`node_modules`, `dist`…): a tela a mostra em tom discreto, sem esconder. */
+export function isGeneratedDirectory(name: string): boolean {
+  return IGNORED_DIRECTORIES.some((generated) => generated === name)
 }
 
 /** O que a tela sabe de uma pasta: a leitura (`listing`) e como está o pedido. */
@@ -36,6 +59,10 @@ export interface FolderItem {
   children: TreeItem[]
   /** Só quando `state` é `failed`. */
   error: AppError | null
+  /** Pasta de dependência ou build: aparece em tom discreto. */
+  generated: boolean
+  /** Só quando a trava alta do server cortou a lista desta pasta. */
+  truncated: Truncation | null
 }
 
 /** Um item da árvore mostrada: arquivo ou pasta com o estado da leitura. */
@@ -58,6 +85,8 @@ export function buildItems(entries: FolderEntries, parent = ''): TreeItem[] {
       state,
       children: buildItems(entries, child.path),
       error: state === 'failed' ? (entry?.error ?? null) : null,
+      generated: isGeneratedDirectory(child.name),
+      truncated: truncationOf(entry?.listing),
     }
   })
 }
