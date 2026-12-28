@@ -7,7 +7,7 @@ import { expect, test } from '#support/test.ts'
 // Árvore virtualizada (spec 005, Revisão 1): pasta grande com o navegador real. Só o que o usuário vê
 // e faz: teclado, rolagem, arquivo aberto, ao vivo, tema e zoom. Nunca espera tempo fixo.
 
-/** Filhos da pasta de teste. Abaixo do teto do server (5.000): nada é cortado nem avisa "N de M". */
+/** Filhos da pasta de teste. Abaixo da trava do server (100.000): nada é cortado nem avisa "N de M". */
 const COUNT = 4000
 /** Teto de linhas no DOM (a spec pede "dezenas"; a janela de 800 px mostra ~25 e a folga é 12). */
 const MAX_ROWS_IN_DOM = 100
