@@ -120,7 +120,7 @@ Proposto:
 - Ao abrir ou fechar uma pasta, a tela atualiza `PUT /api/events/folders` (junta pedidos em
   sequência: no máximo um por quadro).
 - Texto e aparência da pasta apagada, do "carregando" e do aviso de corte (agora só da trava
-  alta, não mais "5.000 de N"; **passo 8, pendente**): do **ux-designer** (spec de tela). Dark e light com o mesmo
+  alta, não mais "5.000 de N"; **passo 8, feito**): do **ux-designer** (spec de tela). Dark e light com o mesmo
   capricho (regra 9 do projeto).
 
 ## Segurança
@@ -245,6 +245,8 @@ vale este.
    setas, `role=tree`, abrir arquivo e `reveal` seguem funcionando; testes novos.
 8. `shared` + `server` + `client`: a trava alta no lugar do teto de 5.000; o aviso "N de M" só
    aparece quando a trava dispara. Tela: pasta apagada, dark e light (com o ux-designer).
+   **Feito** (tela em 865ac8d, testes em 2966e0d, trava de 100.000 em 29efae0); falta só a
+   conferência visual do Luiz em dark e light.
 9. Medição de aceite (tabela acima) e roteiro manual; `0.1.0-rc.2`.
 
 ## Revisão 1: a árvore desenha só o que se vê
@@ -369,7 +371,8 @@ de 13.000.
 
 O antigo passo 6 ("pasta apagada, mostrando N de total") foi **dividido**: a medição e a causa do
 travamento viram o novo 6; a virtualização é o 7; a pasta apagada (tom discreto) e o aviso de
-corte, agora só da trava, ficam no 8 (**pendente**: nada disso está na tela ainda); a medição de aceite e a
+corte, agora só da trava, ficam no 8 (**feito**: tela em 865ac8d, testes em 2966e0d, trava de 100.000 em 29efae0; falta só a
+conferência visual do Luiz em dark e light); a medição de aceite e a
 `0.1.0-rc.2` vão para o 9. Nada do que já foi feito (passos 1 a 5) muda.
 
 ## Medição do passo 9 (2026-12-28, QA, Edge, build de produção `2966e0d`, Windows)
