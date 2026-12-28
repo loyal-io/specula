@@ -17,18 +17,16 @@ Aplicada em IA: abre o projeto, acompanha o código ao vivo e mostra o que a IA 
 
 <!--
 Pendências do README (dependem de coisas que ainda não existem):
-- print ou GIF de cada recurso, nos modos dark e light (passos 5 e 9 da spec 001);
-- comando que compila o app (passo 6 da spec 001);
-- selos: CI, versão, licença (CI no GitHub e primeira release);
-- link do CHANGELOG (release 0.1.0);
-- download do instalador (fase B);
+- print ou GIF de cada recurso, nos modos dark e light;
+- selos: CI, versão, licença;
 - SECURITY.md (ao ligar o "Private vulnerability reporting");
 - versão em inglês, README.en.md.
 -->
 
-> [!WARNING]
-> Em desenvolvimento inicial (`0.x`), ainda sem release. O servidor já funciona; a janela do app
-> e a interface estão em construção. Nada abaixo marcado como planejado existe ainda.
+> [!NOTE]
+> Versão `0.1.0`, só para **Windows 11**. Ela só lê a pasta que você abre. Enquanto estiver na
+> série `0.x`, o que existe pode mudar entre versões. O que está marcado como planejado ainda não
+> existe. Veja o [CHANGELOG](CHANGELOG.md).
 
 ## Visão
 
@@ -42,27 +40,27 @@ em `docs/specs/`.
 
 ## Roteiro
 
-| Versão  | O que traz                                                       | Estado           |
-| ------- | ---------------------------------------------------------------- | ---------------- |
-| `0.1.0` | abrir a pasta do projeto, navegar pelos arquivos, tudo ao vivo   | 🚧 em construção |
-| `0.2.0` | mostrar o que a IA mudou: arquivos alterados e o diff de cada um | 📋 planejado     |
-| depois  | chat com a IA e outras funções, ainda a planejar                 | 💭 em estudo     |
+| Versão  | O que traz                                                       | Estado       |
+| ------- | ---------------------------------------------------------------- | ------------ |
+| `0.1.0` | abrir a pasta do projeto, navegar pelos arquivos, tudo ao vivo   | ✅ lançada   |
+| `0.2.0` | mostrar o que a IA mudou: arquivos alterados e o diff de cada um | 📋 planejado |
+| depois  | chat com a IA e outras funções, ainda a planejar                 | 💭 em estudo |
 
 O roteiro pode mudar. O que está aqui como planejado ou em estudo é intenção, não promessa.
 
 ## Recursos
 
-| Recurso                                                           | Estado           |
-| ----------------------------------------------------------------- | ---------------- |
-| [Janela própria, aberta pelo terminal ou pelo ícone](#como-usar)  | 🚧 em construção |
-| [Árvore da pasta](#árvore-da-pasta)                               | ✅ servidor      |
-| [Destaque de sintaxe, temas claro e escuro](#destaque-de-sintaxe) | 🚧 em construção |
-| [Lembra onde você parou](#lembra-onde-você-parou)                 | ✅ servidor      |
-| [Atualização ao vivo](#atualização-ao-vivo)                       | 📋 `0.1.0`       |
-| [O que mudou (Git e diff)](#o-que-mudou)                          | 📋 `0.2.0`       |
-| [Várias pastas ao mesmo tempo](#várias-pastas-ao-mesmo-tempo)     | 🚧 em construção |
-| Chat com a IA                                                     | 💭 em estudo     |
-| Instalador e "Abrir com Specula" no Explorador do Windows         | 📋 fase B        |
+| Recurso                                                           | Estado       |
+| ----------------------------------------------------------------- | ------------ |
+| [Janela própria, aberta pelo terminal ou pelo ícone](#como-usar)  | ✅ `0.1.0`   |
+| [Árvore da pasta](#árvore-da-pasta)                               | ✅ `0.1.0`   |
+| [Destaque de sintaxe, temas claro e escuro](#destaque-de-sintaxe) | ✅ `0.1.0`   |
+| [Lembra onde você parou](#lembra-onde-você-parou)                 | ✅ `0.1.0`   |
+| [Atualização ao vivo](#atualização-ao-vivo)                       | ✅ `0.1.0`   |
+| [O que mudou (Git e diff)](#o-que-mudou)                          | 📋 `0.2.0`   |
+| [Várias pastas ao mesmo tempo](#várias-pastas-ao-mesmo-tempo)     | ✅ `0.1.0`   |
+| Chat com a IA                                                     | 💭 em estudo |
+| "Abrir com Specula" no Explorador do Windows                      | 📋 planejado |
 
 ### Árvore da pasta
 
@@ -99,15 +97,50 @@ Cada pasta abre numa janela própria, independente das outras.
 
 ## Instalação
 
-Ainda não há instalador (fase B). Por enquanto, só no **Windows** e a partir do código.
+Requisitos: **Windows 11** de 64 bits. O Node.js já vai dentro do instalador e o WebView2 já vem no
+Windows 11, então não é preciso instalar mais nada. Não foi testado no Windows 10.
 
-Requisitos:
+1. Baixe `Specula_0.1.0_x64-setup.exe` e o `Specula_0.1.0_x64-setup.exe.sha256` na página de
+   [Releases](https://github.com/loyal-io/specula/releases).
+2. [Confira o SHA-256](#conferir-o-sha-256) do instalador.
+3. Execute o instalador. Ele instala só para o seu usuário, sem pedir administrador, e já põe o
+   comando `specula` no `PATH`.
+4. Abra um terminal novo e rode `specula .` numa pasta de projeto.
+
+Para desinstalar, use Configurações → Aplicativos do Windows. Isso também tira o comando do `PATH`.
+
+### Aviso do SmartScreen
+
+O instalador ainda não tem assinatura de código. Por isso o Windows pode mostrar "O Windows
+protegeu o computador" na primeira execução. Se o hash conferir, clique em **Mais informações** e
+depois em **Executar mesmo assim**.
+
+### Conferir o SHA-256
+
+Cada release traz, ao lado do instalador, um arquivo `.sha256` com o hash esperado. No PowerShell,
+na pasta do download:
+
+```powershell
+(Get-FileHash .\Specula_0.1.0_x64-setup.exe -Algorithm SHA256).Hash
+Get-Content .\Specula_0.1.0_x64-setup.exe.sha256
+```
+
+Os dois hashes (ignorando maiúsculas e minúsculas) têm de ser iguais. Se forem diferentes, não
+execute o instalador. Se você usa o [GitHub CLI](https://cli.github.com), também dá para conferir
+que o instalador foi gerado pela CI deste repositório:
+
+```powershell
+gh attestation verify .\Specula_0.1.0_x64-setup.exe --repo loyal-io/specula
+```
+
+### Compilar do código
+
+Para quem desenvolve. Requisitos:
 
 - [Node.js](https://nodejs.org) 24.15 ou mais novo, [pnpm](https://pnpm.io) 12 e Git.
 - Para compilar o app: [Rust](https://www.rust-lang.org/tools/install) (toolchain MSVC) e o
   Microsoft C++ Build Tools (carga "Desktop development with C++"), exigidos pelo
   [Tauri](https://tauri.app).
-- WebView2, que já vem no Windows 11.
 
 ```powershell
 git clone https://github.com/loyal-io/specula.git
@@ -116,9 +149,8 @@ pnpm install
 pnpm desktop:build   # compila o app em dist/
 ```
 
-### Comando `specula`
-
-Põe a pasta `bin` do Specula no `PATH` do seu usuário, sem precisar de administrador:
+Para usar o comando `specula` com essa compilação, ponha a pasta `bin` no `PATH` do seu usuário
+(sem administrador):
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\install-command.ps1
@@ -136,8 +168,8 @@ specula C:\caminho\da\pasta    # outra pasta
 specula --version              # a versão
 ```
 
-O comando abre a janela do app e devolve o terminal na hora. Aberto pelo ícone, o Specula pergunta
-qual pasta mostrar. Fechar a janela encerra tudo.
+O comando abre a janela do app e devolve o terminal na hora. Aberto pelo ícone, o Specula
+pergunta qual pasta mostrar. Fechar a janela encerra tudo.
 
 ## Segurança
 
