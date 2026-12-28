@@ -1,5 +1,5 @@
 // O comando `specula`: lê os argumentos e monta as mensagens. Contrato público
-// (docs/specs/001-leitor.md, "Comando `specula`"): mudar texto ou formato aqui é quebra.
+// (docs/specs/001-reader.md, "Comando `specula`"): mudar texto ou formato aqui é quebra.
 
 import path from 'node:path'
 

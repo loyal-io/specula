@@ -1,6 +1,6 @@
 # Projeto de exemplo
 
-Pasta sintética usada pelos testes de ponta a ponta. Veja o [Guia](docs/guia.md) ou vá ao
+Pasta sintética usada pelos testes de ponta a ponta. Veja o [Guia](docs/guide.md) ou vá ao
 [fim da página](#final).
 
 ## Recursos

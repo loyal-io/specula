@@ -1,7 +1,7 @@
 # UX · Tela do leitor (passos 5, 5b, 6 e 7 da spec 001)
 
 Autor: ux-designer. Só desenho: sem estado, componentes ou estrutura técnica (isso é do software-architect).
-Fonte: `docs/specs/001-leitor.md` (seções "Tela" e "Arquivos Markdown"). Se divergir, vale a spec.
+Fonte: `docs/specs/001-reader.md` (seções "Tela" e "Arquivos Markdown"). Se divergir, vale a spec.
 Público: devs que usam IA, em máquina limitada. Tela leve, sem enfeite, sem animação além do necessário.
 
 ## 1. Layout

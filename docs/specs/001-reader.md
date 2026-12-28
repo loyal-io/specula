@@ -39,7 +39,7 @@ estado (ver "Tela", "O que o Specula lembra").
 - Tela de boas-vindas com as pastas recentes, e `Ctrl+O` ("Abrir outra pasta") numa janela já
   aberta. Ficam para depois, sem mudar o que vem abaixo.
 - **"Abrir com Specula"** no clique direito do Explorador do Windows. Ver a seção própria abaixo.
-- Busca em todos os arquivos da pasta. (A busca no arquivo aberto entra no passo 6: `docs/specs/003-busca-no-arquivo.md`.)
+- Busca em todos os arquivos da pasta. (A busca no arquivo aberto entra no passo 6: `docs/specs/003-in-file-search.md`.)
 - Várias pastas na mesma janela (hoje: uma janela por pasta).
 
 ## Arquitetura
@@ -199,7 +199,7 @@ Combinada com o mantenedor em 2026-12-06. Detalhes visuais (cores, espaçamentos
 
 ### Estrutura da tela (passo 5)
 
-Desenho: `docs/ux/tela-leitor.md`. Decidido em 2026-12-08 pelo software-architect; os itens 2 e 3
+Desenho: `docs/ux/reader-screen.md`. Decidido em 2026-12-08 pelo software-architect; os itens 2 e 3
 foram aprovados pelo mantenedor no mesmo dia.
 
 **Decisões sobre o desenho**
@@ -606,7 +606,7 @@ Função pura no `client/domain` (`live-plan.ts`): lote + caminho aberto + árvo
 
 ### Orçamento de leveza (valores propostos, a aprovar; medidos no 7.9)
 
-**Medido em 2026-12-23 (7.9), no app Tauri:** resultados e ajustes de meta propostos em `docs/specs/002-coloracao-incremental-e-virtualizacao.md`, seção "Resultado da medição de aceite". Do ao vivo: parado ≈ 0 CPU, rajada de 50 arquivos sem congelar a tela, tela +0,9 MB com 10.000 arquivos (meta 2 MB); RAM do server só vale medida em produção.
+**Medido em 2026-12-23 (7.9), no app Tauri:** resultados e ajustes de meta propostos em `docs/specs/002-incremental-highlighting-and-virtualization.md`, seção "Resultado da medição de aceite". Do ao vivo: parado ≈ 0 CPU, rajada de 50 arquivos sem congelar a tela, tela +0,9 MB com 10.000 arquivos (meta 2 MB); RAM do server só vale medida em produção.
 
 A spec ainda não fixa a meta de memória do produto (pendente: medir). Estes números valem só
 para o **acréscimo do passo 7** sobre a medida anterior, e não prometem nada ao usuário até
@@ -654,8 +654,8 @@ desta seção) → verificador → commit, só com o ok do mantenedor.
 | 7.4 | `server/http`: `events-routes.ts`, `AppDependencies.changes`, ligação em `main.ts`; `stop()` do server: fecha as conexões SSE e o watcher e devolve em até 1 s (proposto), para o passo 6 ligar ao encerramento (um SSE aberto segura o `server.close()`); testes de `http`, inclusive do `stop()` | Back-end; Segurança revisa a rota (Host, Origin, vazamento de ouvinte) |
 | 7.5 | `client/data` + `domain`: `subscribeChanges` (HTTP com espera crescente e memória), `live-plan.ts`; confere que a CSP do `index.html` permite `connect-src 'self'`                                                                                                                                 | Front-end                                                              |
 | 7.6 | `client/composables`: `use-live-updates`, `reload()` e "apagado" no `use-open-file`, `reload()` no `use-file-tree`; fusão, 250 ms, janela oculta; **atualização gradual** (passos por quadro, teto de 8 ms; a técnica de fatiar sai da medição)                                                    | Front-end                                                              |
-| 7.7 | UX define os 4 estados da situação e o aviso de apagado (textos e cores light/dark, AA) em `docs/ux/tela-leitor.md`; depois `StatusBar`, `FileNotice`, `App.vue`                                                                                                                                   | UX, depois Front-end                                                   |
-| 7.8 | E2E `ao-vivo.e2e.ts` em `packages/e2e`; `startServer` ganha porta fixa e reinício; atualiza `docs/e2e.md`                                                                                                                                                                                          | QA                                                                     |
+| 7.7 | UX define os 4 estados da situação e o aviso de apagado (textos e cores light/dark, AA) em `docs/ux/reader-screen.md`; depois `StatusBar`, `FileNotice`, `App.vue`                                                                                                                                 | UX, depois Front-end                                                   |
+| 7.8 | E2E `live-updates.e2e.ts` em `packages/e2e`; `startServer` ganha porta fixa e reinício; atualiza `docs/e2e.md`                                                                                                                                                                                     | QA                                                                     |
 | 7.9 | Medição do orçamento (RAM, CPU, latência, _long tasks_ da tela com rajada e com volta da janela oculta), verificação manual em dark e light, docs (`docs/versioning.md`: `0.1.0`), fecha o passo 7                                                                                                 | Verificador; Gerente de Produto confere o aceite                       |
 
 **E2E do 7.8** (caixa-preta; o teste grava na cópia da fixture com a tela aberta): (1) editar o
@@ -873,7 +873,7 @@ arquivo: SVGs próprios, sem pacote; ícones dos botões da tela: `@lucide/vue`.
    imagens, tela e testes.
 6. App: `apps/desktop` (Tauri) e o comando `specula` abrindo o app (ver "O app" e "Comando
    `specula`"). Inclui a busca própria no arquivo aberto, com as teclas capturadas pela tela em Vue
-   (ver `docs/specs/003-busca-no-arquivo.md`). Ordem: 6.1 server `--app`; 6.2 casca (janela, página
+   (ver `docs/specs/003-in-file-search.md`). Ordem: 6.1 server `--app`; 6.2 casca (janela, página
    "Abrindo…", `specula:ready`); 6.3 ciclo de vida e testes obrigatórios; 6.4 teclas capturadas pela tela
    (Vue) e prova no app de que a busca nativa nunca abre; 6.5 UX da busca (o mantenedor aprova); 6.6 `domain`;
    6.7 composable e barra; 6.8 testes no app, verificação manual e fecho. A busca (6.5 a 6.7) exige

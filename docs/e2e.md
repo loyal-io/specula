@@ -17,7 +17,7 @@ Cada fluxo é um arquivo `*.e2e.ts`. `@visual` = roda também no tema escuro (ve
 | #   | Fluxo                       | O que confere                                                                                                                                                                                                                                                         |
 | --- | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1   | Abrir a pasta `@visual`     | tela sobe; rodapé com pasta e versão; árvore só com o 1º nível; o `README.md` abre renderizado                                                                                                                                                                        |
-| 2   | Pasta sem README            | aviso "Escolha um arquivo na árvore" (fixture `vazio`)                                                                                                                                                                                                                |
+| 2   | Pasta sem README            | aviso "Escolha um arquivo na árvore" (fixture `empty`)                                                                                                                                                                                                                |
 | 3   | Árvore                      | abrir/fechar pasta por clique e por teclado (setas, Enter); papéis ARIA `tree`/`treeitem`; foco visível                                                                                                                                                               |
 | 4   | Arquivo de código `@visual` | caminho na barra; números de linha; código colorido (tokens com cor); troca de arquivo volta ao topo                                                                                                                                                                  |
 | 5   | Markdown: modo `@visual`    | padrão Renderizado; alterna para Código e volta; a escolha sobrevive ao recarregar (fica no server)                                                                                                                                                                   |
@@ -48,8 +48,8 @@ packages/e2e/
   playwright.config.ts            # modo normal: trace só se falhar
   playwright.evidence.config.ts   # modo evidência (seção 3)
   fixtures/
-    projeto/              # pasta sintética, commitada (README.md, docs/, src/)
-    vazio/                # pasta sem README
+    project/              # pasta sintética, commitada (README.md, docs/, src/)
+    empty/                 # pasta sem README
   src/
     config.ts             # opções comuns dos dois modos (Edge, janela fixa, projetos claro/escuro)
     paths.ts              # caminhos do pacote e de `.e2e-output/`
@@ -62,7 +62,7 @@ packages/e2e/
     reader-page.ts        # o leitor visto de fora (papéis ARIA primeiro)
     test.ts               # fixtures do Playwright: app, guards, evidence, reader
   tests/
-    abrir-pasta  arvore  codigo  markdown  links-imagens  avisos  tema  fonte  memoria  ao-vivo  (*.e2e.ts)
+    open-folder  tree  code  markdown  links-images  notices  theme  font  memory  live-updates  (*.e2e.ts)
 ```
 
 - **Nome `*.e2e.ts`**, não `.spec.ts` nem `.test.ts`: o Vitest só enxerga os `root` dos projetos do

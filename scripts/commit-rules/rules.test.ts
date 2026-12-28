@@ -56,7 +56,7 @@ describe('escopo', () => {
     expect(
       check('feat(client): usa o shiki', [
         'packages/client/src/a.ts',
-        'docs/specs/001-leitor.md',
+        'docs/specs/001-reader.md',
         'pnpm-workspace.yaml',
         'pnpm-lock.yaml',
       ]),

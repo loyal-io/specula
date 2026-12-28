@@ -6,15 +6,15 @@ test('abre outro .md pelo link relativo e volta @visual', async ({ reader, evide
     await expect(reader.content.getByRole('link', { name: 'Guia' })).toBeVisible()
   })
 
-  await evidence.step('segue o link para docs/guia.md', async () => {
+  await evidence.step('segue o link para docs/guide.md', async () => {
     await reader.content.getByRole('link', { name: 'Guia' }).click()
-    await expect(reader.filePath).toHaveText('docs/guia.md')
+    await expect(reader.filePath).toHaveText('docs/guide.md')
     await expect(reader.content.getByRole('heading', { level: 1, name: 'Guia' })).toBeVisible()
     // A árvore abre as pastas do arquivo que o link trouxe.
-    await expect(reader.item('guia.md')).toBeVisible()
+    await expect(reader.item('guide.md')).toBeVisible()
   })
 
-  await evidence.step('volta pelo link do guia', async () => {
+  await evidence.step('volta pelo link do guide', async () => {
     await reader.content.getByRole('link', { name: 'início' }).click()
     await expect(reader.filePath).toHaveText('README.md')
   })

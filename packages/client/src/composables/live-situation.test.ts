@@ -2,7 +2,7 @@ import { AppError } from '@specula/shared'
 import { describe, expect, test } from 'vitest'
 import { liveSituation } from './live-situation.ts'
 
-// Spec 001, "Reconexão" + docs/ux/tela-leitor.md (seção 3): os 4 estados do rodapé.
+// Spec 001, "Reconexão" + docs/ux/reader-screen.md (seção 3): os 4 estados do rodapé.
 
 const OFFLINE_FIRST = { kind: 'offline', attempt: 1, retryInMs: 1000 } as const
 const OFFLINE_AGAIN = { kind: 'offline', attempt: 3, retryInMs: 4000 } as const

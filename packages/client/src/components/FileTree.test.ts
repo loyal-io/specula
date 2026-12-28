@@ -6,7 +6,7 @@ import type { FolderItem, TreeItem } from '#domain/tree.ts'
 import { stubViewport } from './viewport-stub.ts'
 import FileTreeView from './FileTree.vue'
 
-// Spec 001, passo 5.5 + docs/ux/tela-leitor.md (seções 1, 3 e 4): árvore de pastas. O teclado e o
+// Spec 001, passo 5.5 + docs/ux/reader-screen.md (seções 1, 3 e 4): árvore de pastas. O teclado e o
 // ARIA vêm do Reka UI; aqui se confere a ligação com os dados e o que a tela promete.
 
 let restoreViewport: () => void

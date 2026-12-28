@@ -5,7 +5,7 @@ import { crc32, deflateSync } from 'node:zlib'
 import { MAX_FILE_BYTES } from '@specula/shared'
 import { FIXTURES_DIR, WORK_DIR } from './paths.ts'
 
-export type FixtureFolder = 'projeto' | 'vazio'
+export type FixtureFolder = 'project' | 'empty'
 
 export interface Workspace {
   /** A pasta que o Specula abre: cópia da fixture (a original nunca muda). */
@@ -22,7 +22,7 @@ export async function createWorkspace(folder: FixtureFolder): Promise<Workspace>
   const base = path.join(WORK_DIR, randomUUID().slice(0, 8))
   const root = path.join(base, folder)
   await cp(path.join(FIXTURES_DIR, folder), root, { recursive: true })
-  if (folder === 'projeto') await generateFiles(root)
+  if (folder === 'project') await generateFiles(root)
   return { root, appData: path.join(base, 'appdata') }
 }
 

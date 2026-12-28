@@ -1,4 +1,4 @@
-# Release do Specula (docs/versioning.md, "Processo de release" e docs/specs/004-instalador.md).
+# Release do Specula (docs/versioning.md, "Processo de release" e docs/specs/004-installer.md).
 # A cada push na main, mantém aberto um PR de release com a próxima versão e o CHANGELOG.
 # Ao fazer o merge desse PR, cria a tag `vX.Y.Z` e a Release no GitHub; em seguida monta o
 # instalador do Windows a partir do commit da tag e o anexa à Release.

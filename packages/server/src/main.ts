@@ -1,6 +1,6 @@
 // Liga o server: o app faz isso com `--app`; em desenvolvimento, `pnpm start <pasta>`.
 // Roda o TypeScript direto no Node 24 (type stripping), sem build.
-// Uso interno (docs/specs/001-leitor.md). O comando `specula` é o `cli.ts`.
+// Uso interno (docs/specs/001-reader.md). O comando `specula` é o `cli.ts`.
 import { homedir } from 'node:os'
 import { createServer } from 'node:http'
 import path from 'node:path'

@@ -3,7 +3,7 @@
 Ambiente de desktop da Loyal para desenvolvedores que trabalham com Engenharia Aplicada em IA.
 Roteiro: `0.1.0` abre a pasta, navega e atualiza ao vivo; `0.2.0` mostra o que a IA mudou (diff);
 o resto (chat com IA etc.) ainda será especificado. Nunca comparar o Specula com outra ferramenta
-nos textos do projeto. Spec atual: `docs/specs/001-leitor.md` (só leitura, nunca altera arquivos).
+nos textos do projeto. Spec atual: `docs/specs/001-reader.md` (só leitura, nunca altera arquivos).
 
 Monorepo pnpm: `packages/server` (Hono, Node 24), `packages/client` (Vue + Shiki),
 `packages/shared` (contrato). `apps/desktop` (Tauri) entra na fase A, no passo 6 da spec.

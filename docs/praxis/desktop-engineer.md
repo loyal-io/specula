@@ -1,6 +1,6 @@
 # Specula: regras do Engenheiro Desktop
 
-Arquivo do projeto (contrato da skill `desktop-engineer`). Lido da spec `docs/specs/001-leitor.md` e do `CLAUDE.md` em 2026-12-08. Vale este arquivo se divergir da skill. Antes de mexer em qualquer coisa: ler a `LICENSE` do repositório.
+Arquivo do projeto (contrato da skill `desktop-engineer`). Lido da spec `docs/specs/001-reader.md` e do `CLAUDE.md` em 2026-12-08. Vale este arquivo se divergir da skill. Antes de mexer em qualquer coisa: ler a `LICENSE` do repositório.
 
 ## 1. Pilha
 
@@ -50,6 +50,6 @@ Arquivo do projeto (contrato da skill `desktop-engineer`). Lido da spec `docs/sp
 
 - Meta de memória: medir a RAM atual (casca + WebView2 + server Node) e propor a meta; só depois entra em README.
 - Pesquisa do que devs sentem falta e outras funções: pendente.
-- Leitor de Markdown renderizado: definido em `docs/specs/001-leitor.md`, seção "Arquivos Markdown" (passo 5b da `0.1.0`); não é da casca.
+- Leitor de Markdown renderizado: definido em `docs/specs/001-reader.md`, seção "Arquivos Markdown" (passo 5b da `0.1.0`); não é da casca.
 - Contrato de códigos de erro da casca; ciclo de vida do processo filho (fechar janela e server travado).
 - Divergência a confirmar: o pedido do mantenedor citava "observar mudanças em pasta" na casca; a spec põe isso no server Node.

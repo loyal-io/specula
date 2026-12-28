@@ -1,4 +1,4 @@
-; Ganchos do instalador NSIS (docs/specs/004-instalador.md).
+; Ganchos do instalador NSIS (docs/specs/004-installer.md).
 ; Põe a pasta do Specula no PATH do usuário (para o comando `specula`) e a tira ao desinstalar.
 ; Só mexe na própria entrada; o resto do PATH fica como está.
 

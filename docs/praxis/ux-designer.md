@@ -5,7 +5,7 @@ description: Público, fluxo, tom e decisões do Specula para o cargo Designer d
 
 # Specula: regras para o Designer de UX
 
-Arquivo do PROJETO (contrato em `core/project-file-contract.md` da skill ux-designer). Fonte: `CLAUDE.md` (lido em 2026-12-08); `docs/specs/001-leitor.md` NÃO relida aqui: conferir antes de decidir. Se divergir, vale o original.
+Arquivo do PROJETO (contrato em `core/project-file-contract.md` da skill ux-designer). Fonte: `CLAUDE.md` (lido em 2026-12-08); `docs/specs/001-reader.md` NÃO relida aqui: conferir antes de decidir. Se divergir, vale o original.
 
 ## 1. Pilha
 
@@ -45,6 +45,6 @@ Arquivo do PROJETO (contrato em `core/project-file-contract.md` da skill ux-desi
 
 ## 9. Pendências conhecidas
 
-- Leitor de .md: versão e comportamento definidos em `docs/specs/001-leitor.md`, seção "Arquivos Markdown" (passo 5b da `0.1.0`).
+- Leitor de .md: versão e comportamento definidos em `docs/specs/001-reader.md`, seção "Arquivos Markdown" (passo 5b da `0.1.0`).
 - Estados da árvore de arquivos (pasta vazia, arquivo grande, sem permissão): definir com a spec.
 - Nível de acessibilidade alvo (A ou AA).

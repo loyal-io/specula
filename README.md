@@ -178,7 +178,7 @@ janela:
 
 Documentação:
 
-- [`docs/specs/001-leitor.md`](docs/specs/001-leitor.md): a primeira etapa (abrir, navegar, ao
+- [`docs/specs/001-reader.md`](docs/specs/001-reader.md): a primeira etapa (abrir, navegar, ao
   vivo, diff) e como ela é feita
 - [`docs/versioning.md`](docs/versioning.md): versões, commits e releases
 - [`docs/dependencies.md`](docs/dependencies.md): como entram e mudam as dependências

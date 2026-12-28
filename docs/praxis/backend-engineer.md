@@ -5,7 +5,7 @@ description: Regras, pilha e decisões do Specula para o cargo Engenheiro Back-e
 
 # Specula: regras para o Engenheiro Back-end
 
-Arquivo do PROJETO (contrato em `core/project-file-contract.md` da skill backend-engineer). Fontes: `CLAUDE.md`, spec `docs/specs/001-leitor.md` (seções de arquitetura, API, segurança, estado, ao vivo e Markdown), `docs/praxis/software-architect.md` e, em `packages/server` e `packages/shared`, `package.json`, `main.ts`, `http/errors.ts`, `http/files-routes.ts`, `http/state-routes.ts`, `data/file-source.ts` e `shared/errors/app-error.ts` (lidos em 2026-12-08; `app.ts`, `domain/` e as demais implementações de `data/` NÃO relidos em detalhe). Se divergir, vale o original. Nunca comparar o Specula com outra ferramenta em texto nenhum.
+Arquivo do PROJETO (contrato em `core/project-file-contract.md` da skill backend-engineer). Fontes: `CLAUDE.md`, spec `docs/specs/001-reader.md` (seções de arquitetura, API, segurança, estado, ao vivo e Markdown), `docs/praxis/software-architect.md` e, em `packages/server` e `packages/shared`, `package.json`, `main.ts`, `http/errors.ts`, `http/files-routes.ts`, `http/state-routes.ts`, `data/file-source.ts` e `shared/errors/app-error.ts` (lidos em 2026-12-08; `app.ts`, `domain/` e as demais implementações de `data/` NÃO relidos em detalhe). Se divergir, vale o original. Nunca comparar o Specula com outra ferramenta em texto nenhum.
 
 ## 1. Pilha (lida em 2026-12-08; versões no catálogo do `pnpm-workspace.yaml`, reconferir se mudou)
 

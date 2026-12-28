@@ -3,7 +3,7 @@ import { nextTick, ref } from 'vue'
 import { highlightLines, useCodeLines, type CodeLine } from './use-code-lines.ts'
 import { useHighlighter } from './use-highlighter.ts'
 
-// Spec 001, passo 5.4 + docs/ux/tela-leitor.md seção 8: texto e caminho viram linhas e cores;
+// Spec 001, passo 5.4 + docs/ux/reader-screen.md seção 8: texto e caminho viram linhas e cores;
 // linguagem fora da lista cai em texto simples; texto final com quebra não ganha linha vazia.
 
 function lines(text: string, path: string): CodeLine[] {
@@ -69,7 +69,7 @@ describe('highlightLines', () => {
     expect(hasColor(lines('echo "oi" | grep o', 'bin/run.sh'))).toBe(true)
   })
 
-  test.each(['notas.txt', 'main.go', 'doc.mdx', 'LICENSE', '.gitignore'])(
+  test.each(['notes.txt', 'main.go', 'doc.mdx', 'LICENSE', '.gitignore'])(
     'linguagem fora da lista (%s) vira texto simples, sem cor, com o texto intacto',
     (path) => {
       // Pegaria: "Language not found" derrubando a tela por causa de um arquivo .go.

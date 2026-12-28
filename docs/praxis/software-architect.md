@@ -5,7 +5,7 @@ description: Regras, pilha e decisões do Specula para o cargo Arquiteto de Soft
 
 # Specula: regras para o Arquiteto de Software
 
-Arquivo do PROJETO (contrato da skill software-architect). Fontes: `CLAUDE.md` e seções de arquitetura/decisões da spec `docs/specs/001-leitor.md` (lidos em 2026-12-08; passos de construção, dependências e tela NÃO relidos em detalhe); `docs/versioning.md` e `docs/dependencies.md` não foram relidos. Se divergir, vale o original. Antes de mexer: ler a `LICENSE`. Nunca comparar o Specula com outra ferramenta em texto nenhum (README, docs, specs).
+Arquivo do PROJETO (contrato da skill software-architect). Fontes: `CLAUDE.md` e seções de arquitetura/decisões da spec `docs/specs/001-reader.md` (lidos em 2026-12-08; passos de construção, dependências e tela NÃO relidos em detalhe); `docs/versioning.md` e `docs/dependencies.md` não foram relidos. Se divergir, vale o original. Antes de mexer: ler a `LICENSE`. Nunca comparar o Specula com outra ferramenta em texto nenhum (README, docs, specs).
 
 ## 1. Pilha (spec 001, 2026-12-08; conferir no catálogo do `pnpm-workspace.yaml`)
 
@@ -49,6 +49,6 @@ Arquivo do PROJETO (contrato da skill software-architect). Fontes: `CLAUDE.md` e
 
 ## 9. Pendências conhecidas
 
-- Markdown renderizado: definido em `docs/specs/001-leitor.md`, seção "Arquivos Markdown" (passo 5b da `0.1.0`). Pendente: módulo em `stacks/` da skill.
+- Markdown renderizado: definido em `docs/specs/001-reader.md`, seção "Arquivos Markdown" (passo 5b da `0.1.0`). Pendente: módulo em `stacks/` da skill.
 - Pesquisa de mercado e medição de RAM (meta de memória) pendentes.
 - Chat com IA e outras funções: a especificar depois.

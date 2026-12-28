@@ -7,7 +7,7 @@ import { createMemorySpeculaApi, type SpeculaSeed } from '#data/memory-specula-a
 import App from './components/App.vue'
 import { stubViewport } from '#components/viewport-stub.ts'
 
-// Spec 001, subpasso 5.7 + docs/ux/tela-leitor.md: a janela inteira, com a API em memória (sem
+// Spec 001, subpasso 5.7 + docs/ux/reader-screen.md: a janela inteira, com a API em memória (sem
 // rede). Este arquivo fica em `src/` (e não em `components/`) porque o teste precisa da API em
 // memória, e componente não importa `data/`. Rolagem ao topo e foco não são testados aqui: o
 // jsdom não faz layout (veja o relatório do 5.7).

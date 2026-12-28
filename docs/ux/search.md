@@ -1,7 +1,7 @@
 # UX · Busca no arquivo aberto (passo 6.5 da spec 001, spec 003)
 
 Autor: ux-designer. Só desenho: sem estado, componentes ou estrutura técnica (isso é do software-architect e do frontend-engineer).
-Fonte: `docs/specs/003-busca-no-arquivo.md` e `docs/ux/tela-leitor.md`. Se divergir, vale a spec.
+Fonte: `docs/specs/003-in-file-search.md` e `docs/ux/reader-screen.md`. Se divergir, vale a spec.
 Status: **proposta; os 3 pontos em aberto foram decididos pelo mantenedor em 2026-12-22 (seção 10); falta a aprovação final do documento**. Nenhum código antes dela.
 
 ## 1. Princípios

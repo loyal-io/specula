@@ -4,7 +4,7 @@ import pluginVue from 'eslint-plugin-vue'
 import { defineConfig } from 'eslint/config'
 import tseslint from 'typescript-eslint'
 
-// Regras de dependência entre pacotes e camadas (docs/specs/001-leitor.md, "Quem pode importar quem").
+// Regras de dependência entre pacotes e camadas (docs/specs/001-reader.md, "Quem pode importar quem").
 // Cada pasta recebe UMA lista completa de imports proibidos: no ESLint, a última config que casa
 // com o arquivo substitui as opções da regra, não soma. Por isso as listas são montadas aqui.
 

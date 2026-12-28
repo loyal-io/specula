@@ -152,7 +152,7 @@ limite a tela é virtualizada. Consequências para esta spec:
   arquivos até a spec 003 (passo 6); nesse intervalo a tela mostra um aviso discreto.
 - **Revisão (2026-12-10, mantenedor): a busca própria sai desta spec** e vai para o passo 6, no app
   Tauri, com as teclas capturadas pela tela (Vue). Ela vale para todo arquivo aberto e nunca é a busca
-  nativa. Ver `docs/specs/003-busca-no-arquivo.md`. Não existe mais o subpasso 7b nem a exceção do
+  nativa. Ver `docs/specs/003-in-file-search.md`. Não existe mais o subpasso 7b nem a exceção do
   `Ctrl+F` nesta spec.
 
 **Tomada (2026-12-10): cópia no nível 1 na `0.1.0`.** Só `Ctrl+A` + copiar entrega o texto completo;

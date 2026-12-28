@@ -23,7 +23,7 @@ Arquivo do PROJETO (contrato em `core/project-file-contract.md` da skill product
 
 ## 4. Roteiro e escopo atual
 
-- v0.1.0: abrir pasta de projeto, navegar nos arquivos, atualizar em tempo real. Também ler arquivos .md renderizados (decisão do mantenedor; ver `docs/specs/001-leitor.md`, seção "Arquivos Markdown" (passo 5b da `0.1.0`)).
+- v0.1.0: abrir pasta de projeto, navegar nos arquivos, atualizar em tempo real. Também ler arquivos .md renderizados (decisão do mantenedor; ver `docs/specs/001-reader.md`, seção "Arquivos Markdown" (passo 5b da `0.1.0`)).
 - v0.2.0: mostrar o que a IA mudou (diff).
 - Chat com IA: dificuldade desconhecida, avaliar depois. Outras funções: planejar depois.
 - Mudar o escopo de uma versão é decisão do mantenedor.

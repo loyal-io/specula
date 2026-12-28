@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 
 const root = fileURLToPath(new URL('../../../', import.meta.url))
 const exe = `${root}apps/desktop/src-tauri/target/debug/specula-desktop.exe`
-const folder = `${root}packages/e2e/fixtures/projeto`
+const folder = `${root}packages/e2e/fixtures/project`
 const port = 9222
 
 const require = createRequire(`${root}packages/e2e/package.json`)

@@ -9,17 +9,17 @@ test('abre um arquivo de código com uma linha por linha do arquivo e cores @vis
 }) => {
   await evidence.step('abre a tela', () => reader.open())
 
-  await evidence.step('abre src/saudacao.ts', async () => {
-    await reader.openFile('src', 'saudacao.ts')
-    await expect(reader.filePath).toHaveText('src/saudacao.ts')
+  await evidence.step('abre src/greeting.ts', async () => {
+    await reader.openFile('src', 'greeting.ts')
+    await expect(reader.filePath).toHaveText('src/greeting.ts')
     await expect(reader.page.locator('[data-code-line]').first()).toContainText(
-      'export function saudacao',
+      'export function greeting',
     )
   })
 
   // Os números de linha são um contador CSS (não estão no texto nem no `content` calculado):
   // cada linha do arquivo vira um `[data-code-line]`, e o contador numera esses elementos.
-  const source = await readFile(path.join(app.root, 'src', 'saudacao.ts'), 'utf8')
+  const source = await readFile(path.join(app.root, 'src', 'greeting.ts'), 'utf8')
   const expectedLines = source.replace(/\n$/, '').split('\n').length
   await expect(reader.page.locator('[data-code-line]')).toHaveCount(expectedLines)
 

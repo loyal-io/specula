@@ -1,5 +1,5 @@
 // O comando `specula`: confere a pasta, abre a janela do app e devolve o terminal na hora.
-// Contrato público: docs/specs/001-leitor.md, "Comando `specula`".
+// Contrato público: docs/specs/001-reader.md, "Comando `specula`".
 import { existsSync } from 'node:fs'
 import process from 'node:process'
 import { launchApp } from '#data/app-launcher.ts'

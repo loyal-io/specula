@@ -4,7 +4,7 @@ import { mount } from '@vue/test-utils'
 import { describe, expect, test } from 'vitest'
 import ThemeButton from './ThemeButton.vue'
 
-// Spec 001, "O que entra", item 7 + docs/ux/tela-leitor.md seção 5: botão de tema.
+// Spec 001, "O que entra", item 7 + docs/ux/reader-screen.md seção 5: botão de tema.
 
 function view(choice: ThemeChoice) {
   return mount(ThemeButton, { props: { choice } })

@@ -1,4 +1,4 @@
-// Textos de arquivo grande e binário: os de docs/ux/tela-leitor.md (seção 3). Fonte única.
+// Textos de arquivo grande e binário: os de docs/ux/reader-screen.md (seção 3). Fonte única.
 // Erros com código, iguais no server e no client. O server manda só o código; a tela mostra a
 // mensagem pelo código (`getErrorMessage`). Código novo: chave e mensagem aqui + caso no teste.
 

@@ -1,4 +1,4 @@
-// Build de produção (docs/specs/001-leitor.md, "Modos de execução"): `pnpm build` gera em `dist/`
+// Build de produção (docs/specs/001-reader.md, "Modos de execução"): `pnpm build` gera em `dist/`
 //   client/       a tela pronta (Vite)
 //   server.mjs    o server num arquivo só, com o Hono e o `shared` dentro
 //   cli.mjs       o comando `specula` num arquivo só

@@ -1,7 +1,7 @@
 import { errorMessageFor } from '@specula/shared'
 import type { LiveStatus } from '#data/live-feed.ts'
 
-// O que o rodapé mostra sobre o ao vivo (spec 001, "Reconexão"; textos em docs/ux/tela-leitor.md).
+// O que o rodapé mostra sobre o ao vivo (spec 001, "Reconexão"; textos em docs/ux/reader-screen.md).
 // Nunca só cor: cada estado tem símbolo e texto. O detalhe técnico só no modo de desenvolvimento.
 
 export type LiveSituationKind = 'live' | 'reconnecting' | 'offline' | 'unavailable'

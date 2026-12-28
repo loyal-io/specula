@@ -1,4 +1,4 @@
-// Conferências do fluxo que monta o instalador (docs/specs/004-instalador.md, "Montagem").
+// Conferências do fluxo que monta o instalador (docs/specs/004-installer.md, "Montagem").
 // Rodam no GitHub antes de anexar o instalador à Release; qualquer falha derruba o fluxo.
 //   node scripts/installer-checks.ts version <vX.Y.Z> <texto do specula --version>
 //   node scripts/installer-checks.ts users <usuário permitido> <arquivo ou pasta>...

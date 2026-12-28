@@ -18,7 +18,7 @@ export interface App {
 }
 
 interface Fixtures {
-  /** Qual fixture abrir. Troque com `test.use({ projectFolder: 'vazio' })`. */
+  /** Qual fixture abrir. Troque com `test.use({ projectFolder: 'empty' })`. */
   projectFolder: FixtureFolder
   /** Server do teste: pasta e `APPDATA` só dele. Desliga no fim, mesmo se o teste falhar. */
   app: App
@@ -29,7 +29,7 @@ interface Fixtures {
 }
 
 export const test = base.extend<Fixtures>({
-  projectFolder: ['projeto', { option: true }],
+  projectFolder: ['project', { option: true }],
 
   app: async ({ projectFolder }, use) => {
     const workspace = await createWorkspace(projectFolder)

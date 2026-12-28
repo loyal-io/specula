@@ -4,7 +4,7 @@ import { mount } from '@vue/test-utils'
 import { describe, expect, test } from 'vitest'
 import FileNotice from './FileNotice.vue'
 
-// Spec 001, subpasso 5.6 + docs/ux/tela-leitor.md (seção 3): aviso no lugar do conteúdo.
+// Spec 001, subpasso 5.6 + docs/ux/reader-screen.md (seção 3): aviso no lugar do conteúdo.
 
 type Kind = 'none' | 'empty' | 'gone' | 'too-large' | 'binary' | 'error'
 

@@ -27,19 +27,19 @@ async function openLive(reader: Reader): Promise<void> {
 }
 
 async function openGuide(reader: Reader): Promise<void> {
-  await reader.openFile('docs', 'guia.md')
-  await expect(reader.filePath).toHaveText('docs/guia.md')
+  await reader.openFile('docs', 'guide.md')
+  await expect(reader.filePath).toHaveText('docs/guide.md')
   await expect(reader.content.getByRole('heading', { level: 1, name: 'Guia' })).toBeVisible()
 }
 
 test('editar o arquivo aberto mostra o texto novo', async ({ app, reader, evidence }) => {
-  await evidence.step('abre docs/guia.md', async () => {
+  await evidence.step('abre docs/guide.md', async () => {
     await openLive(reader)
     await openGuide(reader)
   })
 
   await evidence.step('grava o arquivo: a tela mostra o texto novo', async () => {
-    await writeFile(path.join(app.root, 'docs', 'guia.md'), GUIDE_EDITED, 'utf8')
+    await writeFile(path.join(app.root, 'docs', 'guide.md'), GUIDE_EDITED, 'utf8')
     await expect(reader.content.getByText('Texto novo gravado pelo teste.')).toBeVisible()
   })
 })
@@ -58,17 +58,17 @@ test('apagar o arquivo aberto mostra o aviso e tira da árvore', async ({
   reader,
   evidence,
 }) => {
-  await evidence.step('abre docs/guia.md', async () => {
+  await evidence.step('abre docs/guide.md', async () => {
     await openLive(reader)
     await openGuide(reader)
   })
 
   await evidence.step('apaga o arquivo: aviso de apagado', async () => {
-    await rm(path.join(app.root, 'docs', 'guia.md'))
+    await rm(path.join(app.root, 'docs', 'guide.md'))
     await expect(
       reader.content.getByText('Este arquivo foi apagado.', { exact: true }),
     ).toBeVisible()
-    await expect(reader.item('guia.md')).toHaveCount(0)
+    await expect(reader.item('guide.md')).toHaveCount(0)
   })
 })
 
@@ -80,7 +80,7 @@ test('gravar dentro de node_modules (fechada) não faz a tela buscar a árvore',
   const treeRequests = reader.countRequests(TREE_PATH)
   const modules = path.join(app.root, 'node_modules', 'pacote')
 
-  await evidence.step('abre docs/guia.md', async () => {
+  await evidence.step('abre docs/guide.md', async () => {
     await openLive(reader)
     await openGuide(reader)
   })
@@ -98,7 +98,7 @@ test('gravar dentro de node_modules (fechada) não faz a tela buscar a árvore',
   // um aviso de `node_modules` (se alguém a observasse) já teria pedido a árvore.
   await evidence.step('grava dentro de node_modules e edita o arquivo aberto', async () => {
     await writeFile(path.join(modules, 'index.js'), 'export const valor = 1\n', 'utf8')
-    await writeFile(path.join(app.root, 'docs', 'guia.md'), GUIDE_EDITED, 'utf8')
+    await writeFile(path.join(app.root, 'docs', 'guide.md'), GUIDE_EDITED, 'utf8')
     await expect(reader.content.getByText('Texto novo gravado pelo teste.')).toBeVisible()
   })
 
@@ -150,7 +150,7 @@ test('fechar a pasta do arquivo aberto não tira o ao vivo dele', async ({
   reader,
   evidence,
 }) => {
-  await evidence.step('abre docs/guia.md e fecha a pasta docs', async () => {
+  await evidence.step('abre docs/guide.md e fecha a pasta docs', async () => {
     await openLive(reader)
     await openGuide(reader)
     await reader.item('docs').click()
@@ -158,7 +158,7 @@ test('fechar a pasta do arquivo aberto não tira o ao vivo dele', async ({
   })
 
   await evidence.step('edita o arquivo: a tela mostra o texto novo', async () => {
-    await writeFile(path.join(app.root, 'docs', 'guia.md'), GUIDE_EDITED, 'utf8')
+    await writeFile(path.join(app.root, 'docs', 'guide.md'), GUIDE_EDITED, 'utf8')
     await expect(reader.content.getByText('Texto novo gravado pelo teste.')).toBeVisible()
   })
 })
@@ -185,9 +185,9 @@ test('uma rajada de 50 arquivos chega inteira e com poucas buscas', async ({
     await Promise.all(
       names.map((name) => writeFile(path.join(app.root, 'docs', name), `# ${name}\n`, 'utf8')),
     )
-    // A árvore só desenha a janela: o total (guia.md + 50) vem do aria-setsize e o último arquivo,
+    // A árvore só desenha a janela: o total (guide.md + 50) vem do aria-setsize e o último arquivo,
     // fora da janela, aparece ao rolar até o fim.
-    await expect(reader.item('guia.md')).toHaveAttribute('aria-setsize', String(names.length + 1))
+    await expect(reader.item('guide.md')).toHaveAttribute('aria-setsize', String(names.length + 1))
     await reader.tree.evaluate((element) => {
       element.scrollTop = element.scrollHeight
     })
@@ -195,7 +195,7 @@ test('uma rajada de 50 arquivos chega inteira e com poucas buscas', async ({
     await reader.tree.evaluate((element) => {
       element.scrollTop = 0
     })
-    await expect(reader.item('guia.md')).toBeVisible()
+    await expect(reader.item('guide.md')).toBeVisible()
   })
 
   // Uma sentinela depois da rajada: quando ela aparece, toda busca da rajada já foi feita.
@@ -225,7 +225,7 @@ test('derrubar e religar o server reconecta e refaz a tela', async ({
   guards.allowConnectionLoss()
   guards.allowViteWorkerCsp()
 
-  await evidence.step('abre docs/guia.md', async () => {
+  await evidence.step('abre docs/guide.md', async () => {
     await openLive(reader)
     await openGuide(reader)
   })
@@ -242,7 +242,7 @@ test('derrubar e religar o server reconecta e refaz a tela', async ({
     await app.restart(async () => {
       await sawReconnecting
       await expect(reader.liveSituation).toContainText(/Reconectando…|Sem conexão/)
-      await writeFile(path.join(app.root, 'docs', 'guia.md'), GUIDE_EDITED, 'utf8')
+      await writeFile(path.join(app.root, 'docs', 'guide.md'), GUIDE_EDITED, 'utf8')
       await writeFile(path.join(app.root, 'depois-da-queda.txt'), 'gravado offline\n', 'utf8')
     })
   })

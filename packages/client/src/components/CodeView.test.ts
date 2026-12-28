@@ -4,7 +4,7 @@ import { assert, describe, expect, test } from 'vitest'
 import { VIRTUALIZE_ABOVE_LINES } from '#domain/visible-range.ts'
 import CodeView from './CodeView.vue'
 
-// Spec 001, passo 5.4 + docs/ux/tela-leitor.md seção 8. Usa o plugin do Vue do projeto `client`
+// Spec 001, passo 5.4 + docs/ux/reader-screen.md seção 8. Usa o plugin do Vue do projeto `client`
 // (vitest.config.ts). O estilo é lido pelo atributo `style`, sem acessar `.element.style`.
 
 const LINE = '[data-code-line]'

@@ -5,7 +5,7 @@ description: Regras, pilha e decisões do Specula para o cargo Engenheiro Front-
 
 # Specula: regras para o Engenheiro Front-end
 
-Arquivo do PROJETO (contrato da skill frontend-engineer). Lido de `CLAUDE.md` e de `docs/specs/001-leitor.md` (seções Tela, decisões e dependências) em 2026-12-08. Se divergir, vale o original. Antes de mexer em qualquer coisa: ler a `LICENSE`. Nunca comparar o Specula com outra ferramenta em texto nenhum.
+Arquivo do PROJETO (contrato da skill frontend-engineer). Lido de `CLAUDE.md` e de `docs/specs/001-reader.md` (seções Tela, decisões e dependências) em 2026-12-08. Se divergir, vale o original. Antes de mexer em qualquer coisa: ler a `LICENSE`. Nunca comparar o Specula com outra ferramenta em texto nenhum.
 
 ## 1. Pilha (spec 001, 2026-12-08; conferir no catálogo do `pnpm-workspace.yaml`)
 
@@ -49,6 +49,6 @@ Arquivo do PROJETO (contrato da skill frontend-engineer). Lido de `CLAUDE.md` e 
 
 ## 9. Pendências conhecidas
 
-- Markdown renderizado: definido em `docs/specs/001-leitor.md`, seção "Arquivos Markdown" (passo 5b da `0.1.0`). Pendente: módulo em `stacks/` da skill.
+- Markdown renderizado: definido em `docs/specs/001-reader.md`, seção "Arquivos Markdown" (passo 5b da `0.1.0`). Pendente: módulo em `stacks/` da skill.
 - Meta de memória da tela (RAM) ainda a medir.
 - Spec fala "Vue + Reka UI + Tailwind"; confirmar versão do Vite (Vite 8?) no catálogo.

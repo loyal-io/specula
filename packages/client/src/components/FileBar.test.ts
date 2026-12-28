@@ -4,7 +4,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { assert, describe, expect, test } from 'vitest'
 import FileBar from './FileBar.vue'
 
-// Spec 001, "Tela", item 2 + docs/ux/tela-leitor.md (seções 2 e 3): barra do arquivo aberto.
+// Spec 001, "Tela", item 2 + docs/ux/reader-screen.md (seções 2 e 3): barra do arquivo aberto.
 
 const TOGGLE = '[aria-label="Como mostrar o arquivo Markdown"]'
 
