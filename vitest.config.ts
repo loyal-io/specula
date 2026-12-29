@@ -1,6 +1,6 @@
 import { defineConfig } from 'vitest/config'
 
-// Um projeto por pacote: `pnpm test` na raiz roda os três.
+// Um projeto por pacote: `pnpm test` na raiz roda todos.
 // O `client` ganha o plugin do Vue e um DOM no passo 5, quando tiver componentes.
 export default defineConfig({
   test: {
@@ -20,6 +20,8 @@ export default defineConfig({
           css: { include: [/main\.css/] },
         },
       },
+      // Sem componentes ainda: o plugin do Vue e o DOM entram com a primeira base (spec 007, passo 3).
+      { test: { name: 'ui', root: 'packages/ui', environment: 'node' } },
       { test: { name: 'scripts', root: 'scripts', environment: 'node' } },
     ],
   },

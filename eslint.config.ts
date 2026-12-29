@@ -35,6 +35,18 @@ const serverCodeFromClient: ForbiddenImport = {
   message: 'Do `server`, o `client` só importa tipos: use `import type`.',
   allowTypeImports: true,
 }
+const uiPackage: ForbiddenImport = {
+  regex: '^@specula/ui($|/)',
+  message: 'Só o `client` usa o `ui`.',
+}
+const uiInternals: ForbiddenImport = {
+  regex: '^@specula/ui/',
+  message: 'Do `ui`, só a entrada pública: importe de `@specula/ui`.',
+}
+const speculaPackages: ForbiddenImport = {
+  regex: '^@specula/',
+  message: 'O `ui` não conhece o produto: texto e tipo do Specula chegam por prop ou slot.',
+}
 const nodeBuiltins: ForbiddenImport = {
   regex: '^node:',
   message: 'Este código roda no navegador: sem módulos do Node.',
@@ -69,6 +81,11 @@ const setIntervalMember = {
   message: 'Sem `setInterval`: parado, nada roda. Use `setTimeout` de uso único e cancele.',
 }
 
+// `bg-red-500`, `dark:text-white`, `border-black/20`…: a paleta de fábrica do Tailwind.
+const TAILWIND_PALETTE =
+  '-(?:(?:red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|slate|gray|zinc|neutral|stone|mauve|olive|mist|taupe)-\\d{2,3}|black|white)(?:/|!|$)'
+const PALETTE_MESSAGE = 'Cor só por variável do tema (`bg-surface`, `text-muted`…).'
+
 function layers(names: string[], message: string): ForbiddenImport {
   return { regex: `^#(${names.join('|')})/`, message }
 }
@@ -95,10 +112,19 @@ function forbid(name: string, files: string[], patterns: ForbiddenImport[]) {
 const shared = 'packages/shared/src'
 const server = 'packages/server/src'
 const client = 'packages/client/src'
+const ui = 'packages/ui/src'
 
-const sharedBase = [parentFolder, clientPackage, serverPackage, nodeBuiltins, vueAndUi, honoAll]
-const serverBase = [parentFolder, clientPackage, vueAndUi]
-const clientBase = [parentFolder, serverCodeFromClient, nodeBuiltins, honoServer]
+const sharedBase = [
+  parentFolder,
+  clientPackage,
+  serverPackage,
+  uiPackage,
+  nodeBuiltins,
+  vueAndUi,
+  honoAll,
+]
+const serverBase = [parentFolder, clientPackage, uiPackage, vueAndUi]
+const clientBase = [parentFolder, serverCodeFromClient, uiInternals, nodeBuiltins, honoServer]
 
 export default defineConfig(
   {
@@ -194,14 +220,18 @@ export default defineConfig(
     [...clientBase, layers(['data'], 'Componente usa composables, nunca `data/` direto.')],
   ),
 
+  // Bases de tela (spec 007): sem nada do Specula. `base/` é a única camada com código, e a entrada
+  // (`index.ts`) não tem apelido, então uma base não consegue importá-la.
+  forbid('ui', [`${ui}/${CODE}`], [parentFolder, speculaPackages, nodeBuiltins, honoAll]),
+
   // E2E: caixa-preta. Fala com o app só pelo navegador e pelo processo do server, então só
   // conhece o contrato (`@specula/shared`): nunca `server` nem `client`, nem `../`.
-  forbid('e2e', ['packages/e2e/**/*.ts'], [parentFolder, clientPackage, serverPackage]),
+  forbid('e2e', ['packages/e2e/**/*.ts'], [parentFolder, clientPackage, serverPackage, uiPackage]),
   {
     // Classes do Tailwind: só as que existem e sem conflito (`p-2 p-4`). A ordem e as quebras de
     // linha ficam com o Prettier (`prettier-plugin-tailwindcss`), por isso só as de correção.
     name: 'specula/tailwind',
-    files: [`${client}/${CODE}`],
+    files: [`${client}/${CODE}`, `${ui}/${CODE}`],
     plugins: { 'better-tailwindcss': betterTailwind },
     // O Tailwind está instalado só no `client`: o plugin procura a partir de lá.
     settings: { 'better-tailwindcss': { cwd: 'packages/client', entryPoint: 'src/main.css' } },
@@ -209,6 +239,11 @@ export default defineConfig(
       ...betterTailwind.configs['correctness-error'].rules,
       'better-tailwindcss/no-duplicate-classes': 'error',
       'better-tailwindcss/no-deprecated-classes': 'error',
+      // Cor só vem de variável, com par light/dark. Cor solta (`#fff`, `rgb(`): `repo-rules.test.ts`.
+      'better-tailwindcss/no-restricted-classes': [
+        'error',
+        { restrict: [{ pattern: TAILWIND_PALETTE, message: PALETTE_MESSAGE }] },
+      ],
     },
   },
   {

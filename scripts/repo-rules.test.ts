@@ -1,6 +1,6 @@
-// Regras do repositório que nenhuma outra ferramenta confere (docs/versioning.md e
-// docs/dependencies.md). Rodam no `pnpm test`.
-import { readFileSync } from 'node:fs'
+// Regras do repositório que nenhuma outra ferramenta confere (docs/versioning.md,
+// docs/dependencies.md e docs/specs/007-ui-package.md). Rodam no `pnpm test`.
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, test } from 'vitest'
 import { readPackageScopes } from './commit-rules/workspace.ts'
@@ -70,4 +70,54 @@ describe.each(['.', ...packageDirs])('dependências de %s', (dir) => {
   test.each(Object.entries(all))('%s vem do catálogo ou do workspace', (_name, version) => {
     expect(version === 'catalog:' || version === 'workspace:*').toBe(true)
   })
+})
+
+/** Arquivos de uma pasta (com subpastas), com `/` e a partir da raiz do repositório. */
+function listFiles(dir: string): string[] {
+  return readdirSync(path.join(root, dir), { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) =>
+      path.relative(root, path.join(entry.parentPath, entry.name)).replaceAll('\\', '/'),
+    )
+}
+
+const uiFiles = listFiles('packages/ui/src')
+
+describe('pacote ui', () => {
+  test('só tem a entrada, `tokens/` e `base/`', () => {
+    const outside = uiFiles.filter(
+      (file) => !/^packages\/ui\/src\/(index\.ts$|tokens\/|base\/)/u.test(file),
+    )
+    expect(outside).toEqual([])
+  })
+
+  test('todo componente tem teste ao lado', () => {
+    const untested = uiFiles.filter(
+      (file) => file.endsWith('.vue') && !uiFiles.includes(file.replace(/\.vue$/u, '.test.ts')),
+    )
+    expect(untested).toEqual([])
+  })
+})
+
+test('cor só vem de variável: nenhuma cor solta nos componentes', () => {
+  // As classes da paleta do Tailwind (`bg-red-500`) ficam com o ESLint.
+  const looseColor =
+    /#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})\b|\b(?:rgb|hsl|hwb|lab|lch|oklab|oklch)a?\(/iu
+  const files = [
+    ...uiFiles.filter((file) => !file.startsWith('packages/ui/src/tokens/')),
+    ...listFiles('packages/client/src/components'),
+  ].filter((file) => /\.(vue|ts|css)$/u.test(file) && !file.endsWith('.test.ts'))
+  const withColor = files.filter((file) =>
+    looseColor.test(readFileSync(path.join(root, file), 'utf8')),
+  )
+  expect(withColor).toEqual([])
+})
+
+test('todo pacote com teste do Vitest está no `vitest.config.ts`', () => {
+  const config = readFileSync(path.join(root, 'vitest.config.ts'), 'utf8')
+  const missing = packageDirs
+    .filter((dir) => existsSync(path.join(root, dir, 'src')))
+    .filter((dir) => listFiles(`${dir}/src`).some((file) => file.endsWith('.test.ts')))
+    .filter((dir) => !config.includes(`root: '${dir}'`))
+  expect(missing).toEqual([])
 })
