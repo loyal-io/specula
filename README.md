@@ -1,9 +1,13 @@
 <div align="center">
 
+<img src="apps/desktop/src-tauri/icons/icon.png" alt="Ícone do Specula" width="128" height="128">
+
 # Specula
 
-Ambiente de desktop da Loyal para desenvolvedores experientes que trabalham com Engenharia
-Aplicada em IA: abre o projeto, acompanha o código ao vivo e mostra o que a IA alterou.
+**Veja o código do seu projeto mudar ao vivo, enquanto a IA trabalha.**
+
+Ambiente de desktop da Loyal para desenvolvedores que trabalham com Engenharia Aplicada em IA:
+abre a pasta do projeto, navega pelos arquivos e acompanha cada mudança em tempo real.
 
 [Visão](#visão) •
 [Roteiro](#roteiro) •
@@ -31,9 +35,9 @@ Pendências do README (dependem de coisas que ainda não existem):
 ## Visão
 
 No desenvolvimento com agentes de IA, boa parte do trabalho é acompanhar e revisar código gerado
-por outra ferramenta. O Specula concentra esse trabalho num só lugar: o projeto aberto, as
-mudanças acontecendo em tempo real, o que a IA alterou em cada arquivo e, mais adiante, a conversa
-com a IA.
+por outra ferramenta. O Specula concentra esse trabalho num só lugar. Hoje ele abre o projeto e
+mostra as mudanças em tempo real. Nas próximas versões, mostra também o que a IA alterou em cada
+arquivo e, mais adiante, a conversa com a IA.
 
 O produto cresce por etapas. Cada funcionalidade é especificada antes de ser construída, numa spec
 em `docs/specs/`.
@@ -189,7 +193,7 @@ janela:
 
 | Pacote            | Conteúdo                                                                        |
 | ----------------- | ------------------------------------------------------------------------------- |
-| `apps/desktop`    | app [Tauri](https://tauri.app): a janela; liga e desliga o servidor (planejado) |
+| `apps/desktop`    | app [Tauri](https://tauri.app): a janela; liga, supervisiona e desliga o servidor |
 | `packages/server` | servidor [Hono](https://hono.dev), roda direto no Node 24                       |
 | `packages/client` | interface em [Vue](https://vuejs.org) + Shiki                                   |
 | `packages/shared` | contrato entre o servidor e a interface: tipos de dados e erros                 |
