@@ -1,7 +1,7 @@
-// Confere o tema no próprio `main.css`: toda cor com par light/dark e contraste WCAG AA nos dois
+// Confere o tema no próprio `tokens.css`: toda cor com par light/dark e contraste WCAG AA nos dois
 // modos (spec 001, "O que entra", item 7).
 import { assert, describe, expect, test } from 'vitest'
-import css from './main.css?raw'
+import css from './tokens.css?raw'
 
 type Palette = ReadonlyMap<string, string>
 

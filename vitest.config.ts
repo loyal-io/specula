@@ -16,12 +16,18 @@ export default defineConfig({
           name: 'client',
           root: 'packages/client',
           environment: 'node',
-          // O Vitest esvazia o CSS importado; o `main.css` passa, para `theme.test.ts` ler as cores.
-          css: { include: [/main\.css/] },
         },
       },
       // Sem componentes ainda: o plugin do Vue e o DOM entram com a primeira base (spec 007, passo 3).
-      { test: { name: 'ui', root: 'packages/ui', environment: 'node' } },
+      {
+        test: {
+          name: 'ui',
+          root: 'packages/ui',
+          environment: 'node',
+          // O Vitest esvazia o CSS importado; o `tokens.css` passa, para `theme.test.ts` ler as cores.
+          css: { include: [/tokens\.css/] },
+        },
+      },
       { test: { name: 'scripts', root: 'scripts', environment: 'node' } },
     ],
   },

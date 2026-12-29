@@ -19,7 +19,7 @@ export interface ThemeOptions {
 
 /**
  * Tema da tela: segue a escolha guardada (`system` acompanha o Windows ao vivo) e escreve
- * `data-theme` no `<html>`, que troca as cores do `main.css`. Instantâneo: o Shiki já gera as
+ * `data-theme` no `<html>`, que troca as cores dos tokens do `ui`. Instantâneo: o Shiki já gera as
  * duas cores do código.
  */
 export function useTheme(store: ViewStateStore, options: ThemeOptions = {}) {

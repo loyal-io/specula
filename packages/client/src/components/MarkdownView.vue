@@ -83,7 +83,7 @@ useCopyAll({
 </template>
 
 <style>
-/* Cores sempre de variável CSS com par light/dark (main.css). O HTML é gerado em `domain/markdown`. */
+/* Cores sempre de variável CSS com par light/dark (tokens do `ui`). O HTML é gerado em `domain/markdown`. */
 [data-markdown-view] {
   max-width: 48rem;
   padding: 1.5rem;

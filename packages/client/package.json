@@ -18,6 +18,7 @@
     "@shikijs/markdown-it": "catalog:",
     "@shikijs/themes": "catalog:",
     "@specula/shared": "workspace:*",
+    "@specula/ui": "workspace:*",
     "hono": "catalog:",
     "markdown-it": "catalog:",
     "reka-ui": "catalog:",

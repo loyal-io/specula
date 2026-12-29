@@ -1,6 +1,6 @@
 # 007 · Pacote de componentes (`@specula/ui`)
 
-Status: **aprovada pelo mantenedor** (2026-12-28), com as 6 decisões tomadas no mesmo dia. Nenhum código escrito.
+Status: **aprovada pelo mantenedor** (2026-12-28), com as 6 decisões tomadas no mesmo dia. Passo 1 feito; passo 2 em revisão.
 Nenhuma dependência nova: as de tela (Reka UI, Tailwind, `tailwind-variants`, `tailwind-merge`, ícones)
 já estão no catálogo e só **mudam de pacote**. Não mexe na spec 006.
 
@@ -121,9 +121,12 @@ Dependências, de dentro para fora (quem está à esquerda nunca importa quem es
 | Tipos e `import type`                                     | `vue-tsc` no `ui` (script `type-check`, que a raiz já roda em todos os pacotes) e as regras TypeScript atuais                                                                   |
 | Escopo de commit `ui`, versão `0.0.0`                     | hook `commit-msg` e `repo-rules.test.ts`, já existentes; só passam a valer para a pasta nova                                                                                    |
 
-**Verificar antes do passo 1** (não confirmado): se a regra `no-restricted-classes` do
-`eslint-plugin-better-tailwindcss` (já no catálogo) cobre "sem cor da paleta do Tailwind". Se cobrir,
-ela entra no lugar do teste de cor para classes; o teste continua para `#rrggbb` e `rgb(`.
+**Confirmado no passo 2** (2026-12-28): a regra `no-restricted-classes` do
+`eslint-plugin-better-tailwindcss` recusa a paleta do Tailwind no `ui` e no `client` (provado com
+`bg-red-500` num componente temporário em cada pacote). O teste continua para `#rrggbb` e `rgb(`.
+
+**Única saída além da entrada:** `@specula/ui/tokens.css`, importada só pelo `main.css` do `client`.
+Em `.ts` e `.vue`, o ESLint continua recusando `@specula/ui/*`.
 
 ## Como as bases e os personalizados nascem
 
@@ -175,6 +178,13 @@ O passo 1 mede a linha de base do `client` atual; a meta vale como "não piorar"
 | Custo em tempo de execução das variantes  | `tv()` calculado quando a prop muda (`computed`), nunca a cada quadro. **Verificar:** custo do `tailwind-merge` por instância; se aparecer na medição de linha, desligar a fusão nas bases de linha |
 | Tree-shaking                              | arquivos pequenos, uma peça por arquivo, `sideEffects` só para o CSS; o `client` usa só o que importa                                                                                               |
 
+Tamanho da tela (`vite build` do `client`, valores que o Vite mostra):
+
+| Momento                                   | JS (gzip) | CSS (gzip) |
+| ----------------------------------------- | --------- | ---------- |
+| Linha de base (passo 1, commit `06137c1`) | 308,69 kB | 4,70 kB    |
+| Depois do passo 2 (tokens)                | 308,69 kB | 4,70 kB    |
+
 Medição: o mesmo procedimento da spec 002 (quadros e heap), registrado numa tabela "antes e
 depois" nesta spec ao fim do passo 3 e do passo 4.
 
@@ -184,8 +194,8 @@ depois" nesta spec ao fim do passo 3 e do passo 4.
   `.ts` e `.vue`), como o server já roda `.ts` direto: o `vite build` do `client` o inclui, e
   `scripts/build.mjs` não muda. A pasta `dist/` e o instalador ficam com a mesma forma.
 - `main.css` do `client` ganha duas linhas: importar os tokens do `ui` e `@source` apontando para o
-  `ui` (o Tailwind só gera as classes que ele vê nos arquivos). **Verificar** no passo 1 que o
-  plugin do ESLint (`entryPoint: src/main.css`) enxerga as classes do `ui`.
+  `ui` (o Tailwind só gera as classes que ele vê nos arquivos). O plugin do ESLint
+  (`entryPoint: src/main.css`) enxerga as classes dos tokens nos arquivos do `ui` (conferido no passo 2).
 - `vitest.config.ts`: um projeto novo `ui`. `pnpm-workspace.yaml` já cobre `packages/*`.
 - Versão e changelog: o `ui` é interno e `0.0.0`; entra no changelog pelo escopo (`ui: …`).
   Mudança que o usuário vê continua `feat`/`fix` (sobe a versão); extração sem mudança visível é
@@ -279,7 +289,7 @@ Cada passo termina com lint, tipos e testes verdes; commit só com o ok do mante
 
 ## Lacunas
 
-- Medição da linha de base (passo 1) e confirmação dos itens "Verificar".
+- Medição de quadros e heap (passos 3 e 4) e custo do `tailwind-merge` por instância.
 - Nomes e props das bases: definidos no passo de cada uma, com o teste.
 - Teclado e leitor de tela das bases: conferidos nos testes; revisão de UX com `docs/ux/` quando a
   1ª base sair.
