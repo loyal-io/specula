@@ -1,6 +1,7 @@
 # 007 · Pacote de componentes (`@specula/ui`)
 
 Status: **aprovada pelo mantenedor** (2026-12-28), com as 6 decisões tomadas no mesmo dia. Passo 1 feito; passo 2 em revisão.
+Ajustada em 2027-01-01 pela spec 008 (D7 e D8): um botão só, o `SButton`, e prefixo "S".
 Nenhuma dependência nova: as de tela (Reka UI, Tailwind, `tailwind-variants`, `tailwind-merge`, ícones)
 já estão no catálogo e só **mudam de pacote**. Não mexe na spec 006.
 
@@ -47,17 +48,17 @@ nada fora da própria pasta além do `tsconfig.base.json` e do catálogo.
 variáveis `--sp-*` em `main.css`, com par light/dark e teste de contraste (`theme.test.ts`).
 `tailwind-variants` e `tailwind-merge` estão no catálogo e **ainda não são usados**.
 
-| Componente                 | O que é                                                  | Genérico?                               | Destino                                                                                                      |
-| -------------------------- | -------------------------------------------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `ThemeButton`              | botão só com ícone, ciclo do tema                        | o botão sim; o tema não                 | **base `IconButton`** no pacote; `ThemeButton` fica no `client`                                              |
-| `MarkdownModeToggle`       | grupo de 2 opções (Reka `ToggleGroup`)                   | o grupo sim; os rótulos não             | **base `SegmentedControl`**; o toggle do Markdown fica no `client`                                           |
-| `FileNotice`               | aviso no lugar do conteúdo (vazio, erro, tentar de novo) | a forma sim; os textos não              | continua no `client` como componente personalizado, montado só com bases (ex.: `Button`)                     |
-| `SearchBar`                | campo + contador + anterior/próximo/fechar               | os controles sim; o estado da busca não | continua no `client`, montado com bases (`TextField`, `IconButton`), criadas quando a busca for adotada      |
-| `StatusBar`                | rodapé com situação, pasta, versão                       | não                                     | fica no `client`                                                                                             |
-| `FileBar`                  | barra do arquivo (caminho, toggle, tema)                 | não (composição do produto)             | fica no `client`; passa a usar `SegmentedControl` e `IconButton`                                             |
-| `FileTree`, `FileTreeRow`  | árvore virtualizada (Reka `Tree`)                        | o motor sim; logos e `isTreeItem` não   | **base `Tree`** no `ui`; `FileTree` vira personalizado no `client`. Até a base existir: exceção nomeada (D5) |
-| `CodeView`, `MarkdownView` | linhas virtualizadas, Shiki, Markdown                    | não (regra do produto)                  | ficam no `client`                                                                                            |
-| `App`                      | a janela                                                 | não                                     | fica                                                                                                         |
+| Componente                 | O que é                                                  | Genérico?                               | Destino                                                                                                       |
+| -------------------------- | -------------------------------------------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `ThemeButton`              | botão só com ícone, ciclo do tema                        | o botão sim; o tema não                 | **base `SButton`** no pacote; `ThemeButton` fica no `client`                                                  |
+| `MarkdownModeToggle`       | grupo de 2 opções (Reka `ToggleGroup`)                   | o grupo sim; os rótulos não             | **base `SSegmentedControl`**; o toggle do Markdown fica no `client`                                           |
+| `FileNotice`               | aviso no lugar do conteúdo (vazio, erro, tentar de novo) | a forma sim; os textos não              | continua no `client` como componente personalizado, montado só com bases (ex.: `SButton`)                     |
+| `SearchBar`                | campo + contador + anterior/próximo/fechar               | os controles sim; o estado da busca não | continua no `client`; os botões usam `SButton` já (spec 008), o campo espera o `STextField`                   |
+| `StatusBar`                | rodapé com situação, pasta, versão                       | não                                     | fica no `client`                                                                                              |
+| `FileBar`                  | barra do arquivo (caminho, toggle, tema)                 | não (composição do produto)             | fica no `client`; passa a usar `SSegmentedControl` e `SButton`                                                |
+| `FileTree`, `FileTreeRow`  | árvore virtualizada (Reka `Tree`)                        | o motor sim; logos e `isTreeItem` não   | **base `STree`** no `ui`; `FileTree` vira personalizado no `client`. Até a base existir: exceção nomeada (D5) |
+| `CodeView`, `MarkdownView` | linhas virtualizadas, Shiki, Markdown                    | não (regra do produto)                  | ficam no `client`                                                                                             |
+| `App`                      | a janela                                                 | não                                     | fica                                                                                                          |
 
 Regra do inventário (decisão de 2026-12-28: primeiro as **bases**, depois os **personalizados**):
 **as bases ficam no `ui` e não conhecem o Specula; os componentes personalizados ficam no `client` e
@@ -69,14 +70,13 @@ recebe tudo por prop e slot.
 Pelo que a `0.2.0` pede (alternar "Inteiro | Mudanças", marcar arquivo alterado, avisar "sem
 mudanças") e pelo que já está duplicado:
 
-| Ordem | Peça                            | Por quê                                                                                                                          |
-| ----- | ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| 1     | `tokens` (cores, foco, medidas) | já existe em `main.css`; é a base de tudo e o `theme.test.ts` vai junto                                                          |
-| 2     | base `IconButton`               | `ThemeButton` hoje; o diff terá mais botões de ícone (anterior/próxima mudança)                                                  |
-| 3     | base `SegmentedControl`         | o `MarkdownModeToggle` já é um; "Inteiro \| Mudanças" é o 2º uso, então a base nasce de **duas cópias reais**                    |
-| 4     | base `Button` (texto + ícone)   | o aviso do diff ("sem mudanças") e o "Tentar novamente" do `FileNotice` precisam dela; o aviso em si é personalizado no `client` |
+| Ordem | Peça                            | Por quê                                                                                                       |
+| ----- | ------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| 1     | `tokens` (cores, foco, medidas) | já existe em `main.css`; é a base de tudo e o `theme.test.ts` vai junto                                       |
+| 2     | base `SButton` (spec 008)       | tema, busca e "Tentar novamente" já montam botões à mão; o diff terá mais                                     |
+| 3     | base `SSegmentedControl`        | o `MarkdownModeToggle` já é um; "Inteiro \| Mudanças" é o 2º uso, então a base nasce de **duas cópias reais** |
 
-`TextField` e `Tree` entram quando forem adotados (D5). Nada entra "por via das dúvidas".
+`STextField` e `STree` entram quando forem adotados (D5). Nada entra "por via das dúvidas".
 
 ## Nome e local
 
@@ -91,7 +91,7 @@ packages/ui/
   package.json        imports: #base/*; exports: só a entrada pública
   src/
     tokens/           CSS: variáveis --sp-* (light/dark) e @theme; sem TypeScript
-    base/             as bases: um controle cada, sem texto de produto (IconButton, SegmentedControl)
+    base/             as bases: um controle cada, sem texto de produto (SButton, SSegmentedControl)
     index.ts          a entrada pública: exporta o que o client pode usar
   playground/         a galeria (só desenvolvimento): uma página e um `*.gallery.vue` por base
 ```
@@ -112,6 +112,7 @@ Dependências, de dentro para fora (quem está à esquerda nunca importa quem es
 | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `ui` não importa `@specula/*`, `node:*`, nem `../`        | ESLint `no-restricted-imports`, bloco novo em `eslint.config.ts`, no mesmo estilo dos atuais                                                                                    |
 | `tokens` → `base`; só bases no `ui`                       | ESLint por camada (`base/` não importa nada acima) + teste em `scripts/`: o `ui` só tem as pastas `tokens/` e `base/`                                                           |
+| todo componente do `ui` começa com `S`                    | regra local no `eslint.config.ts` (nome do arquivo e da exportação)                                                                                                             |
 | `client` só importa `@specula/ui` pela entrada            | `exports` do `package.json` do `ui` (o resolvedor recusa o resto) + ESLint proibindo `@specula/ui/*`                                                                            |
 | Componente do `client` só usa bases, nunca monta controle | ESLint proibindo `reka-ui` no `client`, **com lista de exceção** `FileTree.vue` e `FileTreeRow.vue` (motivo escrito no config); um teste em `scripts/` falha se a lista crescer |
 | Cor só vem de variável                                    | teste em `scripts/repo-rules.test.ts`: sem `#rrggbb`, `rgb(`, nem `bg-red-500` e afins fora de `tokens/`; no `ui` e nos componentes do `client`                                 |
@@ -271,6 +272,14 @@ segunda árvore"): o fluxo é provado em peças pequenas e a `Tree` entra com a 
 nem entra no `dist/`. Trava: o `playground` fica fora do `exports` e do `vite build` do `client`, e um
 teste confere que toda base exportada tem entrada na galeria.
 
+### D7 · Um botão só (decidida em 2027-01-01)
+
+O `SButton` (spec 008) substitui as bases `IconButton` e `Button` da D5.
+
+### D8 · Prefixo "S" (decidida em 2027-01-01)
+
+Todo componente do `ui` começa com `S`; os do `client` não. Detalhe e trava na spec 008.
+
 ## Passos de construção (pequenos; depois da aprovação)
 
 Cada passo termina com lint, tipos e testes verdes; commit só com o ok do mantenedor.
@@ -279,12 +288,12 @@ Cada passo termina com lint, tipos e testes verdes; commit só com o ok do mante
    `vitest.config.ts`, blocos do `eslint.config.ts`, testes de regra em `scripts/`. Mede a linha de base.
 2. **Tokens:** variáveis e `@theme` saem do `main.css` para `tokens/`; `theme.test.ts` acompanha;
    `client` importa e aponta o `@source`. Sem mudança visível.
-3. **`IconButton`:** base no `ui` (1 commit); `ThemeButton` a adota (outro commit). Medir.
-4. **`SegmentedControl`:** idem, com `MarkdownModeToggle`. Medir.
-5. **Galeria:** `playground/` com a página, `pnpm dev:ui`, e o teste "toda base exportada tem entrada na galeria". Entra junto com a 1ª base (passo 3) e cresce com cada uma.
-6. **`Button`:** idem, com o "Tentar novamente" do `FileNotice`.
+3. **`SButton`:** os passos da spec 008 (prefixo, base, galeria, adoção). Medir.
+4. **`SSegmentedControl`:** idem, com `MarkdownModeToggle`. Medir.
+5. **Galeria:** nasce junto com o `SButton` (`playground/`, `pnpm dev:ui`, e o teste "toda base exportada tem entrada na galeria") e cresce com cada base.
+6. Juntado ao passo 3 (D7).
 7. **Travas do `client`:** proibir `reka-ui` com a lista de exceção.
-8. **Base `Tree`** e `FileTree` personalizado; a exceção sai. Medir quadro e heap (spec 002).
+8. **Base `STree`** e `FileTree` personalizado; a exceção sai. Medir quadro e heap (spec 002).
 9. Os componentes do diff (`0.2.0`) nascem pelo fluxo acima, na spec do diff.
 
 ## Lacunas
