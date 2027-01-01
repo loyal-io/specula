@@ -1,3 +1,4 @@
+import type { Rule } from 'eslint'
 import skipFormatting from 'eslint-config-prettier/flat'
 import betterTailwind from 'eslint-plugin-better-tailwindcss'
 import pluginVue from 'eslint-plugin-vue'
@@ -126,6 +127,64 @@ const sharedBase = [
 const serverBase = [parentFolder, clientPackage, uiPackage, vueAndUi]
 const clientBase = [parentFolder, serverCodeFromClient, uiInternals, nodeBuiltins, honoServer]
 
+// Prefixo "S" nos componentes do `ui` (spec 008): o ESLint não traz regra para nome de arquivo.
+// Na base, confere o arquivo; na entrada, que o componente sai com o nome do próprio arquivo.
+const UI_COMPONENT_FILE = /^S[A-Z][A-Za-z0-9]*\.vue$/
+
+function fileName(source: string): string {
+  return source.split(/[\\/]/).at(-1) ?? source
+}
+
+const uiPrefix: Rule.RuleModule = {
+  meta: {
+    type: 'problem',
+    schema: [],
+    messages: {
+      file: 'Componente do `ui` começa com "S" (`SButton.vue`).',
+      name: 'Exporte o componente com o nome do arquivo: `{{expected}}`.',
+    },
+  },
+  create(context) {
+    const current = fileName(context.filename)
+    if (current.endsWith('.vue')) {
+      return {
+        Program(node) {
+          if (!UI_COMPONENT_FILE.test(current)) context.report({ node, messageId: 'file' })
+        },
+      }
+    }
+
+    /** Nome local de cada componente importado, para conferir o `export { … }` que vem depois. */
+    const imported = new Map<string, string>()
+    return {
+      ImportDeclaration(node) {
+        const source = String(node.source.value)
+        if (!source.endsWith('.vue')) return
+        const expected = fileName(source).slice(0, -'.vue'.length)
+        for (const { local } of node.specifiers) {
+          imported.set(local.name, expected)
+          if (local.name !== expected) {
+            context.report({ node, messageId: 'name', data: { expected } })
+          }
+        }
+      },
+      ExportNamedDeclaration(node) {
+        const source = node.source ? String(node.source.value) : null
+        for (const specifier of node.specifiers) {
+          const { local, exported } = specifier
+          if (local.type !== 'Identifier' || exported.type !== 'Identifier') continue
+          const expected = source?.endsWith('.vue')
+            ? fileName(source).slice(0, -'.vue'.length)
+            : imported.get(local.name)
+          if (expected !== undefined && exported.name !== expected) {
+            context.report({ node: specifier, messageId: 'name', data: { expected } })
+          }
+        }
+      },
+    }
+  },
+}
+
 export default defineConfig(
   {
     name: 'specula/ignores',
@@ -223,6 +282,13 @@ export default defineConfig(
   // Bases de tela (spec 007): sem nada do Specula. `base/` é a única camada com código, e a entrada
   // (`index.ts`) não tem apelido, então uma base não consegue importá-la.
   forbid('ui', [`${ui}/${CODE}`], [parentFolder, speculaPackages, nodeBuiltins, honoAll]),
+
+  {
+    name: 'specula/ui-prefix',
+    files: [`${ui}/base/**/*.vue`, `${ui}/index.ts`],
+    plugins: { specula: { rules: { 'ui-prefix': uiPrefix } } },
+    rules: { 'specula/ui-prefix': 'error' },
+  },
 
   // E2E: caixa-preta. Fala com o app só pelo navegador e pelo processo do server, então só
   // conhece o contrato (`@specula/shared`): nunca `server` nem `client`, nem `../`.
