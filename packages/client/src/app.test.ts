@@ -372,8 +372,15 @@ describe('App: ao vivo', () => {
 
   test('arquivo aberto apagado: o aviso toma o lugar do conteúdo', async () => {
     // Pegaria: `gone` marcado no composable sem a tela mostrar o aviso.
-    const { wrapper, server } = await openApp({ lastFile: 'src/app.ts' })
+    const { api, wrapper, server } = await openApp({ lastFile: 'src/app.ts' })
+    const reread = vi.spyOn(api, 'content')
     server.ready()
+    // Ao ficar ao vivo, a tela relê o arquivo aberto (spec 005). O apagamento só vem depois: antes,
+    // a releitura acharia o arquivo (o server de mentira não o apaga) e o conteúdo voltaria.
+    await vi.waitFor(() => {
+      expect(reread).toHaveBeenCalledWith('src/app.ts')
+    })
+    await flushPromises()
     server.changes({ changes: [{ path: 'src/app.ts', kind: 'deleted' }] })
     await vi.waitFor(() => {
       expect(content(wrapper).text()).toContain('Este arquivo foi apagado.')
