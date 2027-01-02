@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0](https://github.com/loyal-io/specula/compare/v0.1.0...v0.2.0) (2027-01-02)
+
+
+### ✨ Novidades
+
+* **ui:** adiciona as cores dos botões ao tema ([6c68001](https://github.com/loyal-io/specula/commit/6c68001abe949efb9f937b4c2c7d4e06f8fa96bb))
+
 ## [0.1.0](https://github.com/loyal-io/specula/compare/v0.1.0-rc.2...v0.1.0) (2026-12-28)
 
 
