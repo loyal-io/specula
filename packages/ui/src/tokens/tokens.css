@@ -26,6 +26,11 @@
   --sp-fg: #1f2328; /* texto */
   --sp-muted: #59636e; /* texto discreto: números de linha, rodapé */
   --sp-accent: #0969da; /* foco e destaque */
+  --sp-accent-hover: #0860ca; /* botão accent sob o mouse */
+  --sp-on-accent: #ffffff; /* texto sobre fundo accent */
+  --sp-danger: #d1242f; /* ação perigosa */
+  --sp-danger-hover: #a40e26;
+  --sp-on-danger: #ffffff;
   --sp-added: #1a7f37; /* diff: linha nova */
   --sp-added-bg: #dafbe1;
   --sp-removed: #d1242f; /* diff: linha apagada */
@@ -48,6 +53,11 @@
   --sp-fg: #e6edf3;
   --sp-muted: #9198a1;
   --sp-accent: #4493f8;
+  --sp-accent-hover: #6cacf9;
+  --sp-on-accent: #0d1117;
+  --sp-danger: #f85149;
+  --sp-danger-hover: #ff7b72;
+  --sp-on-danger: #0d1117;
   --sp-added: #3fb950;
   --sp-added-bg: #12261e;
   --sp-removed: #f85149;
@@ -70,6 +80,11 @@
   --color-fg: var(--sp-fg);
   --color-muted: var(--sp-muted);
   --color-accent: var(--sp-accent);
+  --color-accent-hover: var(--sp-accent-hover);
+  --color-on-accent: var(--sp-on-accent);
+  --color-danger: var(--sp-danger);
+  --color-danger-hover: var(--sp-danger-hover);
+  --color-on-danger: var(--sp-on-danger);
   --color-added: var(--sp-added);
   --color-added-bg: var(--sp-added-bg);
   --color-removed: var(--sp-removed);

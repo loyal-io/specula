@@ -31,6 +31,12 @@ const PAIRS: ContrastPair[] = [
   ...pairs('gráfico', 'warn', ['surface']),
   ...pairs('gráfico', 'changed', ['surface', 'hover', 'selected']),
   ...pairs('gráfico', 'accent', ['canvas', 'surface', 'hover', 'selected']),
+  // Botões (spec 008): texto colorido, o do hover e o texto sobre fundo cheio.
+  ...pairs('texto', 'danger', ['canvas', 'surface']),
+  ...pairs('texto', 'accent-hover', ['hover']),
+  ...pairs('texto', 'danger-hover', ['hover']),
+  ...pairs('texto', 'on-accent', ['accent', 'accent-hover']),
+  ...pairs('texto', 'on-danger', ['danger', 'danger-hover']),
 ]
 
 const HEX = /^#[0-9a-f]{6}$/
