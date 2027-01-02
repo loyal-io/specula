@@ -23,8 +23,6 @@
     "markdown-it": "catalog:",
     "reka-ui": "catalog:",
     "shiki": "catalog:",
-    "tailwind-merge": "catalog:",
-    "tailwind-variants": "catalog:",
     "tailwindcss": "catalog:",
     "vue": "catalog:"
   },

@@ -91,3 +91,7 @@ Para atualizar:
   copia os 92 logos usados para `packages/client/src/domain/file-logos.ts` (gerado; a lista fica no
   script). Cada logo guarda o lado da própria grade (16, 24, 32...) para sair no tamanho certo. A
   licença MIT pede manter o aviso de copyright: o cabeçalho do arquivo gerado aponta o pacote.
+- **2027-01-01 · Dependências de tela também no `ui`** (specs 007 e 008). `tailwind-variants` e
+  `tailwind-merge` saem do `client` e passam ao `ui`; `vue` e `@lucide/vue` ficam nos dois; o `ui`
+  ganha as ferramentas de teste de componente. Nenhuma dependência nova no catálogo. O `reka-ui` e o
+  Tailwind continuam no `client` até a primeira base que precisar deles.

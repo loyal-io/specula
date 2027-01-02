@@ -7,5 +7,5 @@
     "lib": ["ES2024", "DOM", "DOM.Iterable"],
     "jsx": "preserve"
   },
-  "include": ["css-raw.d.ts", "src/**/*.ts", "src/**/*.vue"]
+  "include": ["css-raw.d.ts", "src/**/*.ts", "src/**/*.vue", "vite.config.ts"]
 }

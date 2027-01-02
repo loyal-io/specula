@@ -16,8 +16,18 @@
   "scripts": {
     "type-check": "vue-tsc --noEmit"
   },
+  "dependencies": {
+    "@lucide/vue": "catalog:",
+    "tailwind-merge": "catalog:",
+    "tailwind-variants": "catalog:",
+    "vue": "catalog:"
+  },
   "devDependencies": {
+    "@vitejs/plugin-vue": "catalog:",
+    "@vue/test-utils": "catalog:",
+    "jsdom": "catalog:",
     "typescript": "catalog:",
+    "vite": "catalog:",
     "vue-tsc": "catalog:"
   }
 }

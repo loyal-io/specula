@@ -18,8 +18,10 @@ export default defineConfig({
           environment: 'node',
         },
       },
-      // Sem componentes ainda: o plugin do Vue e o DOM entram com a primeira base (spec 007, passo 3).
       {
+        // Plugin do Vue, para os testes importarem as bases. Teste de componente pede o DOM no
+        // próprio arquivo (`// @vitest-environment jsdom`), como no `client`.
+        extends: './packages/ui/vite.config.ts',
         test: {
           name: 'ui',
           root: 'packages/ui',
